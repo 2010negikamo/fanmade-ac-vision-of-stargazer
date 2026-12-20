@@ -67,6 +67,7 @@
     pal_walter: { d: '#380e16', m: '#9e1928', l: '#d93848', a: '#c4c9d4', g: '#ff962e' },
     pal_ayre_ac: { d: '#282630', m: '#dce0ea', l: '#ffffff', a: '#d49aa6', g: '#ff6680' },
     pal_nineball: { d: '#1c0508', m: '#a80f18', l: '#ee222b', a: '#f0c24b', g: '#fff08a' },
+    pal_seraph: { d: '#160307', m: '#9e0c18', l: '#ff1f32', a: '#f5c84c', g: '#fff6a8' },
 
     // --- 12 WILD MERCENARY CUSTOM PALETTES ---
     merc_desert: { d: '#362d20', m: '#9e8862', l: '#cfc09b', a: '#c45e2b', g: '#ffbe40' },
@@ -345,6 +346,34 @@
       '........................',
       '........................',
       '........................'
+    ],
+
+    // 26x24 NINE-BALL SERAPH Giant Winged Crimson Super-Boss (Custom Free Battle Enemy Exclusive)
+    ac_nineball_seraph: [
+      '.kk..................kk...',
+      'kllk......kkkk......kllk..',
+      'klalk....klgglk....klalk..',
+      '.kllmk..kllggllk..kmllk...',
+      '.kddmlkkllllllllkklmddk...',
+      '..kdllmmllaaaallmmlddk....',
+      '..kddmmmmmmmmmmmmmmddk....',
+      '...kkdmmllllllllmmdkk.....',
+      '.kkk.kddddmmmmddddk.kkk...',
+      'krrrkmmmmmmmmmmmmmmkrrrk..',
+      'krrrkddmmmmllmmmmddkrrrk..',
+      'krrk.kddddddddddddk.krrk..',
+      '.kk..kllmmkkkkmmllk..kk...',
+      '.....kmmmk....kmmmk.......',
+      '....kddddk....kddddk......',
+      '....kllllk....kllllk......',
+      '...kmmmmmk....kmmmmmk.....',
+      '...kdddddk....kdddddk.....',
+      '..kllaaalk....klaaallk....',
+      '..kmmmmmmk....kmmmmmmk....',
+      '..kdddddk......kdddddk....',
+      '..kkkkkk........kkkkkk....',
+      '..........................',
+      '..........................'
     ],
 
     // 24x22 NINE-BALL Iconic Crimson Super-Boss AC (Custom Free Battle Enemy Exclusive)

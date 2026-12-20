@@ -4397,6 +4397,7 @@
           else missionRank = 'D';
           this.unlockAchievement('custom_commander');
           if (summary.nineballSlain) this.unlockAchievement('nine_breaker');
+          if (summary.seraphSlain) this.unlockAchievement('irregular');
         }
         const titleEl = document.getElementById('result-title');
         titleEl.textContent =
@@ -4407,9 +4408,13 @@
         const rankHtml = missionRank
           ? `<div class="rank-stamp-row"><div><div class="sub-title" style="margin-bottom:2px;">ALLMIND SIMULATOR EVALUATION</div><div class="unit-sub">カスタム演習 総合評価</div></div><div class="rank-stamp rank-${missionRank}">RANK ${missionRank}</div></div>`
           : '';
-        const nineHtml = (summary.outcome === 'victory' && summary.nineballSlain)
-          ? '<div class="gold" style="margin-top:6px;font-weight:700;">★ 伝説の赤いAC「ナインボール」撃破！ 実績【ナインブレイカー】達成！</div>'
-          : '';
+        const nineHtml =
+          (summary.outcome === 'victory' && summary.nineballSlain
+            ? '<div class="gold" style="margin-top:6px;font-weight:700;">★ 伝説の赤いAC「ナインボール」撃破！ 実績【ナインブレイカー】達成！</div>'
+            : '') +
+          (summary.outcome === 'victory' && summary.seraphSlain
+            ? '<div class="coral" style="margin-top:6px;font-weight:700;">★ 最終修正プログラム「ナインボール＝セラフ」撃破！ 実績【イレギュラー】達成！</div>'
+            : '');
         document.getElementById('result-details').innerHTML = `
           ${rankHtml}
           <div>演習: <strong>${m.title}</strong>${m.hardMode ? ' <span class="coral">[HARD]</span>' : ''}</div>

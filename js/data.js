@@ -7,7 +7,7 @@
 (function () {
   const ACGame = (window.ACGame = window.ACGame || {});
 
-  ACGame.VERSION = '3.2.2';
+  ACGame.VERSION = '3.2.3';
 
   ACGame.FACTION_INFO = {
     arquebus: { name: 'アーキバス', color: '#48e5ff', accent: '#f0c24b' },
@@ -798,7 +798,7 @@
     rad_defeat: 'RaD / オーバーシアールートで敗北条件に達する'
   };
 
-  // Mission Achievements / Trophies (21 Trophies — Persisted & Exported with Save Codes!)
+  // Mission Achievements / Trophies (22 Trophies — Persisted & Exported with Save Codes!)
   ACGame.ACHIEVEMENTS = [
     { id: 'first_win', name: '初陣突破', desc: 'いずれかの作戦で初勝利を収める', icon: '★' },
     { id: 's_rank_first', name: '完璧なる作戦遂行', desc: '作戦評価で初の「RANK S」を獲得する', icon: 'S' },
@@ -814,7 +814,8 @@
     { id: 'ace_mechanic', name: '熟練ガレージ技師', desc: 'ACパーツ換装またはMT現地改修で自軍機体を強化する', icon: '🔧' },
     { id: 'master_diplomat', name: '戦場の外交官', desc: '他勢力と一時停戦協定を締結し、戦火を交渉で制御する', icon: '⚖' },
     { id: 'custom_commander', name: '仮想戦場の設計者', desc: 'カスタム演習（フリーバトル）で勝利を収める', icon: '❖' },
-    { id: 'nine_breaker', name: 'ナインブレイカー', desc: 'カスタム演習（フリーバトル）で圧倒的な赤いAC「ナインボール」を撃破する', icon: '9' },
+    { id: 'nine_breaker', name: 'ナインブレイカー', desc: 'カスタム演習（フリーバトル）で赤いAC「ナインボール」を撃破する', icon: '9' },
+    { id: 'irregular', name: 'イレギュラー', desc: 'カスタム演習（フリーバトル）で最終修正プログラム「ナインボール＝セラフ」を撃破する', icon: '★9' },
     { id: 'total_domination', name: 'ルビコン完全制覇', desc: '1つのキャンペーン内で通常拠点（全18拠点）をすべて制圧する', icon: '♛' },
     { id: 'true_stargazer', name: '星を見上げる者', desc: 'いずれかの勢力で勝利エンディングに到達する', icon: '✦' },
     { id: 'overseer_with_621', name: '共に見上げた花火', desc: 'RaD / オーバーシアールートでC4-621と仲間として共闘し、「レイヴンの火」を完遂する', icon: '◈' },
@@ -967,8 +968,12 @@
       defeat: '「嘘だろ……このアンバーオックスが落とされるなんて……！」'
     },
     nineball: {
-      half: '「ターゲットの戦闘能力を再評価。……リミッターを解除し、排除プロトコルへ移行します」',
-      defeat: '「……システム限界……制御不能……貴方は……何者ですか……」'
+      half: '「ターゲットの戦闘能力を再評価。……出力を上昇し、排除を続行します」',
+      defeat: '「……機体大破……システム遮断……貴方は……何者ですか……」'
+    },
+    seraph: {
+      half: '「想定外の損傷を検知。……最終リミッター解除、全火器による完全排除へ移行します」',
+      defeat: '「……システム機能停止……修正プログラム、完全喪失……『イレギュラー』を確認……」'
     }
   };
 
@@ -1066,7 +1071,7 @@
     {
       id: 'preset_nineball_6v1',
       name: '⑦ 【超難関】赤いAC「ナインボール」討伐（6対1）',
-      desc: '演習・敵専用の伝説の赤いAC「ナインボール」単騎へ最強6機で挑む極限の6対1演習！撃破で実績「ナインブレイカー」解除！',
+      desc: '演習・敵専用の赤いAC「ナインボール」単騎へ最強6機で挑む6対1演習！撃破で実績「ナインブレイカー」解除！',
       terrain: 'final_plant',
       supportFaction: 'arquebus',
       hardMode: false,
@@ -1074,6 +1079,18 @@
       startStorm: false,
       allies: ['raven_621', 'vesper_rusty', 'balam_g1_michigan', 'rad_p_walter', 'vesper_freud', 'rlf_p_ayre_echo'],
       enemies: ['boss_nineball']
+    },
+    {
+      id: 'preset_seraph_6v1',
+      name: '⑧ 【極限】「ナインボール＝セラフ」討伐（6対1）',
+      desc: '最終修正プログラム「ナインボール＝セラフ」単騎へ挑む極限の6対1演習！撃破で実績「イレギュラー」解除！',
+      terrain: 'final_plant',
+      supportFaction: 'arquebus',
+      hardMode: false,
+      orcUnlocked: false,
+      startStorm: false,
+      allies: ['am_p_raven_621', 'vesper_freud', 'balam_g1_michigan', 'rad_p_walter', 'rlf_p_ayre_echo', 'am_p_final_unit'],
+      enemies: ['boss_nineball_seraph']
     }
   ];
 
@@ -2805,11 +2822,20 @@
     boss_nineball: {
       id: 'boss_nineball', name: 'ナインボール', role: '【演習・敵専用】伝説の深紅AC',
       sprite: 'ac_nineball', factionPal: 'pal_nineball',
-      power: 180, ap: 9200, atk: 490, def: 62, move: 6, range: 5, vision: 6, shieldMax: 1800,
+      power: 150, ap: 6800, atk: 420, def: 52, move: 5, range: 4, vision: 6, shieldMax: 1200,
       weaponType: 'plasma_burst', isBoss: true, isFinalBoss: true, isCustomEnemyOnly: true,
       bossSkill: 'パルスライフル＆肩部グレネード超機動連撃',
-      gimmickHint: '演習・敵専用SUPER BOSS：毎T PA+450再生・第1形態2回行動／AP半減で第2形態3回行動＋スタッガー即復帰！',
-      desc: 'カスタム演習にのみ敵専用として出現する、正体不明の伝説の赤いAC。圧倒的な機動・耐久・PA自動再生・最大3回連続行動で最強6機編成すら単騎で蹂躙する。撃破すると実績「ナインブレイカー」を解除！'
+      gimmickHint: '演習・敵専用SUPER BOSS：毎ターン2回連続行動＋PA1200＋超火力！6対1でも油断すれば殲滅される！',
+      desc: 'カスタム演習にのみ敵専用として出現する、正体不明の伝説の赤いAC。圧倒的な機動・装甲・2回連続行動で6機編成すら単騎で蹂躙する。撃破すると実績「ナインブレイカー」を解除！'
+    },
+    boss_nineball_seraph: {
+      id: 'boss_nineball_seraph', name: 'ナインボール＝セラフ', role: '【演習・敵専用】最終修正プログラム',
+      sprite: 'ac_nineball_seraph', factionPal: 'pal_seraph',
+      power: 185, ap: 9200, atk: 490, def: 62, move: 6, range: 5, vision: 6, shieldMax: 1800,
+      weaponType: 'coral', isBoss: true, isFinalBoss: true, isCustomEnemyOnly: true,
+      bossSkill: '月光レーザー光波＆肩部グレネード最終排除連撃',
+      gimmickHint: '極限SUPER BOSS：毎T PA+450自動再生・スタッガー緊急復帰・第2形態で毎ターン3回連続行動！',
+      desc: 'ナインボールが真の姿を現した最終修正プログラム機。翼状バインダーと双刃の月光ブレードを備え、PA自動再生と最大3回連続行動で最強の6機すら容赦なく排除する。撃破すると実績「イレギュラー」を解除！'
     }
   };
 

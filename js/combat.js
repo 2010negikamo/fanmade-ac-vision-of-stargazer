@@ -306,8 +306,14 @@
         (u) => u.side === 'enemy' && u.alive && (u.isEnemyMerc || !!knownEnemyMercRanks[u.templateId])
       );
       const mercAlly = this.units.find((u) => u.side === 'ally' && u.alive && (u.isMerc || u.isIrregular));
+      const seraphUnit = this.units.find((u) => u.side === 'enemy' && u.alive && u.templateId === 'boss_nineball_seraph');
       const nineballUnit = this.units.find((u) => u.side === 'enemy' && u.alive && u.templateId === 'boss_nineball');
-      if (nineballUnit) {
+      if (seraphUnit) {
+        seraphUnit.spotted = true;
+        this.pushFeed('⚠ 緊急警報：ナインボール＝セラフ出現！「修正プログラム最終レベル、全システムチェック終了。戦闘モード起動……ターゲット確認、排除開始」');
+        this.showMercCutin(seraphUnit, 'SERAPH', true);
+        this.showCommsToast('ナインボール＝セラフ', '「修正プログラム最終レベル、全システムチェック終了。戦闘モード起動……ターゲット確認、排除開始」');
+      } else if (nineballUnit) {
         nineballUnit.spotted = true;
         this.pushFeed('⚠ 警告：正体不明の赤いAC「ナインボール」を確認！ 毎ターン2回行動・超高火力に警戒せよ！');
         this.showMercCutin(nineballUnit, 'NINE-BALL', true);
@@ -411,7 +417,7 @@
         skill: data.skill || null,
         skillCd: 0,
         acs: 0,
-        acsMax: data.id === 'boss_nineball' ? 340 : (data.isFinalBoss ? 220 : (data.isBoss ? 170 : 100)),
+        acsMax: data.id === 'boss_nineball_seraph' ? 340 : (data.id === 'boss_nineball' ? 240 : (data.isFinalBoss ? 220 : (data.isBoss ? 170 : 100))),
         staggered: false,
         guarding: false,
         moved: false,
@@ -451,6 +457,7 @@
       if (s.includes('sulla') || s.includes('スッラ')) return 'sulla';
       if (s.includes('ayre') || s.includes('sol644') || s.includes('エア')) return 'ayre';
       if (s.includes('rummy') || s.includes('ラミー')) return 'rummy';
+      if (s.includes('seraph') || s.includes('セラフ')) return 'seraph';
       if (s.includes('nineball') || s.includes('ナインボール')) return 'nineball';
       if (s.includes('nightfall') || s.includes('真のレイヴン')) return 'nightfall';
       if (s.includes('branch_king') || s.includes('キング')) return 'king';
@@ -1250,15 +1257,15 @@
       // Final Boss Phase 2 Overdrive at <= 50% AP!
       if (unit.alive && unit.ap > 0 && (unit.isFinalBoss || unit.templateId === 'cel240') && !unit.phase2Triggered && unit.ap <= unit.maxAp * 0.5) {
         unit.phase2Triggered = true;
-        const isNB = unit.templateId === 'boss_nineball';
-        unit.shield = Math.max(unit.shield, Math.round((unit.shieldMax || 500) * (isNB ? 1.0 : 0.75)));
-        unit.atk = Math.round(unit.atk * (isNB ? 1.22 : 1.18));
+        const isSeraph = unit.templateId === 'boss_nineball_seraph';
+        unit.shield = Math.max(unit.shield, Math.round((unit.shieldMax || 500) * (isSeraph ? 1.0 : 0.75)));
+        unit.atk = Math.round(unit.atk * (isSeraph ? 1.22 : 1.18));
         this.shakeTimer = 24;
         ACGame.audio.coralBeam();
-        this.showBanner(isNB ? 'LIMITER RELEASE // ナインボール第2形態（3回行動解放！）' : `PHASE 2 OVERDRIVE // ${unit.name}`, 2.4);
+        this.showBanner(isSeraph ? 'FINAL PROTOCOL // ナインボール＝セラフ 第2形態（3回行動解放！）' : `PHASE 2 OVERDRIVE // ${unit.name}`, 2.4);
         this.pushFeed(
-          isNB
-            ? '緊急警告！ナインボールがリミッター完全解除！PA全回復・火力+22%・毎ターン3回連続行動へ移行！！'
+          isSeraph
+            ? '緊急警告！ナインボール＝セラフが最終リミッター解除！PA全回復・火力+22%・毎ターン3回連続行動へ移行！！'
             : `警告！${unit.name} の出力が臨界突破！シールド再展開＆火力上昇！`
         );
       }
@@ -1347,9 +1354,9 @@
               this.effects.push({ type: 'burst', x: tc.cx, y: tc.cy, color: '#ff475e', life: 18 });
               const victim = this.getUnitAt(pt.x, pt.y);
               if (victim && victim.side === 'ally') {
-                const isNB = boss.templateId === 'boss_nineball';
-                const dmg = isNB ? (victim.guarding ? 300 : 460) : (victim.guarding ? 215 : 330);
-                this.applyDamage(victim, dmg, isNB ? 85 : 65, 1.2);
+                const isSeraph = boss.templateId === 'boss_nineball_seraph';
+                const dmg = isSeraph ? (victim.guarding ? 300 : 460) : (victim.guarding ? 215 : 330);
+                this.applyDamage(victim, dmg, isSeraph ? 85 : 65, 1.2);
               }
             });
             this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
@@ -1371,27 +1378,28 @@
             e.ap = Math.max(1, e.ap - curTile.hazardDmg);
           }
 
+          const isSeraph = e.templateId === 'boss_nineball_seraph';
           const isNineball = e.templateId === 'boss_nineball';
-          if (isNineball && e.shield < e.shieldMax) {
+          if (isSeraph && e.shield < e.shieldMax) {
             const regen = Math.min(450, e.shieldMax - e.shield);
             e.shield += regen;
             this.addFloatText(e.x, e.y, `PA +${regen}`, '#ff6b7f');
-            this.pushFeed(`ナインボールのパルスアーマー自動再生（+${regen}）！`);
+            this.pushFeed(`ナインボール＝セラフのパルスアーマー自動再生（+${regen}）！`);
           }
 
           let wasStaggered = false;
           if (e.staggered) {
             e.staggered = false;
             wasStaggered = true;
-            this.addFloatText(e.x, e.y, isNineball ? '緊急復帰!' : 'RECOVERED', '#ffaa44');
+            this.addFloatText(e.x, e.y, isSeraph ? '緊急復帰!' : 'RECOVERED', '#ffaa44');
             await this.sleep(320);
-            if (!isNineball) continue;
-            // Nine-Ball shakes off stagger quickly and still retains 1 counter-action!
-            this.pushFeed('警告：ナインボールがACS過負荷から緊急復帰し反撃へ転じた！');
+            if (!isSeraph) continue;
+            // Nine-Ball Seraph shakes off stagger quickly and still retains 1 counter-action!
+            this.pushFeed('警告：ナインボール＝セラフがACS過負荷から緊急復帰し反撃へ転じた！');
           }
 
-          // NINE-BALL acts TWICE in Phase 1 and THREE TIMES in Phase 2 (or 1 action if recovering from stagger)!
-          const actionCount = isNineball ? (wasStaggered ? 1 : (e.phase2Triggered ? 3 : 2)) : 1;
+          // Nine-Ball acts TWICE/turn; Seraph acts TWICE in Phase 1 and THREE TIMES in Phase 2 (1 action when recovering from stagger)!
+          const actionCount = isSeraph ? (wasStaggered ? 1 : (e.phase2Triggered ? 3 : 2)) : (isNineball ? 2 : 1);
           for (let actIdx = 0; actIdx < actionCount; actIdx++) {
             if (!this.running || this.finished || !e.alive) return;
             const allies = this.units.filter((a) => a.side === 'ally' && a.alive && !a.escaped);
@@ -1474,33 +1482,33 @@
 
               const from = this.tileCenter(e.x, e.y);
               const to = this.tileCenter(victim.x, victim.y);
-              const col = e.templateId === 'boss_nineball' ? '#ff2233' : (e.weaponType === 'coral' ? '#ff334b' : (e.weaponType === 'laser' ? '#70e8ff' : '#ff9944'));
+              const col = (isNineball || isSeraph) ? '#ff2233' : (e.weaponType === 'coral' ? '#ff334b' : (e.weaponType === 'laser' ? '#70e8ff' : '#ff9944'));
               this.effects.push({ type: 'beam', x1: from.cx, y1: from.cy, x2: to.cx, y2: to.cy, color: col, life: 18 });
-              if (e.weaponType === 'coral' || e.templateId === 'boss_nineball') ACGame.audio.coralBeam();
+              if (e.weaponType === 'coral' || isNineball || isSeraph) ACGame.audio.coralBeam();
               else if (e.weaponType === 'laser') ACGame.audio.laser();
               else ACGame.audio.kinetic();
 
               const { dmg } = this.computeDamagePreview(e, victim, false);
               this.checkRivalBanter(e, victim);
-              // Nine-Ball 2nd action fires shoulder grenade AoE; 3rd action in Phase 2 fires Moonlight Slash; other bosses fire AoE on even turns!
-              const isNineballGrenade = e.templateId === 'boss_nineball' && actIdx === 1;
-              const isNineballMoonlight = e.templateId === 'boss_nineball' && actIdx === 2;
-              if (isNineballGrenade || isNineballMoonlight || (e.isBoss && this.turn % 2 === 0 && e.uid !== telegraphedBossUid && (e.weaponType === 'coral' || e.weaponType === 'missile_swarm' || e.weaponType === 'plasma_burst'))) {
+              // Nine-Ball / Seraph 2nd action fires shoulder grenade AoE; Seraph 3rd action in Phase 2 fires Moonlight Slash!
+              const isNineballGrenade = (isNineball || isSeraph) && actIdx === 1;
+              const isSeraphMoonlight = isSeraph && actIdx === 2;
+              if (isNineballGrenade || isSeraphMoonlight || (e.isBoss && this.turn % 2 === 0 && e.uid !== telegraphedBossUid && (e.weaponType === 'coral' || e.weaponType === 'missile_swarm' || e.weaponType === 'plasma_burst'))) {
                 this.pushFeed(
-                  isNineballMoonlight
-                    ? `ナインボール第2形態・3連撃【月光レーザーブレード光波】！`
+                  isSeraphMoonlight
+                    ? `ナインボール＝セラフ第2形態・3連撃【月光レーザーブレード光波】！`
                     : isNineballGrenade
-                      ? `ナインボールの連続行動【肩部グレネードキャノン掃射】！`
+                      ? `${e.name} の連続行動【肩部グレネードキャノン掃射】！`
                       : `${e.name} の必殺攻撃【${e.bossSkill || '広範囲掃射'}】！`
                 );
                 allies.forEach((a) => {
                   if (Math.abs(a.x - victim.x) + Math.abs(a.y - victim.y) <= 1) {
                     const { dmg: aoeDmg } = this.computeDamagePreview(e, a, false);
-                    this.applyDamage(a, Math.round(aoeDmg * (isNineballMoonlight ? 1.05 : 0.92)), 42, 1.15, e);
+                    this.applyDamage(a, Math.round(aoeDmg * (isSeraphMoonlight ? 1.05 : 0.92)), isSeraph ? 42 : 38, isSeraph ? 1.15 : 1.0, e);
                   }
                 });
               } else {
-                this.applyDamage(victim, dmg, e.templateId === 'boss_nineball' ? 42 : 28, 1.0, e);
+                this.applyDamage(victim, dmg, isSeraph ? 42 : (isNineball ? 38 : 28), 1.0, e);
                 this.pushFeed(`${e.name} が ${victim.name} へ攻撃（${dmg}ダメージ）！`);
               }
 
@@ -1650,7 +1658,7 @@
         const dropSpots = this.findOpenSpawns(7, 8, 9).filter((sp) => !this.getUnitAt(sp.x, sp.y));
         const bp = livingBoss.factionPal || '';
         const reinfId =
-          bp === 'pal_nineball'
+          bp === 'pal_nineball' || bp === 'pal_seraph'
             ? null
             : bp === 'pca'
             ? 'pca_lc'
@@ -1824,6 +1832,7 @@
         hadBoss: this.units.some((u) => u.side === 'enemy' && u.isBoss),
         icewormSlain: this.units.some((u) => u.side === 'enemy' && u.templateId === 'iceworm' && !u.alive),
         nineballSlain: this.units.some((u) => u.side === 'enemy' && u.templateId === 'boss_nineball' && !u.alive),
+        seraphSlain: this.units.some((u) => u.side === 'enemy' && u.templateId === 'boss_nineball_seraph' && !u.alive),
         branchDefeated: this.units.filter((u) => u.side === 'enemy' && !u.alive && ['nightfall', 'branch_king', 'branch_chartreuse'].includes(u.templateId)).length,
         onlyMtAllies: realAllies.length > 0 && realAllies.every((u) => ACGame.getUnitChassisType && ACGame.getUnitChassisType(u) === 'mt'),
         enemiesDestroyed: this.units.filter((u) => u.side === 'enemy' && !u.alive).length,
