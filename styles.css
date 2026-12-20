@@ -1361,30 +1361,52 @@ canvas {
   box-shadow: 0 6px 26px rgba(0, 0, 0, 0.78);
 }
 
-/* Combat Tactical Comms Toast (Rival Banter & Mid-Battle Quotes) */
-.combat-comms-toast {
+/* Combat Tactical Comms Stream (Niconico-Style Scrolling Danmaku Comments) */
+.combat-comms-layer {
   position: absolute;
-  left: 10px;
-  bottom: 38px;
-  z-index: 8;
-  max-width: 78%;
-  background: rgba(9, 13, 24, 0.94);
-  border: 1px solid var(--gold);
-  border-left: 4px solid var(--coral);
-  padding: 7px 11px;
+  inset: 0 0 30px 0;
+  z-index: 10;
   pointer-events: none;
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.7);
+  overflow: hidden;
 }
-.comms-speaker {
-  font-size: 11px;
+.comms-danmaku {
+  position: absolute;
+  left: 0;
+  white-space: nowrap;
+  font-size: 16px;
   font-weight: 700;
-  color: var(--gold);
-  margin-bottom: 2px;
-}
-.comms-text {
-  font-size: 12.5px;
+  line-height: 1.25;
   color: #ffffff;
-  line-height: 1.4;
+  letter-spacing: 0.02em;
+  will-change: transform;
+  text-shadow:
+    -1.5px -1.5px 0 #05070e,
+     1.5px -1.5px 0 #05070e,
+    -1.5px  1.5px 0 #05070e,
+     1.5px  1.5px 0 #05070e,
+     0px    2px   6px rgba(0, 0, 0, 0.95);
+  animation: commsScroll var(--cx-dur, 8s) linear 1 forwards;
+}
+.comms-danmaku-speaker {
+  color: #ffe28a;
+  margin-right: 4px;
+}
+.comms-danmaku.boss .comms-danmaku-speaker {
+  color: #ff6678;
+}
+.comms-danmaku.boss {
+  color: #fff2f4;
+}
+.comms-danmaku.ally .comms-danmaku-speaker {
+  color: #70f0ff;
+}
+@keyframes commsScroll {
+  from {
+    transform: translate3d(var(--cx-start, 600px), 0, 0);
+  }
+  to {
+    transform: translate3d(var(--cx-end, -100%), 0, 0);
+  }
 }
 
 /* AC6 Mission Rank Stamp (S / A / B / C / D) */
@@ -3210,14 +3232,11 @@ canvas {
     letter-spacing: 0.06em;
     top: 48%;
   }
-  .combat-comms-toast {
-    position: fixed;
-    left: 8px;
-    right: 8px;
-    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
-    max-width: none;
-    z-index: 210;
-    padding: 7px 10px;
+  .combat-comms-layer {
+    inset: 0 0 28px 0;
+  }
+  .comms-danmaku {
+    font-size: 13px;
   }
   .merc-cutin {
     position: fixed;

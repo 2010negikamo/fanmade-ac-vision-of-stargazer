@@ -184,6 +184,8 @@
       this.hardMode = !!missionConfig.hardMode;
       this.overseerPressure = !!missionConfig.overseerPressure;
       this.rivalPairsFired = new Set();
+      this.commsLaneIdx = 0;
+      this.hideCommsToast();
       this.playerFaction = missionConfig.playerFaction || 'arquebus';
       this.operatorAtkMult = missionConfig.operatorAtkMult || 1.0;
       this.doctorApMult = missionConfig.doctorApMult || 1.0;
@@ -470,20 +472,46 @@
     }
 
     showCommsToast(speaker, text) {
-      const box = document.getElementById('combat-comms-toast');
-      if (!box) return;
-      document.getElementById('comms-speaker').textContent = `📡 ${speaker}`;
-      document.getElementById('comms-text').textContent = text;
-      box.classList.remove('hidden');
       this.pushFeed(`通信[${speaker}] ${text}`);
-      clearTimeout(this.commsTimer);
-      this.commsTimer = setTimeout(() => this.hideCommsToast(), 3800);
+      const layer = document.getElementById('combat-comms-layer');
+      if (!layer) return;
+
+      const el = document.createElement('div');
+      const isBossVoice = /ナインボール|セラフ|オールマインド|スネイル|エア|SOL|ブランチ/.test(String(speaker || ''));
+      el.className = `comms-danmaku ${isBossVoice ? 'boss' : ''}`;
+
+      const spEl = document.createElement('span');
+      spEl.className = 'comms-danmaku-speaker';
+      spEl.textContent = `【${speaker}】`;
+      el.appendChild(spEl);
+      el.appendChild(document.createTextNode(text));
+
+      const isMobile = window.innerWidth <= 900;
+      const lanes = isMobile ? [12, 38, 64, 90] : [68, 102, 136, 170];
+      const laneTop = lanes[(this.commsLaneIdx || 0) % lanes.length];
+      this.commsLaneIdx = ((this.commsLaneIdx || 0) + 1) % lanes.length;
+      el.style.top = `${laneTop}px`;
+
+      layer.appendChild(el);
+      const layerW = Math.max(300, layer.clientWidth || 560);
+      const itemW = Math.max(180, el.offsetWidth || 320);
+      const speedPxPerSec = isMobile ? 96 : 128;
+      const durSec = Math.max(5.5, Math.min(12.5, (layerW + itemW + 48) / speedPxPerSec));
+
+      el.style.setProperty('--cx-start', `${layerW + 16}px`);
+      el.style.setProperty('--cx-end', `${-(itemW + 32)}px`);
+      el.style.setProperty('--cx-dur', `${durSec.toFixed(2)}s`);
+
+      const cleanup = () => {
+        if (el.parentNode) el.parentNode.removeChild(el);
+      };
+      el.addEventListener('animationend', cleanup, { once: true });
+      setTimeout(cleanup, Math.ceil(durSec * 1000) + 500);
     }
 
     hideCommsToast() {
-      clearTimeout(this.commsTimer);
-      const box = document.getElementById('combat-comms-toast');
-      if (box) box.classList.add('hidden');
+      const layer = document.getElementById('combat-comms-layer');
+      if (layer) layer.innerHTML = '';
     }
 
     checkRivalBanter(u1, u2) {
