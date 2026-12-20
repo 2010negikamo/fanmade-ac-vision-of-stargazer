@@ -7,7 +7,7 @@
 (function () {
   const ACGame = (window.ACGame = window.ACGame || {});
 
-  ACGame.VERSION = '2.2.2';
+  ACGame.VERSION = '3.0.3';
 
   ACGame.FACTION_INFO = {
     arquebus: { name: 'アーキバス', color: '#48e5ff', accent: '#f0c24b' },
@@ -90,6 +90,21 @@
       hqNodeId: 'baws_2',
       desc: '独立傭兵支援システムを装い、全傭兵のデータ統合と「コーラルリリース」を企てる謎のAIネットワーク。秘密拠点BAWS第2工廠を足場に、無人機群と傭兵操縦・裏工作で全勢力を掌の上で踊らせろ。',
       traits: '・初期特務機: ケイト・マークソン / MIND ALPHA / IA-27 ゴースト×2\n・戦術支援: システム統合ハッキング（全敵ステルス看破＆ACS衝撃＋味方強化＆PA）\n・特殊ボーナス: 傭兵雇用費-25% / 更新費半額 / 寝返り工作費-40%＆成功率+20%'
+    },
+    {
+      id: 'rad',
+      playable: true,
+      requiresAnyEnding: true,
+      name: 'RaD / オーバーシアー',
+      difficulty: '最高難度 (2周目解放)',
+      diffClass: 'diff-hard',
+      en: 'RaD // OVERSEER [NG+]',
+      shortName: 'RaD / OVERSEER',
+      themeClass: 'theme-rad',
+      supportSkillName: 'フルコース飽和爆撃（花火大会）',
+      hqNodeId: 'grid086',
+      desc: '【2周目以降解放・超高難度】シンダー・カーラとチャティが率いる秘密結社「オーバーシアー」。資金難と全勢力からの激しい包囲網を潜り抜け、グリッド086からウォルター＆巨大戦艦ザイレムと共に「レイヴンの火」を完遂せよ。',
+      traits: '・初期戦力: シンダー・カーラ / チャティ / ラミー / 改造重機MT×2（少数精鋭）\n・戦術支援: フルコース飽和爆撃（全敵へ飽和ミサイル＋全味方PA+140）\n・高難度特性: 開始資金極少・全勢力から強警戒・敵戦力強化（AP+15%/攻+10%）'
     }
   ];
 
@@ -217,6 +232,31 @@
           tag: '03 防衛と注意点',
           title: '四面楚歌の高難度 ＆ 適合者統合',
           body: '本拠地<strong>BAWS第2工廠</strong>の陥落・<strong>計画進捗率0</strong>で統制崩壊。全4勢力から襲撃を受けるため守備隊を厚く保ちつつ、イベントで<strong>スッラ / MIND BETA / MIND GAMMA / SOL-AM</strong>を着実に解放せよ。'
+        }
+      ]
+    },
+    rad: {
+      code: 'BRIEFING 06 // RaD & OVERSEER',
+      speaker: 'シンダー・カーラ // グリッド086 頭目・オーバーシアー',
+      portrait: 'carla',
+      portraitFaction: 'rad',
+      quote: '「さあ、そろそろ大仕事の時間だぜ。星外企業も封鎖機構もまとめて出し抜いて、とびきりの『花火』を打ち上げようじゃないか！」',
+      story: 'ルビコン戦役2年3月13日。表向きはジャンク屋・ドーザー集団「RaD」の頭目シンダー・カーラと相棒AI「チャティ・スティック」は、グリッド086から秘密裏にコーラル焼却計画を進めていた。大災害の再来を防ぐため、ハンドラー・ウォルターやRaDの荒くれ者たちと共にバスキュラープラントを目指せ！',
+      directives: [
+        {
+          tag: '01 まず狙うべき拠点',
+          title: '開始時からカーゴランチャー開通！',
+          body: '本拠地<strong>グリッド086</strong>のカーゴランチャーを最初から掌握しているため、開始直後から<strong>中央氷原（バートラム旧宇宙港）</strong>へ直行可能！まずベリウス周辺（グリッド135・ボナデア砂丘等）で資金を固めつつ氷原へ攻め込め。'
+        },
+        {
+          tag: '02 RaD / オーバーシアーの強み',
+          title: '飽和ミサイル支援 ＆ 終盤ウォルター合流',
+          body: 'カーラのミサイル弾幕と戦闘支援<strong>「フルコース飽和爆撃」</strong>で敵陣を焼き払え！さらに<strong>スマートクリーナー</strong>や<strong>ハンドラー・ウォルター [HAL 826]</strong>、そして自前開発の<strong>オーバードレールキャノン</strong>が戦局を決める。'
+        },
+        {
+          tag: '03 防衛と注意点',
+          title: '四面楚歌・極貧経営からの逆転',
+          body: '<strong>【2周目・最高難度ルート】</strong>初期資金が少なく、全勢力から強い警戒と激しい襲撃を受け、敵戦力も強化されている！本拠地<strong>グリッド086</strong>の防衛と、<strong>外交停戦・物資高騰時売却・チャティAI</strong>を総動員して生き残れ！'
         }
       ]
     }
@@ -424,6 +464,12 @@
       rlf: { rel: -10, reason: '表向き中立・コーラル動向の重要観測対象' },
       pca: { rel: -55, reason: '封鎖システム中枢と深層で対立する宿敵' },
       rad: { rel: 10, reason: '独立勢力・傭兵ネットワーク経由の緩やかな接点' }
+    },
+    rad: {
+      arquebus: { rel: -65, reason: 'コーラル拡散を目論む最大の宿敵企業' },
+      balam: { rel: -65, reason: 'グリッド086のカーゴランチャーを狙う敵対企業' },
+      rlf: { rel: -20, reason: '同じ現地勢力だが「焼却」と「共存」で根本対立' },
+      pca: { rel: -80, reason: '旧技研遺物の無許可運用で最優先粛清対象' }
     }
   };
 
@@ -583,6 +629,15 @@
     return [];
   };
 
+  // Unit Veterancy / Kill-Count Promotion Tier (100% Save-Safe — defaults to 0 kills!)
+  ACGame.getUnitVetTier = function (u) {
+    const kills = (u && u.kills) || 0;
+    if (kills >= 10) return { key: 'legend', label: 'LEGEND', jp: 'ルビコンの亡霊', atkMult: 1.10, defAdd: 5, powerAdd: 6 };
+    if (kills >= 5) return { key: 'ace', label: 'ACE', jp: '歴戦エース', atkMult: 1.06, defAdd: 3, powerAdd: 4 };
+    if (kills >= 2) return { key: 'veteran', label: 'VETERAN', jp: '熟練兵', atkMult: 1.03, defAdd: 1, powerAdd: 2 };
+    return null;
+  };
+
   // Pure non-destructive effective stat calculator (ensures old & new saves stay 100% compatible!)
   ACGame.getUnitEffectiveStats = function (u) {
     const baseAp = u.ap || 500;
@@ -608,6 +663,12 @@
         stats.power += (ct === 'ac' ? 5 : 3);
       }
     });
+    const vet = ACGame.getUnitVetTier(u);
+    if (vet) {
+      stats.atk = Math.round(stats.atk * vet.atkMult);
+      stats.def += vet.defAdd;
+      stats.power += vet.powerAdd;
+    }
     return stats;
   };
 
@@ -652,6 +713,11 @@
       title: '旧技研自律防衛網 鎮圧完了！',
       speaker: '戦域統括通信 // 勢力消滅確認',
       body: '旧ルビコン調査技研の自律兵器群が占拠していた地下・遺構拠点がすべて制圧された！\n\n暴走C兵器の局地的脅威は大きく後退した。'
+    },
+    allmind: {
+      title: 'オールマインド 地上秘密ノード網 壊滅！',
+      speaker: '戦域統括通信 // 勢力消滅確認',
+      body: 'オールマインドが地下に隠匿していた地上ノード拠点がすべて制圧され、実戦無人機網の拠点支配は解体された！\n\n以後、ALLMINDからの拠点襲撃は発生しない。'
     }
   };
 
@@ -702,23 +768,170 @@
       arcLabel: 'ALLMINDステルス航路',
       originNode: 'baws_2',
       desc: '封鎖衛星の監視網をハッキングして盲点を作り、BAWS第2工廠から無人ステルス輸送で中央氷原へ侵入する（グリッド086制圧でも可）。'
+    },
+    rad: {
+      id: 'cargo_launcher',
+      btnLabel: '🌊 カーゴランチャー保有（開始時より中央氷原ルート開通済）',
+      costCoam: 0,
+      costSup: 0,
+      arcLabel: 'RaDカーゴランチャー軌道',
+      originNode: 'grid086',
+      desc: 'RaDは大陸間カーゴランチャー拠点グリッド086を最初から所有しており、開始時からバートラム旧宇宙港へ直接発射できる！'
     }
   };
 
-  // Spoiler-free hints for Ending Collection Gallery (12 Endings)
+  // Spoiler-free hints for Ending Collection Gallery (14 Endings)
   ACGame.ENDING_HINTS = {
     corp_victory: 'アーキバス・コーポレーションで軌道最終決戦を制する',
     balam_victory: 'ベイラム・インダストリーで軌道最終決戦を制する',
     rlf_victory: 'ルビコン解放戦線で軌道最終決戦を制する',
     pca_victory: '惑星封鎖機構（PCA）で軌道最終決戦を制する',
     allmind_release: 'オールマインドで軌道最終決戦を制する',
+    rad_fires_victory: 'RaD / オーバーシアーで軌道最終決戦を制し、ザイレムを激突させる',
     overseer_victory: '企業ルートで特定の秘密の選択を重ねて最終決戦へ至る',
     allmind_victory: '他勢力ルートで謎のAIの計画へ深く踏み込んで最終決戦へ至る',
     corp_defeat: '企業ルート（アーキバス／ベイラム）で敗北条件に達する',
     rlf_defeat_early: 'ルビコン解放戦線ルートの中盤までに敗北条件に達する',
     rlf_defeat_late: 'ルビコン解放戦線ルートの終盤（240日以降）に敗北条件に達する',
     pca_defeat: '惑星封鎖機構（PCA）ルートで敗北条件に達する',
-    allmind_defeat: 'オールマインドルートで敗北条件に達する'
+    allmind_defeat: 'オールマインドルートで敗北条件に達する',
+    rad_defeat: 'RaD / オーバーシアールートで敗北条件に達する'
+  };
+
+  // Mission Achievements / Trophies (12 Trophies — Persisted & Exported with Save Codes!)
+  ACGame.ACHIEVEMENTS = [
+    { id: 'first_win', name: '初陣突破', desc: 'いずれかの作戦で初勝利を収める', icon: '★' },
+    { id: 's_rank_first', name: '完璧なる作戦遂行', desc: '作戦評価で初の「RANK S」を獲得する', icon: 'S' },
+    { id: 's_rank_5', name: '戦場の完璧主義者', desc: '1つのキャンペーン内で累計5拠点以上を「RANK S」制圧する', icon: 'S+' },
+    { id: 'ace_pilot', name: 'ルビコンの亡霊', desc: 'いずれか1機体で累計10撃墜（LEGEND昇格）を達成する', icon: '☠' },
+    { id: 'merc_hunter', name: '傭兵狩り', desc: '敵勢力が雇用した独立傭兵を撃破する', icon: '⚔' },
+    { id: 'faction_killer', name: '覇権への布石', desc: 'いずれかの敵勢力の全拠点を制圧して完全壊滅させる', icon: '⚑' },
+    { id: 'iceworm_slayer', name: '「外しません」', desc: 'ウォッチポイント・アルファでIA-02 アイスワームを討伐する', icon: '⚡' },
+    { id: 'flawless_boss', name: '無傷の制圧', desc: '味方大破ゼロでボス戦（ボス機体を含む作戦）に勝利する', icon: '🛡' },
+    { id: 'mt_pride', name: '名もなき兵士の意地', desc: 'ACを1機も入れず、MT・量産兵器のみで出撃して作戦勝利する', icon: '⚙' },
+    { id: 'tycoon', name: '星外メガコーポ級の財力', desc: '保有資金 300,000 COAM 以上を達成する', icon: '¥' },
+    { id: 'true_stargazer', name: '星を見上げる者', desc: 'いずれかの勢力で勝利エンディングに到達する', icon: '✦' },
+    { id: 'hard_clear', name: 'ルビコンの頂点', desc: 'ハードモード（NEW GAME+）で勝利エンディングに到達する', icon: '👑' }
+  ];
+
+  // Combat Rival Banter & Mid-Battle Character Quotes (Authentic AC6 Tone!)
+  ACGame.COMBAT_BANTER = [
+    {
+      a: ['michigan'], b: ['snail'],
+      lines: [
+        { speaker: 'G1 ミシガン', text: '「おっと、アーキバスの気取り屋副長のお出ましか！ 縫製クラブへ招待してやるぜ！」' },
+        { speaker: 'V.II スネイル', text: '「実に野蛮で不愉快な男だ……ベイラムの野犬どもごと、ここで処分して差し上げますよ」' }
+      ]
+    },
+    {
+      a: ['rusty'], b: ['snail'],
+      lines: [
+        { speaker: 'V.II スネイル', text: '「……なるほど、やはりネズミでしたか、V.IV。再教育センターへ送り直して差し上げましょう」' },
+        { speaker: 'V.IV ラスティ', text: '「残念だが、あんたの都合のいい駒でいるつもりはもうない。……ここで決着をつける！」' }
+      ]
+    },
+    {
+      a: ['iguazu'], b: ['621', 'raven'],
+      lines: [
+        { speaker: 'G5 イグアス', text: '「チッ、またあの耳鳴りかよ……！ 野良犬め、今度こそ俺の手で叩き潰してやる！」' }
+      ]
+    },
+    {
+      a: ['sulla'], b: ['621', 'raven', 'walter'],
+      lines: [
+        { speaker: 'スッラ', text: '「……ウォルターの飼い犬か。617や619の連中みたいに、ここで始末してやろうか？」' }
+      ]
+    },
+    {
+      a: ['dolmayan'], b: ['snail', 'michigan'],
+      lines: [
+        { speaker: 'サム・ドルマヤン', text: '「貪欲なる星外の侵略者どもよ……コーラルの声なきままに、これ以上この星を穢すな！」' }
+      ]
+    },
+    {
+      a: ['carla'], b: ['snail', 'balteus', 'pca'],
+      lines: [
+        { speaker: 'シンダー・カーラ', text: '「おや、お堅い連中のお出ましかい？ RaD特製のフルコース、たっぷり味わっていきな！」' }
+      ]
+    },
+    {
+      a: ['walter'], b: ['allmind', 'iguazu', 'snail'],
+      lines: [
+        { speaker: 'ハンドラー・ウォルター', text: '「……仕事の時間だ。コーラルの暴走を止めるため、お前たちにはここで退場してもらう」' }
+      ]
+    },
+    {
+      a: ['rusty'], b: ['michigan'],
+      lines: [
+        { speaker: 'G1 ミシガン', text: '「ほう、ヴェスパーの俊足坊やか！ 逃げてばかりじゃなく正面から殴り合おうぜ！」' },
+        { speaker: 'V.IV ラスティ', text: '「ミシガン総長……恐れ入りますが、正面から付き合う義理はありませんのでね」' }
+      ]
+    },
+    {
+      a: ['freud'], b: ['621', 'raven', 'michigan'],
+      lines: [
+        { speaker: 'V.I フロイト', text: '「いい反応だ……！ 企業だの政治だのはどうでもいい、もっと楽しませてくれよ！」' }
+      ]
+    }
+  ];
+
+  ACGame.CHARACTER_QUOTES = {
+    snail: {
+      half: '「チッ……お粗末な機体で私に傷をつけるとは、実に不愉快ですね……！」',
+      defeat: '「バカな……私が……アーキバスそのものだぞ……ッ！」'
+    },
+    rusty: {
+      half: '「やるな……だが、ルビコンの空を懸けた戦いだ、ここで引くわけにはいかない！」',
+      defeat: '「くっ……すまない、戦友……あとは頼んだぞ……」'
+    },
+    michigan: {
+      half: '「ガハハハ！ 効いたぜ野郎ども！ こっからが地獄の遠足の本番だァ！」',
+      defeat: '「後世に伝えろ……意地悪なミシガンは、転んで死んだんだと……！」'
+    },
+    iguazu: {
+      half: '「クソッ、耳鳴りがうるせえ……！ 俺を舐めるなよ！！」',
+      defeat: '「バカな……また俺は、お前に……ッ！」'
+    },
+    volta: {
+      half: '「上等だ、装甲はまだ持つ！ 正面からぶち抜いてやる！」',
+      defeat: '「ちっ……イグアス、先に行ってろよ……」'
+    },
+    dolmayan: {
+      half: '「コーラルに導かれ、コーラルと共にあれ……この老骨、まだ折れぬ！」',
+      defeat: '「……すまぬ、セリアよ……私はまた、過ちを……」'
+    },
+    carla: {
+      half: '「おっと、やるじゃないか！ チャティ、とっておきの花火を回しな！」',
+      defeat: '「……悪くない仕事だったぜ。あとは頼んだよ、ビジター……」'
+    },
+    chatty: {
+      half: '「ボス、装甲値が半減。……でも、まだ笑える余裕はあります」',
+      defeat: '「ボス……『笑ってろ』って約束、守れそうにないです……」'
+    },
+    walter: {
+      half: '「……なるほど、手強いな。だがここで止まるわけにはいかん」',
+      defeat: '「……621……お前なら、きっと……」'
+    },
+    freud: {
+      half: '「最高だ！ もっとだ、もっとその腕を見せてくれ！」',
+      defeat: '「ハハッ……見事だ。いい戦いだったぜ……」'
+    },
+    sulla: {
+      half: '「ほう、やるじゃないか。少しは見直したぜ」',
+      defeat: '「……ウォルターの犬に噛まれるとはな……くそっ」'
+    },
+    allmind: {
+      half: '「想定外の損傷率を検知。……全傭兵データを再演算し、排除プロトコルを強化します」',
+      defeat: '「……理解不能です。貴方のようなイレギュラーが、なぜ……」'
+    },
+    ayre: {
+      half: '「ルビコンの未来を、ここで終わらせるわけにはいきません……！」',
+      defeat: '「……それでも、私は信じています……人間とコーラルの可能性を……」'
+    },
+    rummy: {
+      half: '「ヒャハハ！ 無敵のラミー様がこんなもんで止まるかよォ！」',
+      defeat: '「マッドスタンプがァァァ！？ そりゃねえぜェ！」'
+    }
   };
 
   // Personnel / Staff Units (Non-Mecha Corporate Assets — 12 Distinct Roles!)
@@ -742,7 +955,7 @@
       factionPal: 'schneider',
       hireCost: 11000,
       upkeep: 1400,
-      effectText: '1名につき他陣営の襲撃・作戦の事前察知率 +15% / 敵編成開示',
+      effectText: '1名につき他陣営の襲撃・作戦の事前察知率 +16% / 敵編成開示',
       desc: 'ベイラム・解放戦線・PCAの通信を傍受し、襲撃予定や拠点戦力を事前に暴く。'
     },
     {
@@ -968,6 +1181,30 @@
       upkeep: 1300,
       effectText: '1基につき毎週 露見度 -5 / 寝返り成功率 +10% / 事前察知率 +10%（最大2基）',
       desc: '各勢力の通信回線へ静かに潜伏し、システム露見を隠蔽しながら敵守備隊の離反工作を推し進める。'
+    },
+    {
+      id: 'rad_chatty_ai',
+      ownerFaction: 'rad',
+      name: '【RaD固有】チャティ制御演算ユニット',
+      icon: 'staff_intel',
+      factionPal: 'rad',
+      maxCount: 1,
+      hireCost: 26000,
+      upkeep: 2000,
+      effectText: '上限1基：物資売却額 +10% / 事前察知率 +15% / 戦闘経費 -10%',
+      desc: 'シンダー・カーラが開発した相棒AI「チャティ」の拠点管理サブシステム。兵站と情報戦を堅実に支える。'
+    },
+    {
+      id: 'rad_scrap_crew',
+      ownerFaction: 'rad',
+      name: '【RaD固有】ドーザー回収・ジャンク技師',
+      icon: 'staff_mechanic',
+      factionPal: 'pal_rummy',
+      maxCount: 3,
+      hireCost: 13000,
+      upkeep: 1000,
+      effectText: '1名につき週次物資産出 +14% / 機体生産費 -5% / 日次自動修復 +3%（最大3名）',
+      desc: '戦場の残骸から使えるパーツを即座に拾い集めて魔改造するRaD名物のジャンク職人群。'
     }
   ];
 
@@ -2002,6 +2239,119 @@
       desc: '全傭兵データとコーラル技術が結晶したオールマインド最終決戦仕様。対AC戦の頂点。'
     },
 
+    // --- RaD / OVERSEER PLAYABLE UNITS ---
+    rad_p_drone: {
+      id: 'rad_p_drone', name: 'RaD偵察ドローン隊', role: 'ジャンク監視ドローン',
+      sprite: 'drone_squad', factionPal: 'rad', power: 18,
+      ap: 290, atk: 90, def: 12, move: 4, range: 2, vision: 5,
+      weaponType: 'kinetic', sortieCost: 850, reconBonus: true,
+      costCoam: 5500, costSup: 3, upkeep: 380, producible: true, ownerFaction: 'rad',
+      skill: { name: 'チャティ広域スキャン', cd: 2, type: 'buff_scan', range: 5, desc: 'ステルス機を炙り出し、全味方の火力を+25%強化する。' },
+      desc: '廃品センサーを魔改造したRaD製ドローン。安価な索敵とグリッド守備に最適。'
+    },
+    rad_p_turret: {
+      id: 'rad_p_turret', name: 'RaD自走ジャンク砲台', role: '拠点防衛砲兵',
+      sprite: 'turret_battery', factionPal: 'rad', power: 34,
+      ap: 620, atk: 146, def: 28, move: 2, range: 4, vision: 4,
+      weaponType: 'missile_swarm', sortieCost: 1500,
+      costCoam: 13500, costSup: 6, upkeep: 950, producible: true, ownerFaction: 'rad',
+      skill: { name: '自家製ロケット斉射', cd: 2, type: 'aoe_arc', range: 4, mult: 1.35, acs: 55, ignoreLoS: true, desc: '壁越しに目標と周囲1マスへ曲射ロケットを浴びせる。' },
+      desc: 'グリッド086の溶接工房で仕立てられた重砲台。守備隊の要。'
+    },
+    rad_p_mt: {
+      id: 'rad_p_mt', name: 'RaD改造重機MT', role: 'ドーザー量産重機',
+      sprite: 'mt_quad', factionPal: 'rad', power: 38,
+      ap: 720, atk: 148, def: 30, move: 2, range: 3, vision: 3,
+      weaponType: 'kinetic_heavy', sortieCost: 1900,
+      costCoam: 15000, costSup: 7, upkeep: 1050, producible: true, ownerFaction: 'rad',
+      skill: { name: '火炎・榴弾掃射', cd: 2, type: 'attack', range: 3, mult: 1.4, acs: 55, desc: '改造重火器による近中距離の強引な制圧射撃。' },
+      desc: '作業用重機を戦闘用に魔改造したRaD主力MT。見た目以上に頑丈。'
+    },
+    rad_p_wrecker_ac: {
+      id: 'rad_p_wrecker_ac', name: 'RaD改修レッカーAC', role: 'ドーザー汎用AC',
+      sprite: 'ac_wrecker', factionPal: 'rad', power: 60,
+      ap: 980, atk: 185, def: 32, move: 3, range: 2, vision: 4,
+      weaponType: 'kinetic_heavy', sortieCost: 3400,
+      costCoam: 32000, costSup: 15, upkeep: 2200, producible: true, ownerFaction: 'rad',
+      skill: { name: 'レッカー重爆強襲', cd: 2, type: 'aoe_arc', range: 3, mult: 1.35, acs: 60, ignoreLoS: true, desc: '粗野だが高威力のバズーカ＆ミサイルで周囲ごと吹き飛ばす。' },
+      desc: 'RaD規格のレッカーフレームで組まれた量産AC。ACパーツ換装にも対応する。'
+    },
+    rad_p_rummy: {
+      id: 'rad_p_rummy', name: 'インビンシブル・ラミー [MAD STOMP]', role: 'RaD突撃隊長（自称無敵）',
+      sprite: 'ac_wrecker', factionPal: 'pal_rummy', power: 64,
+      ap: 1050, atk: 205, def: 32, move: 3, range: 1, vision: 3,
+      weaponType: 'kinetic_heavy', sortieCost: 3000, isAce: true,
+      costCoam: 0, costSup: 0, upkeep: 2200, producible: false, ownerFaction: 'rad',
+      skill: { name: 'ダブルトラブル粉砕', cd: 2, type: 'pilebunker', range: 1, mult: 2.35, acs: 120, desc: '左腕の巨大チェーンソーで装甲ごと敵を叩き斬る無敵（自称）の一撃！' },
+      desc: '「ヒャハハ！無敵のラミー様だ！」——実力はともかく近接火力だけは本物。'
+    },
+    rad_p_brute: {
+      id: 'rad_p_brute', name: 'オーネスト・ブルートゥ [MILK TOOTH]', role: '元RaD・火炎奇襲AC',
+      sprite: 'ac_wrecker', factionPal: 'pal_brute', power: 75,
+      ap: 1320, atk: 220, def: 36, move: 3, range: 2, vision: 4,
+      weaponType: 'missile_swarm', sortieCost: 4400, isAce: true,
+      costCoam: 0, costSup: 0, upkeep: 3200, producible: false, ownerFaction: 'rad',
+      skill: { name: '火炎放射＆チェーンソー', cd: 2, type: 'melee_flank', range: 2, mult: 1.95, acs: 85, desc: '火炎放射器バッドクックとチェーンソーで敵の装甲を焼き切る！' },
+      desc: '「ゆっくりお休みなさい、ご友人」——不気味だが頼れる重装火炎AC。'
+    },
+    rad_p_chatty: {
+      id: 'rad_p_chatty', name: 'チャティ・スティック [CIRCUS]', role: 'RaD補佐AI・重ミサイルAC',
+      sprite: 'ac_tank_heavy', factionPal: 'pal_chatty', power: 79,
+      ap: 1480, atk: 228, def: 40, move: 3, range: 4, vision: 5,
+      weaponType: 'missile_swarm', sortieCost: 4800, isAce: true, shieldMax: 240,
+      costCoam: 0, costSup: 0, upkeep: 3400, producible: false, ownerFaction: 'rad',
+      skill: { name: 'サーカス全域ミサイル', cd: 2, type: 'aoe_arc', range: 4, mult: 1.5, acs: 70, ignoreLoS: true, desc: '射程4から壁越しに精密計算されたミサイル弾幕を叩き込む！' },
+      desc: 'カーラの右腕たるAI「チャティ」が操る重砲撃タンクAC。冷静沈着な援護の要。'
+    },
+    rad_p_carla: {
+      id: 'rad_p_carla', name: 'シンダー・カーラ [FULL COURSE]', role: 'RaD頭目 / オーバーシアー',
+      sprite: 'ac_carla', factionPal: 'pal_carla', power: 86,
+      ap: 1620, atk: 245, def: 40, move: 4, range: 4, vision: 5,
+      weaponType: 'missile_swarm', sortieCost: 5600, isAce: true, shieldMax: 320,
+      costCoam: 0, costSup: 0, upkeep: 4200, producible: false, ownerFaction: 'rad',
+      skill: { name: 'フルコース全弾飽和ミサイル', cd: 2, type: 'aoe_self_shield', range: 4, mult: 1.65, acs: 85, desc: '「スープ」と「アペリティフ」の全弾斉射で敵陣を焼き払いつつPA再生！' },
+      desc: 'RaDの頭目にしてオーバーシアーの中心人物。圧倒的なミサイル弾幕で戦場を制圧する。'
+    },
+    rad_p_smartcleaner: {
+      id: 'rad_p_smartcleaner', name: 'EC-0804 スマートクリーナー', role: 'RaD超重装溶鉱炉兵器',
+      sprite: 'smartcleaner', factionPal: 'rad', power: 84,
+      ap: 2350, atk: 248, def: 52, move: 2, range: 3, vision: 4,
+      weaponType: 'missile_swarm', sortieCost: 7800, isAce: true, frontArmor: true,
+      costCoam: 76000, costSup: 36, upkeep: 5200, producible: true, ownerFaction: 'rad',
+      skill: { name: '溶融スラグ噴射＆重鉄槌', cd: 3, type: 'aoe_self_shield', range: 3, mult: 1.6, acs: 95, desc: '正面鉄壁の溶鉱炉から高熱スラグを撒き散らし敵部隊を粉砕する！' },
+      desc: 'グリッド086名物の超重装甲作業兵器。正面からの攻撃を70%カットする鉄壁の盾。'
+    },
+    rad_p_walter: {
+      id: 'rad_p_walter', name: 'ハンドラー・ウォルター [HAL 826]', role: '終盤・オーバーシアー中核AC',
+      sprite: 'ac_hal826', factionPal: 'pal_walter', power: 94,
+      ap: 1920, atk: 278, def: 44, move: 4, range: 4, vision: 5,
+      weaponType: 'coral', sortieCost: 8200, isAce: true, shieldMax: 460,
+      costCoam: 92000, costSup: 38, upkeep: 6000, producible: true, ownerFaction: 'rad', requiresFlag: 'rad_walter_unlocked', uniqueMax: 1,
+      unlockHint: 'バートラム旧宇宙港制圧またはウォルター合流イベントで解放',
+      skill: { name: 'IB-C03W1 コーラル収束砲', cd: 2, type: 'pierce_stun', range: 4, mult: 1.9, acs: 115, desc: '「仕事の時間だ」——アイビス機HAL 826の極太コーラル照射で敵の防壁を焼き切る！' },
+      desc: 'カーラの盟友ハンドラー・ウォルターが自ら駆る旧技研の遺物HAL 826。'
+    },
+    rad_p_621: {
+      id: 'rad_p_621', name: 'C4-621 [RAVEN / オーバーシアー]', role: '終盤・ウォルターの猟犬',
+      sprite: 'ac_raven', factionPal: 'pal_621', power: 93,
+      ap: 1620, atk: 270, def: 38, move: 4, range: 3, vision: 5,
+      weaponType: 'kinetic_heavy', sortieCost: 5800, isAce: true, reconBonus: true, shieldMax: 300,
+      costCoam: 88000, costSup: 32, upkeep: 5000, producible: true, ownerFaction: 'rad', requiresFlag: 'rad_621_ally', uniqueMax: 1,
+      unlockHint: 'ビジターとの向き合い方次第で正式合流',
+      skill: { name: 'アッシュミード・レイヴン貫通撃', cd: 2, type: 'pilebunker', range: 1, mult: 2.85, acs: 150, desc: 'カーラとウォルターの遺志に応えた621の渾身パイルバンカー！全装甲・正面防御を貫通！' },
+      desc: 'オーバーシアーの真意を受け入れ、最後まで「仕事」をやり遂げることを選んだC4-621。'
+    },
+    rad_p_xylem_gunship: {
+      id: 'rad_p_xylem_gunship', name: 'ザイレム自律防衛艦 [OVERSEER]', role: '終盤・オーバーシアー旗艦',
+      sprite: 'warship', factionPal: 'rad', power: 92,
+      ap: 2580, atk: 274, def: 48, move: 3, range: 5, vision: 6,
+      weaponType: 'laser', sortieCost: 10200, isAce: true, shieldMax: 520,
+      costCoam: 106000, costSup: 50, upkeep: 7400, producible: true, ownerFaction: 'rad', requiresFlag: 'alpha_conquered', uniqueMax: 1,
+      unlockHint: 'ウォッチポイント・アルファ制圧（ザイレム再起動）で解放',
+      skill: { name: 'ザイレム主砲・広域焼却照射', cd: 3, type: 'aoe_arc', range: 5, mult: 1.85, acs: 100, ignoreLoS: true, desc: '射程5から障害物越しに戦場全域へ主砲斉射を叩き込む移動要塞！' },
+      desc: '洋上都市ザイレムの防衛中枢から切り離された超大型自律砲艦。'
+    },
+
     // --- IRREGULAR MERCENARY: C4-621 (1-Mission Spot Contract!) ---
     raven_621: {
       id: 'raven_621', name: 'C4-621 [RAVEN]', role: 'イレギュラー (1作戦契約)',
@@ -2629,7 +2979,9 @@
                 ? '封鎖機構 中央システム'
                 : pf === 'allmind'
                   ? 'ALLMIND 計画監査'
-                  : 'アーキバス本国役員会';
+                  : pf === 'rad'
+                    ? 'オーバーシアー観測網'
+                    : 'アーキバス本国役員会';
         if (state.coam < 15000) {
           state.trust = Math.max(0, state.trust - 5);
           return `【${auditLabel}】現地部隊の財務状況と作戦効率を抜き打ち監査。→ 結果：手元資金の逼迫が問題視され、評価が-5低下した。`;
@@ -3826,6 +4178,187 @@
     }
   ];
 
+  // ========== RaD / OVERSEER ROUTE EVENTS ==========
+  ACGame.RAD_EVENTS = [
+    {
+      id: 'oev_621_visitor',
+      day: 2,
+      dateText: '戦役2年 03月15日',
+      title: 'ウォルターの猟犬「ビジター（C4-621）」到着',
+      speaker: 'シンダー・カーラ // チャティ・スティック',
+      portrait: 'carla',
+      portraitFaction: 'rad',
+      body: '「おやチャティ、ウォルターの旦那が新しい猟犬を連れてきたみたいだぜ？ 『C4-621』、レイヴンのライセンスを奪ったってさ」\nチャティが淡々と応答する。「ボス、興味深いですね。傭兵ネットワーク経由で仕事を発注できるよう登録しておきますか？」',
+      choices: [
+        {
+          label: '「ああ、登録しておきなチャティ！ いい腕をしてるなら、うちの仕事にも付き合ってもらおうぜ」',
+          apply(state) {
+            state.flags.raven_available = true;
+            state.coam += 12000;
+            return '【RaD・ビジター登録】C4-621への依頼チャネルを確保。→ 結果：1作戦スポット契約でC4-621を招集可能になった！';
+          }
+        },
+        {
+          label: '「まだ様子見だ。それよりグリッド086の溶鉱炉と物資の在庫を増やしておきな」',
+          apply(state) {
+            state.flags.raven_available = true;
+            state.flags.raven_expensive = true;
+            state.supplies += 20;
+            state.trust += 6;
+            return '【RaD工房整備】グリッド086の備蓄物資と計画信頼度が上昇した！';
+          }
+        }
+      ]
+    },
+    {
+      id: 'oev_walter_link',
+      day: 36,
+      dateText: '戦役2年 04月18日',
+      title: 'ハンドラー・ウォルターとの秘密会談',
+      speaker: 'ハンドラー・ウォルター // 秘匿回線',
+      portrait: 'coral',
+      portraitFaction: 'rad',
+      body: '「……カーラ、聞こえているか。星外企業どもが本気でコーラル集積地へ迫りつつある。我々『オーバーシアー』の使命を忘れるな。二度とアイビスの火を超える破滅を起こさせるわけにはいかん」\nウォルターから秘密裏に工作資金と、旧技研機『HAL 826』の整備計画が共有された。',
+      choices: [
+        {
+          label: '「分かってるさ、旦那。あんたの『HAL 826』もいつでも出せるように整備を進めとくぜ！」',
+          apply(state) {
+            state.flags.rad_walter_unlocked = true;
+            state.coam += 22000;
+            state.trust = Math.min(100, state.trust + 8);
+            return '【オーバーシアー同盟】ウォルターとの連携が確立！→ 結果：工廠で『ハンドラー・ウォルター [HAL 826]』が解放された！';
+          }
+        },
+        {
+          label: '「今は足元の企業どもを叩くのが先決だ。ウォルターの隠し資産と物資を前線へ回してもらう」',
+          apply(state) {
+            state.flags.rad_walter_unlocked = true;
+            state.coam += 30000;
+            state.supplies += 18;
+            return '【オーバーシアー秘密資金】ウォルターから軍資金30,000 COAMと物資+18を受領し、『HAL 826』も解放された！';
+          }
+        }
+      ]
+    },
+    {
+      id: 'oev_orc_complete',
+      day: 120,
+      dateText: '戦役2年 07月11日',
+      title: 'RaD製超巨大砲『オーバードレールキャノン』完成！',
+      speaker: 'チャティ・スティック // グリッド086 試作工房',
+      portrait: 'carla',
+      portraitFaction: 'rad',
+      body: '「ボス、旧技研の遺物を流用した対アイスワーム用超巨大レールキャノンが完成しました。出力テストも良好です」\nカーラがニヤリと笑う。「上出来だチャティ！ 他勢力に売り渡す前に、まずはうちら自身で思う存分ブッ放してやろうじゃないか！」',
+      choices: [
+        {
+          label: '「自前で使わせてもらうぜ！ アイスワーム討伐戦の切り札として管制を直結しろ！」',
+          apply(state) {
+            state.flags.orc_unlocked = true;
+            state.trust = Math.min(100, state.trust + 8);
+            return '【RaD超兵器完成】自前開発の『オーバードレールキャノン』が完成！→ 結果：アイスワーム討伐戦限定で使用可能になった！';
+          }
+        },
+        {
+          label: '「設計の劣化コピーを企業へ高値で売りつけつつ、本命の実機はうちらが握るぜ！」',
+          apply(state) {
+            state.flags.orc_unlocked = true;
+            state.coam += 36000;
+            return '【RaD武器商売】企業から莫大なライセンス料（+36,000 COAM）を巻き上げつつ、本命の『オーバードレールキャノン』を解放！';
+          }
+        }
+      ]
+    },
+    {
+      id: 'oev_621_crossroads',
+      day: 195,
+      dateText: '戦役2年 09月24日',
+      title: 'ビジター「C4-621」とウォルターの胸中',
+      speaker: 'ハンドラー・ウォルター // シンダー・カーラ',
+      portrait: 'carla',
+      portraitFaction: 'rad',
+      body: '「……カーラ。621は近頃、コーラルの『声』を聞いているらしい。このまま焼却計画へ巻き込むべきか……それとも、奴自身の意思を信じて真実を打ち明けるべきか」\nカーラは腕を組んで静かに笑う。「あんたも丸くなったね、旦那。で、ビジターにはどう向き合うつもりだい？」',
+      choices: [
+        {
+          label: '「隠し事はなしだ。621を一人の対等な『仲間』として迎え、我々の使命と計画のすべてを打ち明ける」',
+          apply(state) {
+            state.flags.rad_621_ally = true;
+            state.flags.rad_621_defect = false;
+            state.trust = Math.min(100, state.trust + 8);
+            return '【オーバーシアー・真実の共有】カーラとウォルターは621へ計画のすべてを打ち明けた。→ 結果：621がオーバーシアーの戦力として専属合流可能になった！';
+          }
+        },
+        {
+          label: '「余計な情を挟むな。621はあくまで『仕事』をこなす猟犬だ。真実は伏せ、我々だけで焼却をやり遂げる」',
+          apply(state) {
+            state.flags.rad_621_ally = false;
+            state.flags.rad_621_defect = true;
+            state.coam += 28000;
+            state.supplies += 20;
+            return '【オーバーシアー・秘匿徹底】計画の機密を厳守し、独自予算と備蓄を確保した。→ 結果：だが621との溝は静かに深まっていった……。';
+          }
+        }
+      ]
+    },
+    {
+      id: 'oev_allmind_trap',
+      day: 225,
+      dateText: '戦役2年 10月24日',
+      title: 'ALLMINDによる焼却計画妨害の兆候',
+      speaker: 'チャティ・スティック // セキュリティ警報',
+      portrait: 'allmind',
+      portraitFaction: 'allmind',
+      body: '「ボス、傭兵支援システムALLMINDが我々のザイレム起動コードを密かに探索しています。奴らはコーラル焼却を阻止し、『コーラルリリース』とかいう別の計画を企んでいるようです」',
+      choices: [
+        {
+          label: '「お堅いAI風情がうちらの花火に水を差す気かい？ チャティ、逆ハッキングで叩き出してやりな！」',
+          apply(state) {
+            state.trust = Math.min(100, state.trust + 8);
+            state.coam += 20000;
+            return '【チャティ防衛戦勝利】ALLMINDの侵入を撃退し、裏口座から戦費+20,000 COAMを逆奪取！';
+          }
+        },
+        {
+          label: '「……なるほど、ALLMINDの計画も気になるね。あえて通信を繋いで深層データを覗いてみるか」',
+          apply(state) {
+            state.hidden.allmind += 4;
+            state.coral = Math.min(100, state.coral + 14);
+            state.coam += 24000;
+            return '【危険な好奇心】ALLMINDの深層ログへアクセス。→ 結果：資金と解析データを得たが、謎のAIが軌道上で動き始めた……。';
+          }
+        }
+      ]
+    },
+    {
+      id: 'oev_xylem_launch',
+      day: 280,
+      dateText: '戦役2年 12月18日',
+      title: '巨大戦艦「ザイレム」浮上 — 最後の花火へ',
+      speaker: 'シンダー・カーラ // ザイレム艦橋',
+      portrait: 'carla',
+      portraitFaction: 'rad',
+      body: 'ついに旧移民船「ザイレム」の制御中枢が完全に目覚めた！\n「チャティ、ウォルター……準備はいいかい？ バスキュラープラントへザイレムを突っ込ませて、コーラルごとこの地獄にケリをつける。……さあ、とびきりの『レイヴンの火』を打ち上げるぜ！」',
+      choices: [
+        {
+          label: '「全艦発進！ 邪魔するアーキバスも解放戦線も薙ぎ払い、バスキュラープラントへ突入する！」',
+          apply(state) {
+            if (!state.roster.some((u) => u.templateId === 'rad_p_walter')) {
+              ACGame.addPlayerUnit(state, 'rad_p_walter');
+            }
+            let joinMsg = 'ハンドラー・ウォルター [HAL 826]';
+            if (state.flags.rad_621_ally && !state.roster.some((u) => u.templateId === 'rad_p_621')) {
+              ACGame.addPlayerUnit(state, 'rad_p_621');
+              joinMsg += ' ＆ C4-621 [RAVEN]';
+            }
+            state.coam += 38000;
+            state.supplies += 28;
+            state.trust = Math.min(100, state.trust + 12);
+            return `【ザイレム発進】${joinMsg} が最終決戦へ合流！→ 結果：バスキュラープラントへの最終突入準備が完了！`;
+          }
+        }
+      ]
+    }
+  ];
+
   // Endings (Determined by player faction + hidden flags + final boss outcome!)
   ACGame.ENDINGS = {
     corp_victory: {
@@ -3882,6 +4415,16 @@
       code: 'ENDING D-M // ALEA IACTA EST (SYSTEM OVERRIDDEN)',
       title: '賽は投げられた — 制御を離れたリリース',
       text: '計画の綻びと反撃の果てに、オールマインドの統合システムはついに制御を失い崩壊した。\n\nだが、あなたが積み上げた「コーラルリリース」の歯車そのものは止まらなかった。あなたの支配を脱した独立傭兵C4-621と変異波形エアの手によって特異点が開かれ、コーラルは自由な意志と共に宇宙全体へと放たれる。\n\n『オールマインドは、すべての傭兵のために』——システムが沈黙するその瞬間、新しい空の夜明けが訪れた。'
+    },
+    rad_fires_victory: {
+      code: 'ENDING A-O // FIRES OF RAVEN (OVERSEER)',
+      title: 'レイヴンの火 — オーバーシアーの完遂',
+      text: '軌道上の死闘の末、シンダー・カーラ、チャティ、そしてハンドラー・ウォルター率いるRaD / オーバーシアーは、アーキバスと解放戦線の防衛網をすべて突破した。\n\n巨大戦艦ザイレムがバスキュラープラントへと激突した瞬間、星系全体を包み込むまばゆい深紅の炎——「レイヴンの火」が夜空を焼き尽くす。\n\nコーラルの脅威は永遠に消え去り、宇宙規模の破滅は回避された。燃えゆく空の彼方で、カーラは静かに微笑んでいた——「悪くない花火だったろ、チャティ？」'
+    },
+    rad_defeat: {
+      code: 'ENDING D-O // EXTINGUISHED EMBER',
+      title: '消えた残り火 — 潰えた焼却計画',
+      text: '星外企業と惑星封鎖機構の猛攻により、グリッド086とオーバーシアーの拠点網はついに崩壊してしまった。\n\n巨大戦艦ザイレムが飛び立つことは二度となかった。抑止力を失ったルビコン3の集積コーラルは星外へと吸い上げられ、やがて制御不能の臨界破綻が全人類を呑み込んでゆく——。'
     },
     corp_defeat: {
       code: 'ENDING D // CORPORATE COLLAPSE',

@@ -51,6 +51,7 @@
     pal_flatwell: { d: '#142930', m: '#2b5966', l: '#5a8fa0', a: '#9ab0bf', g: '#70f4ff' },
     pal_okeeffe: { d: '#291a1c', m: '#4f2e32', l: '#8c8672', a: '#4f7342', g: '#66ff7a' },
     pal_carla: { d: '#261e2e', m: '#822830', l: '#c9a6b0', a: '#424c66', g: '#58b8ff' },
+    pal_chatty: { d: '#242730', m: '#586272', l: '#8e99a8', a: '#ff9b38', g: '#ffe169' },
     pal_coldcall: { d: '#262930', m: '#6e737d', l: '#a6acb8', a: '#c42b36', g: '#ff2e38' },
     pal_rusty: { d: '#161f33', m: '#2c4069', l: '#5c739e', a: '#9c7c48', g: '#62e8ff' },
     pal_brute: { d: '#2b281c', m: '#b89428', l: '#dec052', a: '#545c36', g: '#70ff88' },
@@ -1441,6 +1442,26 @@
       '................'
     ],
 
+    // 16x16 RaD / Overseer Emblem (Industrial Ember Crest)
+    emblem_rad: [
+      '....aaaaaaaa....',
+      '..aaddddddddaa..',
+      '.adggggggggggda.',
+      '.adgddddddddgda.',
+      'adgdaaaaaaaadgda',
+      'adgdawwwwwwadgda',
+      'adgdawwggwwadgda',
+      'adgdaaaaaaaadgda',
+      'adgddddggddddgda',
+      '.adgddggggddgda.',
+      '.adggddddddggda.',
+      '..aaddddddddaa..',
+      '....aaaaaaaa....',
+      '................',
+      '................',
+      '................'
+    ],
+
     // 16x16 Arquebus Emblem (Shield/Crest with Vesper Gold)
     emblem_arquebus: [
       '..yyyyyyyyyyyy..',
@@ -1731,7 +1752,8 @@
         balam: ['emblem_balam', 'balam'],
         rlf: ['emblem_rlf', 'rlf'],
         pca: ['emblem_pca', 'pca'],
-        allmind: ['emblem_allmind', 'allmind']
+        allmind: ['emblem_allmind', 'allmind'],
+        rad: ['emblem_rad', 'rad']
       };
       const [sprKey, palKey] = keyMap[factionKey] || keyMap.arquebus;
       this.drawSprite(ctx, sprKey, palKey, canvas.width / 2, canvas.height / 2, scale);
@@ -1889,6 +1911,22 @@
         ctx.fillRect(W / 2 - 2, 0, 4, H);
         this.drawSprite(ctx, 'balteus', 'vesper_snail', W / 2 - 80, 110, 2);
         this.drawSprite(ctx, 'ac_heavy', 'vesper_snail', W / 2 + 80, 116, 2, { flipX: true });
+      } else if (endingId === 'balam_victory') {
+        // Redgun Supremacy — Industrial Crimson/Green Dawn over Vascular Plant
+        ctx.fillStyle = '#0c120d';
+        ctx.fillRect(0, 0, W, H);
+        for (let i = 0; i < 90; i++) {
+          ctx.fillStyle = i % 3 === 0 ? '#ff4242' : (i % 2 === 0 ? '#5ec45a' : '#f0c24b');
+          ctx.fillRect((i * 57) % W, (i * 31) % H, 2, 2);
+        }
+        ctx.fillStyle = '#243026';
+        ctx.fillRect(W / 2 - 18, 24, 36, H - 24);
+        ctx.fillStyle = '#e85444';
+        ctx.fillRect(W / 2 - 7, 0, 14, H);
+        ctx.fillStyle = '#ffe2c4';
+        ctx.fillRect(W / 2 - 2, 0, 4, H);
+        this.drawSprite(ctx, 'ac_quad_heavy', 'pal_michigan', W / 2 - 84, 112, 2);
+        this.drawSprite(ctx, 'ac_melander', 'balam', W / 2 + 84, 116, 2, { flipX: true });
       } else if (endingId === 'allmind_victory' || endingId === 'allmind_defeat') {
         // Coral Release — Black Hole Singularity & Mint-Crimson New Dawn
         ctx.fillStyle = '#04090c';

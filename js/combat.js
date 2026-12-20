@@ -179,6 +179,9 @@
       this.hqOwnerFaction = missionConfig.hqOwnerFaction || null;
       this.hqSupportNames = missionConfig.hqSupportNames || [];
       this.hqReinfWavesDone = 0;
+      this.hardMode = !!missionConfig.hardMode;
+      this.overseerPressure = !!missionConfig.overseerPressure;
+      this.rivalPairsFired = new Set();
       this.playerFaction = missionConfig.playerFaction || 'arquebus';
       this.operatorAtkMult = missionConfig.operatorAtkMult || 1.0;
       this.doctorApMult = missionConfig.doctorApMult || 1.0;
@@ -242,6 +245,14 @@
           const hqMult = 1 + Math.min(0.32, this.hqSupportCount * 0.08);
           clone.ap = Math.round(clone.ap * hqMult);
         }
+        if (this.overseerPressure) {
+          clone.ap = Math.round(clone.ap * 1.15);
+          clone.atk = Math.round(clone.atk * 1.10);
+        }
+        if (this.hardMode) {
+          clone.ap = Math.round(clone.ap * 1.25);
+          clone.atk = Math.round(clone.atk * 1.15);
+        }
         this.units.push(this.createUnit(clone, 'enemy', spot.x, spot.y, idx));
       });
 
@@ -252,6 +263,14 @@
         if (missionConfig.softened) {
           em.ap = Math.round(em.ap * 0.85);
           em.atk = Math.round(em.atk * 0.90);
+        }
+        if (this.overseerPressure) {
+          em.ap = Math.round(em.ap * 1.15);
+          em.atk = Math.round(em.atk * 1.10);
+        }
+        if (this.hardMode) {
+          em.ap = Math.round(em.ap * 1.25);
+          em.atk = Math.round(em.atk * 1.15);
         }
         em.isMerc = true;
         em.isEnemyMerc = true;
@@ -351,6 +370,10 @@
         isMerc: !!data.isMerc,
         isEnemyMerc: !!data.isEnemyMerc,
         mercRank: data.mercRank || data.rank || null,
+        kills: data.kills || 0,
+        sorties: data.sorties || 0,
+        killsThisBattle: 0,
+        halfQuoteFired: false,
         side,
         sprite: data.sprite || 'mt_biped',
         factionPal: data.factionPal || (side === 'ally' ? 'arquebus' : 'balam'),
@@ -397,9 +420,75 @@
     stop() {
       this.running = false;
       this.hideMercCutin();
+      this.hideCommsToast();
       if (this.rafId) {
         cancelAnimationFrame(this.rafId);
         this.rafId = null;
+      }
+    }
+
+    getCharKey(u) {
+      if (!u) return null;
+      const s = `${u.templateId || ''} ${u.name || ''}`.toLowerCase();
+      if (s.includes('snail') || s.includes('スネイル')) return 'snail';
+      if (s.includes('rusty') || s.includes('ortus') || s.includes('ラスティ')) return 'rusty';
+      if (s.includes('michigan') || s.includes('ミシガン')) return 'michigan';
+      if (s.includes('iguazu') || s.includes('イグアス')) return 'iguazu';
+      if (s.includes('volta') || s.includes('ヴォルタ')) return 'volta';
+      if (s.includes('dolmayan') || s.includes('ドルマヤン')) return 'dolmayan';
+      if (s.includes('carla') || s.includes('カーラ')) return 'carla';
+      if (s.includes('chatty') || s.includes('チャティ')) return 'chatty';
+      if (s.includes('walter') || s.includes('hal826') || s.includes('ウォルター')) return 'walter';
+      if (s.includes('freud') || s.includes('フロイト')) return 'freud';
+      if (s.includes('sulla') || s.includes('スッラ')) return 'sulla';
+      if (s.includes('ayre') || s.includes('sol644') || s.includes('エア')) return 'ayre';
+      if (s.includes('rummy') || s.includes('ラミー')) return 'rummy';
+      if (s.includes('621') || s.includes('raven') || s.includes('レイヴン')) return '621';
+      if (s.includes('allmind') || s.includes('kate') || s.includes('オールマインド')) return 'allmind';
+      if (s.includes('balteus') || s.includes('バルテウス')) return 'balteus';
+      if (s.includes('pca_')) return 'pca';
+      return null;
+    }
+
+    showCommsToast(speaker, text) {
+      const box = document.getElementById('combat-comms-toast');
+      if (!box) return;
+      document.getElementById('comms-speaker').textContent = `📡 ${speaker}`;
+      document.getElementById('comms-text').textContent = text;
+      box.classList.remove('hidden');
+      this.pushFeed(`通信[${speaker}] ${text}`);
+      clearTimeout(this.commsTimer);
+      this.commsTimer = setTimeout(() => this.hideCommsToast(), 3800);
+    }
+
+    hideCommsToast() {
+      clearTimeout(this.commsTimer);
+      const box = document.getElementById('combat-comms-toast');
+      if (box) box.classList.add('hidden');
+    }
+
+    checkRivalBanter(u1, u2) {
+      if (!ACGame.COMBAT_BANTER || !u1 || !u2) return;
+      const k1 = this.getCharKey(u1);
+      const k2 = this.getCharKey(u2);
+      if (!k1 || !k2 || k1 === k2) return;
+      for (let idx = 0; idx < ACGame.COMBAT_BANTER.length; idx++) {
+        if (this.rivalPairsFired.has(idx)) continue;
+        const b = ACGame.COMBAT_BANTER[idx];
+        const match = (b.a.includes(k1) && b.b.includes(k2)) || (b.a.includes(k2) && b.b.includes(k1));
+        if (match) {
+          this.rivalPairsFired.add(idx);
+          const first = b.lines[0];
+          if (first) this.showCommsToast(first.speaker, first.text);
+          if (b.lines[1]) {
+            setTimeout(() => {
+              if (this.running && !this.finished) {
+                this.showCommsToast(b.lines[1].speaker, b.lines[1].text);
+              }
+            }, 2200);
+          }
+          break;
+        }
       }
     }
 
@@ -845,10 +934,11 @@
       else ACGame.audio.kinetic();
 
       targets.forEach((def) => {
+        this.checkRivalBanter(attacker, def);
         const { dmg } = this.computeDamagePreview(attacker, def, isSkill);
         const acsGain = isSkill ? (sk.acs || 55) : 28;
         const shieldMult = (sk && sk.type === 'pierce_stun') ? 1.8 : 1.0;
-        this.applyDamage(def, dmg, acsGain, shieldMult);
+        this.applyDamage(def, dmg, acsGain, shieldMult, attacker);
       });
 
       this.pushFeed(`${attacker.name}: ${isSkill ? `固有スキル【${sk.name}】` : '通常攻撃'} を実行！`);
@@ -1003,6 +1093,32 @@
         ACGame.audio.confirm();
         this.showBanner('REDGUN ASSAULT // 「愉快な遠足の始まりだァ！」', 1.6);
         this.pushFeed('戦術支援: G1ミシガン号令！2ターン全味方の攻撃力+35%＆AP緊急補修！');
+      } else if (this.playerFaction === 'rad') {
+        // RaD Full Course Missile Barrage: Hit all spotted enemies + PA +140 to all allies!
+        this.shakeTimer = 18;
+        let hitCount = 0;
+        this.units.forEach((e) => {
+          if (e.side === 'enemy' && e.alive && e.spotted) {
+            const c = this.tileCenter(e.x, e.y);
+            this.effects.push({ type: 'beam', x1: 0, y1: 24, x2: c.cx, y2: c.cy, color: '#ff9b38', life: 22 });
+            this.effects.push({ type: 'burst', x: c.cx, y: c.cy, color: '#ffe169', life: 20 });
+            this.applyDamage(e, 185, 50, 1.35, null);
+            hitCount++;
+          }
+        });
+        this.units.forEach((u) => {
+          if (u.side === 'ally' && u.alive && !u.escaped) {
+            u.shieldMax = Math.max(u.shieldMax, 140);
+            u.shield = Math.min(u.shieldMax, u.shield + 140);
+            this.addFloatText(u.x, u.y, 'PA +140', '#ff9b38');
+          }
+        });
+        this.paCooldown = 3;
+        this.ammoExpense += 3600;
+        ACGame.audio.explosion();
+        this.showBanner('FULL COURSE // 「とびきりの花火を見せてやるぜ！」', 1.8);
+        this.pushFeed(`戦術支援: RaD特製フルコース飽和爆撃（敵${hitCount}体へ直撃）＆全味方PA+140！`);
+        this.checkBattleEnd();
       } else {
         this.units.forEach((u) => {
           if (u.side === 'ally' && u.alive && !u.escaped) {
@@ -1042,6 +1158,9 @@
       } else if (this.playerFaction === 'allmind') {
         this.showBanner('OVERED RAIL CANNON // 管制乗っ取り発射', 2.0);
         this.pushFeed('ALLMINDバックドア経由で『オーバードレールキャノン』強制発射！超高出力レール弾が着弾！');
+      } else if (this.playerFaction === 'rad') {
+        this.showBanner('OVERED RAIL CANNON // 「RaD特製の大砲、たっぷり味わいな！」', 2.0);
+        this.pushFeed('RaD自前開発『オーバードレールキャノン』発射！超高出力レール弾がアイスワームへ直撃！');
       } else {
         this.showBanner('OVERED RAIL CANNON // 「外しません」', 2.0);
         this.pushFeed('RaD提供『オーバードレールキャノン』発射！V.IV ラスティの超長距離狙撃が着弾！');
@@ -1068,7 +1187,7 @@
       this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
     }
 
-    applyDamage(unit, dmg, acsGain = 25, shieldMult = 1.0) {
+    applyDamage(unit, dmg, acsGain = 25, shieldMult = 1.0, attacker = null) {
       let rem = dmg;
       unit.flashTimer = 10;
 
@@ -1117,8 +1236,22 @@
         this.pushFeed(`警告！${unit.name} の出力が臨界突破！シールド再展開＆火力上昇！`);
       }
 
+      // Mid-battle half-AP character quote!
+      if (unit.alive && unit.ap > 0 && !unit.halfQuoteFired && unit.ap <= unit.maxAp * 0.5) {
+        unit.halfQuoteFired = true;
+        const ck = this.getCharKey(unit);
+        const q = ck && ACGame.CHARACTER_QUOTES && ACGame.CHARACTER_QUOTES[ck];
+        if (q && q.half) this.showCommsToast(unit.name, q.half);
+      }
+
       if (unit.ap <= 0) {
         unit.alive = false;
+        if (attacker && attacker.side === 'ally' && unit.side === 'enemy') {
+          attacker.killsThisBattle = (attacker.killsThisBattle || 0) + 1;
+        }
+        const ckDef = this.getCharKey(unit);
+        const qDef = ckDef && ACGame.CHARACTER_QUOTES && ACGame.CHARACTER_QUOTES[ckDef];
+        if (qDef && qDef.defeat) this.showCommsToast(unit.name, qDef.defeat);
         if (this.activeTelegraph && this.activeTelegraph.bossUid === unit.uid) {
           this.activeTelegraph = null;
           this.pushFeed(`阻止成功！${unit.name} を撃破し予告攻撃を完全に無力化！`);
@@ -1306,18 +1439,19 @@
             else if (e.weaponType === 'laser') ACGame.audio.laser();
             else ACGame.audio.kinetic();
 
+            const { dmg } = this.computeDamagePreview(e, victim, false);
+            this.checkRivalBanter(e, victim);
             // Boss AoE attack on every 2nd turn (skip if Boss already fired a telegraphed super-attack this turn!)
             if (e.isBoss && this.turn % 2 === 0 && e.uid !== telegraphedBossUid && (e.weaponType === 'coral' || e.weaponType === 'missile_swarm' || e.weaponType === 'plasma_burst')) {
               this.pushFeed(`${e.name} の必殺攻撃【${e.bossSkill || '広範囲掃射'}】！`);
               allies.forEach((a) => {
                 if (Math.abs(a.x - victim.x) + Math.abs(a.y - victim.y) <= 1) {
-                  const { dmg } = this.computeDamagePreview(e, a, false);
-                  this.applyDamage(a, Math.round(dmg * 0.9), 34, 1.0);
+                  const { dmg: aoeDmg } = this.computeDamagePreview(e, a, false);
+                  this.applyDamage(a, Math.round(aoeDmg * 0.9), 34, 1.0, e);
                 }
               });
             } else {
-              const { dmg } = this.computeDamagePreview(e, victim, false);
-              this.applyDamage(victim, dmg, 28, 1.0);
+              this.applyDamage(victim, dmg, 28, 1.0, e);
               this.pushFeed(`${e.name} が ${victim.name} へ攻撃（${dmg}ダメージ）！`);
             }
 
@@ -1390,7 +1524,16 @@
             const tpl = ACGame.UNIT_TEMPLATES[tplId];
             if (!tpl) continue;
             const sp = dropSpots[i];
-            const nu = this.createUnit(Object.assign({}, tpl), 'enemy', sp.x, sp.y, 80 + this.turn * 4 + i);
+            const clone = Object.assign({}, tpl);
+            if (this.overseerPressure) {
+              clone.ap = Math.round(clone.ap * 1.15);
+              clone.atk = Math.round(clone.atk * 1.10);
+            }
+            if (this.hardMode) {
+              clone.ap = Math.round(clone.ap * 1.25);
+              clone.atk = Math.round(clone.atk * 1.15);
+            }
+            const nu = this.createUnit(clone, 'enemy', sp.x, sp.y, 80 + this.turn * 4 + i);
             this.units.push(nu);
             spawnedNames.push(tpl.name);
             const tc = this.tileCenter(sp.x, sp.y);
@@ -1414,22 +1557,34 @@
       if (livingBoss && !this.reinforcementTriggered && this.turn === 3 && enemyAliveCnt <= 5) {
         this.reinforcementTriggered = true;
         const dropSpots = this.findOpenSpawns(7, 8, 9).filter((sp) => !this.getUnitAt(sp.x, sp.y));
+        const bp = livingBoss.factionPal || '';
         const reinfId =
-          livingBoss.factionPal === 'pca'
+          bp === 'pca'
             ? 'pca_lc'
-            : livingBoss.factionPal === 'balam' || livingBoss.factionPal === 'pal_michigan' || livingBoss.factionPal === 'pal_volta'
+            : ['balam', 'pal_michigan', 'pal_volta', 'pal_iguazu', 'pal_nile'].includes(bp)
               ? 'balam_mt'
-              : livingBoss.factionPal === 'arquebus' || livingBoss.factionPal === 'pal_snail'
+              : ['arquebus', 'vesper_snail', 'vesper_rusty', 'schneider', 'pal_snail', 'pal_freud', 'pal_rusty', 'pal_pater', 'pal_swinburne', 'pal_maeterlinck', 'pal_hawkins', 'pal_okeeffe'].includes(bp)
                 ? 'enemy_arq_mt'
-                : livingBoss.factionPal === 'institute' || livingBoss.factionPal === 'allmind'
-                  ? 'ghost_unit'
-                  : 'rlf_mt';
+                : ['rad', 'pal_carla', 'pal_brute', 'pal_rummy', 'pal_walter'].includes(bp)
+                  ? 'rad_mt'
+                  : ['institute', 'allmind', 'pal_ayre_ac'].includes(bp)
+                    ? 'ghost_unit'
+                    : 'rlf_mt';
         const reinfTpl = ACGame.UNIT_TEMPLATES[reinfId];
         if (reinfTpl && dropSpots.length > 0) {
           const spawnCnt = Math.min(dropSpots.length, livingBoss.isFinalBoss ? 2 : 1);
           for (let i = 0; i < spawnCnt; i++) {
             const sp = dropSpots[i];
-            const nu = this.createUnit(Object.assign({}, reinfTpl), 'enemy', sp.x, sp.y, 70 + i);
+            const rClone = Object.assign({}, reinfTpl);
+            if (this.overseerPressure) {
+              rClone.ap = Math.round(rClone.ap * 1.15);
+              rClone.atk = Math.round(rClone.atk * 1.10);
+            }
+            if (this.hardMode) {
+              rClone.ap = Math.round(rClone.ap * 1.25);
+              rClone.atk = Math.round(rClone.atk * 1.15);
+            }
+            const nu = this.createUnit(rClone, 'enemy', sp.x, sp.y, 70 + i);
             this.units.push(nu);
             const tc = this.tileCenter(sp.x, sp.y);
             this.effects.push({ type: 'burst', x: tc.cx, y: tc.cy, color: '#48e5ff', life: 24 });
@@ -1535,6 +1690,7 @@
       this.finished = true;
       this.running = false;
       this.hideMercCutin();
+      this.hideCommsToast();
       if (this.rafId) {
         cancelAnimationFrame(this.rafId);
         this.rafId = null;
@@ -1555,7 +1711,8 @@
             alive: u.alive,
             escaped: u.escaped,
             ap: Math.ceil(u.ap),
-            maxAp: u.maxAp
+            maxAp: u.maxAp,
+            kills: u.killsThisBattle || 0
           };
         });
 
@@ -1563,6 +1720,7 @@
         .filter((u) => u.side === 'enemy' && u.isEnemyMerc && !u.alive)
         .map((u) => ({ name: u.name, rank: u.mercRank || 'B' }));
 
+      const realAllies = this.units.filter((u) => u.side === 'ally' && !u.defector);
       const summary = {
         outcome,
         turns: this.turn,
@@ -1570,6 +1728,9 @@
         repairExpense: repairCost,
         allies: alliesOut,
         enemyMercDefeated,
+        hadBoss: this.units.some((u) => u.side === 'enemy' && u.isBoss),
+        icewormSlain: this.units.some((u) => u.side === 'enemy' && u.templateId === 'iceworm' && !u.alive),
+        onlyMtAllies: realAllies.length > 0 && realAllies.every((u) => ACGame.getUnitChassisType && ACGame.getUnitChassisType(u) === 'mt'),
         enemiesDestroyed: this.units.filter((u) => u.side === 'enemy' && !u.alive).length,
         enemiesTotal: this.units.filter((u) => u.side === 'enemy').length
       };

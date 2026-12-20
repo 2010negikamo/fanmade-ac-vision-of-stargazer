@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="description" content="ARMORED CORE VI 非公式ファンメイド（二次創作）ドット絵ストラテジーゲーム。PC・スマホ対応、全5勢力・9×9コマンド戦術バトル・オリジナルBGM搭載。制作：葱鴨　草餅 (@Negi_kamo1020)" />
+  <meta name="description" content="ARMORED CORE VI 非公式ファンメイド（二次創作）ドット絵ストラテジーゲーム。PC・スマホ対応、全6勢力・9×9コマンド戦術バトル・オリジナルBGM搭載。制作：葱鴨　草餅 (@Negi_kamo1020)" />
   <meta property="og:title" content="ARMORED CORE: VISION OF STARGAZER (Fan-Made Strategy)" />
-  <meta property="og:description" content="AC6非公式ファンメイド二次創作ストラテジーゲーム（非営利・無料・PC/スマホ対応）。全5勢力・9×9戦術バトル・オリジナルシンセBGM搭載。制作：葱鴨　草餅 (@Negi_kamo1020)" />
+  <meta property="og:description" content="AC6非公式ファンメイド二次創作ストラテジーゲーム（非営利・無料・PC/スマホ対応）。全6勢力・9×9戦術バトル・オリジナルシンセBGM搭載。制作：葱鴨　草餅 (@Negi_kamo1020)" />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary" />
-  <title>ARMORED CORE: VISION OF STARGAZER // ver.2.2.2</title>
+  <title>ARMORED CORE: VISION OF STARGAZER // ver.3.0.3</title>
   <link rel="icon" href="assets/icon_v5.ico" sizes="any" />
   <link rel="icon" type="image/png" href="assets/icon.png?v=5" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -28,13 +28,13 @@
     </div>
     <div class="title-hud">
       <div class="title-top-bar">
-        <span id="game-version-top">ALLMIND // TACTICAL SIMULATION — ver.2.2.2</span>
+        <span id="game-version-top">ALLMIND // TACTICAL SIMULATION — ver.3.0.3</span>
         <span class="title-live-pill"><span class="live-dot"></span> RUBICON III ORBITAL UPLINK : ACTIVE</span>
       </div>
 
       <div class="title-hero-stage">
         <div class="title-hero-left">
-          <div class="title-kicker">RUBICON III STRATEGIC THEATER // 5-FACTION WAR SIMULATION</div>
+          <div class="title-kicker">RUBICON III STRATEGIC THEATER // 6-FACTION WAR SIMULATION</div>
           <h1 class="title-main">ARMORED CORE</h1>
           <div class="title-sub-row">
             <span class="title-slash-bar"></span>
@@ -54,6 +54,7 @@
             <div class="tf-chip"><canvas id="title-emblem-rlf" width="28" height="28"></canvas><span>RLF</span></div>
             <div class="tf-chip"><canvas id="title-emblem-pca" width="28" height="28"></canvas><span>PCA</span></div>
             <div class="tf-chip"><canvas id="title-emblem-allmind" width="28" height="28"></canvas><span>ALLMIND</span></div>
+            <div class="tf-chip"><canvas id="title-emblem-rad" width="28" height="28"></canvas><span>RaD</span></div>
           </div>
 
           <div class="title-menu">
@@ -86,7 +87,7 @@
                 <span class="btn-tag">05</span>
                 <div>
                   <div class="title-mini-main">GALLERY</div>
-                  <div class="title-mini-sub" id="title-ending-progress">ED図鑑(0/12)＆機体一覧</div>
+                  <div class="title-mini-sub" id="title-ending-progress">ED(0/14)・実績(0/12)・機体</div>
                 </div>
               </button>
               <button id="btn-title-settings" class="ac-btn title-mini-btn">
@@ -105,7 +106,7 @@
             <div class="telem-label">THEATER STATUS</div>
             <div class="telem-val coral">CORAL SURGE DETECTED</div>
             <div class="telem-line">SECTOR 04 // BELIUS — ICE FIELD — ORBIT</div>
-            <div class="telem-line">PLAYABLE FACTIONS : 05 / 05 ONLINE</div>
+            <div class="telem-line">PLAYABLE FACTIONS : 05 + 01 SECRET</div>
           </div>
           <div class="fanmade-callout" id="btn-open-disclaimer" title="クリックで二次創作・免責事項を再表示">
             <div class="fanmade-badge-title">★ これはファンメイド（二次創作）作品です！</div>
@@ -116,7 +117,7 @@
       </div>
 
       <div class="title-footer">
-        <span id="game-version-footer">ARMORED CORE: VISION OF STARGAZER // ver.2.2.2 // 9×9 GRID STRATEGY</span>
+        <span id="game-version-footer">ARMORED CORE: VISION OF STARGAZER // ver.3.0.3 // 9×9 GRID STRATEGY</span>
         <span>UNOFFICIAL FAN-MADE STRATEGY // CREATED BY 葱鴨　草餅 (@Negi_kamo1020)</span>
       </div>
     </div>
@@ -134,6 +135,21 @@
           <button id="btn-faction-lore" class="ac-btn gold-outline">📖 各勢力・世界観ガイド（AC6未プレイ者向け）</button>
           <button id="btn-faction-back" class="ac-btn">◀ TITLE へ戻る</button>
         </div>
+      </div>
+
+      <div class="ngplus-bar">
+        <label class="ngplus-toggle" id="ngplus-hard-wrap" title="エンディングを1種以上回収すると解放される2周目ハードモード">
+          <input type="checkbox" id="chk-hard-mode" disabled />
+          <span class="badge coral">NEW GAME+</span>
+          <strong>ハードモード</strong>
+          <span id="ngplus-status" class="muted-note">（ED1種回収で解放：敵AP+25% / 攻撃+15% / 初期資金-15% / 報酬+20%）</span>
+        </label>
+        <label class="ngplus-toggle" title="いつでも挑める資金厳格モード">
+          <input type="checkbox" id="chk-strict-econ" />
+          <span class="badge gold">CHALLENGE</span>
+          <strong>資金厳格縛り</strong>
+          <span class="muted-note">（初期資金-25%・維持費+15%）</span>
+        </label>
       </div>
 
       <div id="faction-card-grid" class="faction-card-grid"></div>
@@ -382,6 +398,10 @@
       <div class="combat-canvas-wrap">
         <canvas id="combat-canvas" width="486" height="342"></canvas>
         <div id="combat-banner" class="combat-banner hidden"></div>
+        <div id="combat-comms-toast" class="combat-comms-toast hidden">
+          <div id="comms-speaker" class="comms-speaker">COMMS</div>
+          <div id="comms-text" class="comms-text"></div>
+        </div>
         <div id="combat-merc-cutin" class="merc-cutin hidden" title="クリックでスキップ">
           <div class="merc-cutin-inner">
             <div class="merc-cutin-kicker">⚠ ALLMIND COMBAT ALERT // INDEPENDENT MERCENARY DETECTED</div>
@@ -596,20 +616,20 @@
         <div id="tut-pane-overview" class="tut-pane active">
           <div class="manual-section">
             <h4>■ ゲームの目的（ルビコン戦役 1年間）</h4>
-            <p>タイトルの <strong>PLAY</strong> からシミュレーションする勢力（<strong>アーキバス / ベイラム / ルビコン解放戦線 / 惑星封鎖機構 / オールマインド</strong>）を選び、戦役2年3月13日〜戦役3年3月13日の1年間でルビコン3の覇権・解放・完全封鎖・コーラルリリースを目指します。</p>
+            <p>タイトルの <strong>PLAY</strong> からシミュレーションする勢力（<strong>アーキバス / ベイラム / ルビコン解放戦線 / 惑星封鎖機構 / オールマインド / RaD・オーバーシアー</strong>の全6勢力）を選び、戦役2年3月13日〜戦役3年3月13日の1年間でルビコン3の覇権・解放・完全封鎖・コーラルリリース・焼却完遂を目指します。また他勢力同士も自律的に領土を奪い合い、戦況がダイナミックに変化します！</p>
           </div>
           <div class="manual-section">
             <h4>■ 戦域の段階的開示（全19拠点）</h4>
             <div class="guide-grid">
               <div class="guide-item"><span class="badge cyan">STAGE 1</span><strong>ベリウス地方</strong><br>最初はベリウス地方のみ表示されます。周辺拠点を制圧し、<strong>グリッド086</strong>の攻略を目指しましょう。</div>
-              <div class="guide-item"><span class="badge gold">STAGE 2</span><strong>勢力別の海越え → 中央氷原</strong><br>カーゴランチャー（グリッド086制圧）以外にも勢力固有の海越え手段があります！<br>・<strong>封鎖機構</strong>：開始時から開通済<br>・<strong>ベイラム</strong>：WPデルタで封鎖機構を殲滅し強行揚陸<br>・<strong>アーキバス</strong>：レイヴンへ大洋突破依頼<br>・<strong>解放戦線</strong>：RaDとの友好協定／WPデルタ制圧<br>・<strong>ALLMIND</strong>：衛星ハッキング＆無人輸送</div>
+              <div class="guide-item"><span class="badge gold">STAGE 2</span><strong>勢力別の海越え → 中央氷原</strong><br>カーゴランチャー（グリッド086制圧）以外にも勢力固有の海越え手段があります！<br>・<strong>封鎖機構 / RaD</strong>：開始時から開通済<br>・<strong>ベイラム</strong>：WPデルタで封鎖機構を殲滅し強行揚陸<br>・<strong>アーキバス</strong>：レイヴンへ大洋突破依頼<br>・<strong>解放戦線</strong>：RaDとの友好協定／WPデルタ制圧<br>・<strong>ALLMIND</strong>：衛星ハッキング＆無人輸送</div>
               <div class="guide-item"><span class="badge coral">STAGE 3</span><strong>軌道空間 → 真のラスボス戦</strong><br><strong>ウォッチポイント・アルファ</strong>制圧後、洋上都市ザイレムと<strong>上空・軌道空間（バスキュラープラント）</strong>が開示され最終決戦へ突入します。</div>
             </div>
           </div>
           <div class="manual-section">
             <h4>■ 敗北条件・隠し分岐・図鑑＆セーブ共有</h4>
-            <p>・<strong>本拠地（司令部 / 駐屯基地 / 「壁」 / ウォッチポイント・デルタ / BAWS第2工廠）の陥落</strong>、<strong>本国評価（民衆支持 / システム承認度 / 計画進捗率）が0</strong>、または<strong>戦役3年3月13日までに決着がつかない</strong>と敗北エンディングになります。<br>
-            ・史実イベントの選択肢には結果が表示されません。あなたの決断の積み重ねによって、最終決戦の相手と全12種のエンディングが静かに分岐します。<br>
+            <p>・<strong>本拠地（司令部 / 駐屯基地 / 「壁」 / ウォッチポイント・デルタ / BAWS第2工廠 / グリッド086）の陥落</strong>、<strong>本国評価（民衆支持 / システム承認度 / 計画進捗率 / 計画信頼度）が0</strong>、または<strong>戦役3年3月13日までに決着がつかない</strong>と敗北エンディングになります。<br>
+            ・史実イベントの選択肢には結果が表示されません。あなたの決断の積み重ねによって、最終決戦の相手と全14種のエンディングが静かに分岐します。<br>
             ・到達したエンディングはタイトルの <strong>05 GALLERY（図鑑＆機体ドット絵ギャラリー）</strong> に自動記録され、<strong>06 SETTINGS</strong> のセーブコード（<code>ACVOS1:...</code>）や <code>.txt</code> 書き出しでアプリ版⇔Web版・スマホ版へ丸ごと引き継げます。</p>
           </div>
         </div>
@@ -648,6 +668,7 @@
             <h4>■ 左パネル：出撃可能部隊（DEPLOYABLE FORCES）</h4>
             <div class="guide-table">
               <div class="guide-row"><span class="guide-key gold">🔧 AC換装 / MT改修 / 専用規格</span><span>・<strong>AC規格機体（最大2枠）</strong>：高推力ブースター / 長距離FCS / 外付けPA拡張 / 増加装甲フレーム / <strong>補助サブジェネレーター増設</strong> / 広域光学スキャナーの全6種を換装可能。<br>・<strong>MT・量産兵器（最大1枠）</strong>：ACパーツは装着不可。代わりに<strong>溶接式増加装甲・外付け補助サブジェネレーター・簡易照準センサー</strong>の現地改修キット3種のみ搭載可能。<br>・<strong>専用規格（バルテウス・LC/HC・大型兵器・C兵器等）</strong>：独自構造のため汎用パーツ換装不可（解除時は50%返還）。</span></div>
+              <div class="guide-row"><span class="guide-key gold">熟練度（撃墜数昇格）＆ Sランク評価</span><span>戦場で敵を撃破した味方機は撃墜数に応じて <strong>VETERAN (2撃墜) → ACE (5撃墜) → LEGEND (10撃墜)</strong> へ昇格し攻防が成長します！また作戦勝利時はターン数・損害・収支から <strong>RANK S〜D</strong> が判定され、Sランクで特別報奨金＋実績解除対象になります。</span></div>
               <div class="guide-row"><span class="guide-key cyan">右クリックで機体詳細表示</span><span>戦略画面の部隊リスト・生産・傭兵・出撃編成・守備隊、さらに9×9戦闘中の盤面ユニットや右リストを<strong>右クリック</strong>すると、見切れたフルネームや全ステータス・搭載パーツ・固有スキル詳細をいつでも確認できます。</span></div>
               <div class="guide-row"><span class="guide-key">修理 / 修復ボタン</span><span>損傷機体を即時全回復します。ネームドエースは大破しても高額費用で修復復帰できますが、量産機や傭兵は大破すると完全ロストします。</span></div>
               <div class="guide-row"><span class="guide-key warn">使い捨て囮ボタン</span><span>契約した傭兵のみ指定可能。戦闘中に敵の攻撃を最優先で引きつける「肉壁・囮」として運用できます。</span></div>
@@ -685,7 +706,7 @@
           <div class="manual-section">
             <h4>■ 戦術支援ボタン（THEATER SUPPORT）</h4>
             <div class="guide-table">
-              <div class="guide-row"><span class="guide-key cyan">勢力固有支援</span><span>・アーキバス：<strong>パルスアーマー展開</strong>（全味方へPA+240）<br>・ベイラム：<strong>レッドガン総突撃号令</strong>（全味方AP回復＆2T攻撃力+35%）<br>・解放戦線：<strong>コーラルと共にあれ！</strong>（全味方AP回復＆PA+150＆2T攻撃力+25%）<br>・惑星封鎖機構：<strong>軌道封鎖衛星・レーザー支援</strong>（視認中の全敵へ軌道レーザー直撃＋全味方PA+120）<br>・オールマインド：<strong>システム統合ハッキング</strong>（全敵ステルス看破＆ACS衝撃＆電脳ダメ＋全味方PA+160＆2T火力+25%）</span></div>
+              <div class="guide-row"><span class="guide-key cyan">勢力固有支援</span><span>・アーキバス：<strong>パルスアーマー展開</strong>（全味方へPA+240）<br>・ベイラム：<strong>レッドガン総突撃号令</strong>（全味方AP回復＆2T攻撃力+35%）<br>・解放戦線：<strong>コーラルと共にあれ！</strong>（全味方AP回復＆PA+150＆2T攻撃力+25%）<br>・惑星封鎖機構：<strong>軌道封鎖衛星・レーザー支援</strong>（視認中の全敵へ軌道レーザー直撃＋全味方PA+120）<br>・オールマインド：<strong>システム統合ハッキング</strong>（全敵ステルス看破＆ACS衝撃＆電脳ダメ＋全味方PA+160＆2T火力+25%）<br>・RaD / オーバーシアー：<strong>フルコース飽和爆撃</strong>（視認中の全敵へミサイル飽和爆撃＋全味方PA+140）</span></div>
               <div class="guide-row"><span class="guide-key gold">オーバードレールキャノン(RaD)</span><span>中盤にRaDから提供される<strong>アイスワーム討伐戦（ウォッチポイント・アルファ）限定兵装</strong>。任意マスと周囲1マスへ絶大なダメージを与え、<strong>アイスワームの多重コーラル防壁を一撃で粉砕</strong>します（他の作戦では使用不可）。</span></div>
             </div>
           </div>
@@ -931,9 +952,10 @@
         <span>ALLMIND ARCHIVE // エンディング回収図鑑 ＆ 機体ギャラリー</span>
         <button id="btn-close-gallery" class="ac-btn mini">閉じる</button>
       </div>
-      <div class="gallery-tab-bar">
-        <button class="gal-tab-btn active" data-gal="endings">1. エンディング回収図鑑 (<span id="gal-ed-count">0/12</span>)</button>
-        <button class="gal-tab-btn" data-gal="units">2. 機体ドット絵ギャラリー（戦力評価1〜100）</button>
+      <div class="gallery-tab-bar three">
+        <button class="gal-tab-btn active" data-gal="endings">1. エンディング図鑑 (<span id="gal-ed-count">0/14</span>)</button>
+        <button class="gal-tab-btn" data-gal="units">2. 機体ドット絵ギャラリー</button>
+        <button class="gal-tab-btn" data-gal="ach">3. 実績・トロフィー (<span id="gal-ach-count">0/12</span>)</button>
       </div>
       <div class="modal-body scrollable tut-body">
         <div id="gal-pane-endings" class="gal-pane active">
@@ -947,9 +969,13 @@
             <button class="ac-btn mini gal-filter-btn" data-gfilter="rlf">解放戦線</button>
             <button class="ac-btn mini gal-filter-btn" data-gfilter="pca">封鎖機構</button>
             <button class="ac-btn mini gal-filter-btn" data-gfilter="allmind">ALLMIND</button>
+            <button class="ac-btn mini gal-filter-btn" data-gfilter="rad">RaD</button>
             <button class="ac-btn mini gal-filter-btn" data-gfilter="boss">独立・ボス</button>
           </div>
           <div id="gallery-units-list" class="gallery-units-grid"></div>
+        </div>
+        <div id="gal-pane-ach" class="gal-pane">
+          <div id="gallery-ach-list" class="ach-grid"></div>
         </div>
       </div>
       <div class="modal-footer">
@@ -1115,6 +1141,15 @@
         <span class="muted-note">※上記に同意のうえ、下のボタンからゲームを開始してください。</span>
         <button id="btn-disclaimer-accept" class="ac-btn primary hero-btn-compact">▶ 確認してタイトルへ進む [ACCEPT]</button>
       </div>
+    </div>
+  </div>
+
+  <!-- ========== ACHIEVEMENT UNLOCK TOAST ========== -->
+  <div id="ach-toast" class="ach-toast hidden">
+    <div class="ach-toast-icon" id="ach-toast-icon">★</div>
+    <div>
+      <div class="ach-toast-kicker">TROPHY UNLOCKED // 実績解除</div>
+      <div class="ach-toast-name" id="ach-toast-name">実績名</div>
     </div>
   </div>
 

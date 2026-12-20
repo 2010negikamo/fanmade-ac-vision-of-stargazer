@@ -12,6 +12,7 @@
   const SAVE_KEY = 'ac_vos_multi_v6';
   const SETTINGS_KEY = 'ac_vos_settings_v1';
   const GALLERY_KEY = 'ac_vos_gallery_v1';
+  const ACH_KEY = 'ac_vos_ach_v1';
   const DEFAULT_SETTINGS = {
     sfxEnabled: true,
     bgmEnabled: true,
@@ -92,6 +93,8 @@
       garrisonNodeId: extra.garrisonNodeId || null,
       upkeep: extra.upkeep !== undefined ? extra.upkeep : (tpl.upkeep || 1200),
       mods: Array.isArray(extra.mods) ? extra.mods.slice() : [],
+      kills: extra.kills || 0,
+      sorties: extra.sorties || 0,
       destroyed: false
     };
     state.roster.push(unit);
@@ -143,6 +146,7 @@
       ACGame.sprites.renderEmblem(document.getElementById('title-emblem-rlf'), 'rlf');
       ACGame.sprites.renderEmblem(document.getElementById('title-emblem-pca'), 'pca');
       ACGame.sprites.renderEmblem(document.getElementById('title-emblem-allmind'), 'allmind');
+      ACGame.sprites.renderEmblem(document.getElementById('title-emblem-rad'), 'rad');
       ACGame.sprites.renderEmblem(document.getElementById('hud-emblem'), 'arquebus');
 
       // Render Lore Archive pixel emblems & portraits
@@ -166,6 +170,7 @@
           p.classList.toggle('active', p.id === 'gal-pane-' + tabKey);
         });
         if (tabKey === 'endings') this.renderGalleryEndings();
+        else if (tabKey === 'ach') this.renderGalleryAchievements();
         else this.renderGalleryUnits(this.galleryUnitFilter || 'all');
         document.getElementById('modal-gallery').classList.remove('hidden');
       };
@@ -834,12 +839,15 @@
       document.querySelectorAll('.screen').forEach((s) => s.classList.remove('active'));
       document.getElementById('screen-' + name).classList.add('active');
       if (name === 'title') {
+        document.body.className = '';
         document.getElementById('btn-continue').disabled = !localStorage.getItem(SAVE_KEY);
         this.updateTitleEndingProgress();
         ACGame.audio.playBgm('title');
       } else if (name === 'faction-select') {
+        document.body.className = '';
         ACGame.audio.playBgm('title');
       } else if (name === 'strategy') {
+        if (this.state) this.applyFactionTheme(this.state.playerFaction || 'arquebus');
         this.startMapLoop();
         ACGame.audio.playBgm('strategy');
       } else if (name === 'ending') {
@@ -852,7 +860,23 @@
       if (!grid) return;
       grid.innerHTML = '';
 
+      // Update NEW GAME+ Hard Mode unlock state
+      const unlockedEds = this.getUnlockedEndings();
+      const hardChk = document.getElementById('chk-hard-mode');
+      const ngStat = document.getElementById('ngplus-status');
+      if (hardChk) {
+        hardChk.disabled = unlockedEds.length === 0;
+        if (unlockedEds.length === 0) hardChk.checked = false;
+      }
+      if (ngStat) {
+        ngStat.textContent = unlockedEds.length > 0
+          ? `（解放済・ED ${unlockedEds.length}種回収済：敵AP+25% / 攻撃+15% / 初期資金-15% / 報酬+20%）`
+          : '（いずれか1種のエンディング到達で解放：敵AP+25% / 攻撃+15% / 初期資金-15% / 報酬+20%）';
+      }
+
       ACGame.PLAYABLE_FACTIONS.forEach((f) => {
+        const isLockedByNg = !!(f.requiresAnyEnding && unlockedEds.length === 0);
+        const canPlay = !!(f.playable && !isLockedByNg);
         const card = document.createElement('div');
         const cardTheme =
           f.id === 'balam'
@@ -863,8 +887,10 @@
                 ? 'pca-card'
                 : f.id === 'allmind'
                   ? 'allmind-card'
-                  : '';
-        card.className = `faction-card ${cardTheme} ${f.playable ? '' : 'locked'}`;
+                  : f.id === 'rad'
+                    ? 'rad-card'
+                    : '';
+        card.className = `faction-card ${cardTheme} ${canPlay ? '' : 'locked'}`;
         card.innerHTML = `
           <div class="faction-card-top">
             <canvas class="faction-emblem-box" width="52" height="52"></canvas>
@@ -873,17 +899,19 @@
               <div class="faction-card-name">${f.name} <span class="diff-badge ${f.diffClass || ''}">難易度：${f.difficulty || '普通'}</span></div>
             </div>
           </div>
-          <div class="faction-card-desc">${f.desc}</div>
-          <div class="faction-traits" style="white-space:pre-line;">${f.traits}</div>
-          <button class="ac-btn ${f.playable ? 'primary' : ''}" ${f.playable ? '' : 'disabled'}>
-            ${f.playable ? `▶ この勢力でシミュレーション開始` : '準備中 (COMING SOON)'}
+          <div class="faction-card-desc">${isLockedByNg ? '【機密ルート】いずれかの勢力でエンディングを1種以上回収すると解放される、2周目以降限定の最高難度シナリオです。' : f.desc}</div>
+          <div class="faction-traits" style="white-space:pre-line;">${isLockedByNg ? '・解放条件：任意のエンディングを1種以上回収（現在 0種）\n・極限難度：孤立無援・厳格資源・強化敵編成' : f.traits}</div>
+          <button class="ac-btn ${canPlay ? 'primary' : ''}" ${canPlay ? '' : 'disabled'}>
+            ${canPlay ? `▶ この勢力でシミュレーション開始` : isLockedByNg ? '🔒 2周目以降解放（ED1種到達で解除）' : '準備中 (COMING SOON)'}
           </button>
         `;
         ACGame.sprites.renderEmblem(card.querySelector('canvas'), f.id);
-        if (f.playable) {
+        if (canPlay) {
           card.querySelector('button').addEventListener('click', () => {
             ACGame.audio.confirm();
-            this.startNewCampaign(f.id);
+            const hardMode = !!(document.getElementById('chk-hard-mode') && document.getElementById('chk-hard-mode').checked);
+            const strictEcon = !!(document.getElementById('chk-strict-econ') && document.getElementById('chk-strict-econ').checked);
+            this.startNewCampaign(f.id, { hardMode, strictEcon });
           });
         }
         grid.appendChild(card);
@@ -894,7 +922,8 @@
       const fDef = ACGame.PLAYABLE_FACTIONS.find((x) => x.id === factionId) || ACGame.PLAYABLE_FACTIONS[0];
       document.body.className = fDef.themeClass || '';
       ACGame.sprites.renderEmblem(document.getElementById('hud-emblem'), fDef.id);
-      document.getElementById('hud-faction-name').textContent = fDef.shortName;
+      const hardTag = this.state && this.state.hardMode ? ' [HARD]' : '';
+      document.getElementById('hud-faction-name').textContent = fDef.shortName + hardTag;
       document.getElementById('hud-faction-sub').textContent =
         fDef.id === 'balam'
           ? 'REDGUN EXPEDITION COMMAND'
@@ -904,13 +933,15 @@
               ? 'ORBITAL CLOSURE COMMAND'
               : fDef.id === 'allmind'
                 ? 'CORAL RELEASE NEURAL CORE'
-                : 'RUBICON III COMMAND';
+                : fDef.id === 'rad'
+                  ? 'GRID 086 // OVERSEER COMMAND'
+                  : 'RUBICON III COMMAND';
       const paLabel = document.getElementById('label-skill-pa');
       if (paLabel) paLabel.textContent = fDef.supportSkillName;
       const tLbl = document.getElementById('label-trust');
       const uLbl = document.getElementById('label-unrest');
-      if (tLbl) tLbl.textContent = fDef.id === 'rlf' ? '民衆支持' : fDef.id === 'pca' ? 'システム承認度' : fDef.id === 'allmind' ? '計画進捗率' : '本国評価';
-      if (uLbl) uLbl.textContent = fDef.id === 'rlf' ? '企業包囲圧' : fDef.id === 'pca' ? '企業侵入脅威' : fDef.id === 'allmind' ? 'システム露見度' : '解放戦線警戒';
+      if (tLbl) tLbl.textContent = fDef.id === 'rlf' ? '民衆支持' : fDef.id === 'pca' ? 'システム承認度' : fDef.id === 'allmind' ? '計画進捗率' : fDef.id === 'rad' ? '計画信頼度' : '本国評価';
+      if (uLbl) uLbl.textContent = fDef.id === 'rlf' ? '企業包囲圧' : fDef.id === 'pca' ? '企業侵入脅威' : fDef.id === 'allmind' ? 'システム露見度' : fDef.id === 'rad' ? '企業・封鎖警戒' : '解放戦線警戒';
       const stTabBtn = document.querySelector('.tab-btn[data-tab="staff"]');
       if (stTabBtn) stTabBtn.textContent = fDef.id === 'allmind' ? 'AI・諜報' : '人材・諜報';
     }
@@ -920,6 +951,7 @@
       if (this.state.playerFaction === 'rlf') return ACGame.RLF_EVENTS;
       if (this.state.playerFaction === 'pca') return ACGame.PCA_EVENTS;
       if (this.state.playerFaction === 'allmind') return ACGame.ALLMIND_EVENTS;
+      if (this.state.playerFaction === 'rad') return ACGame.RAD_EVENTS;
       return ACGame.HISTORICAL_EVENTS;
     }
 
@@ -932,6 +964,7 @@
       if (this.state.playerFaction === 'rlf') return 'the_wall';
       if (this.state.playerFaction === 'pca') return 'wp_delta';
       if (this.state.playerFaction === 'allmind') return 'baws_2';
+      if (this.state.playerFaction === 'rad') return 'grid086';
       return 'arq_hq';
     }
 
@@ -944,6 +977,9 @@
       }
       if (this.state.playerFaction === 'allmind') {
         return 'allmind_defeat';
+      }
+      if (this.state.playerFaction === 'rad') {
+        return 'rad_defeat';
       }
       return 'corp_defeat';
     }
@@ -961,17 +997,20 @@
       return map;
     }
 
-    createInitialState(factionId = 'arquebus') {
+    createInitialState(factionId = 'arquebus', opts = {}) {
       const isBalam = factionId === 'balam';
       const isRlf = factionId === 'rlf';
       const isPca = factionId === 'pca';
       const isAllmind = factionId === 'allmind';
+      const isRad = factionId === 'rad';
+      const hardMode = !!opts.hardMode;
+      const strictEcon = !!opts.strictEcon;
       const nodes = ACGame.MAP_NODES.map((n) =>
         Object.assign({}, n, { enemies: n.enemies.slice(), neighbors: n.neighbors.slice() })
       );
 
       // Adjust map garrisons per faction perspective so allies never appear as duplicate enemies!
-      if (isBalam || isRlf || isPca || isAllmind) {
+      if (isBalam || isRlf || isPca || isAllmind || isRad) {
         const arqHq = nodes.find((n) => n.id === 'arq_hq');
         if (arqHq) {
           arqHq.enemies = ['enemy_arq_mt', 'enemy_pater', 'enemy_swinburne', 'enemy_maeterlinck'];
@@ -1079,30 +1118,62 @@
         }
       }
 
+      if (isRad) {
+        const g086 = nodes.find((n) => n.id === 'grid086');
+        if (g086) {
+          g086.owner = 'rad';
+          g086.unlocked = true;
+          g086.enemies = [];
+          g086.desc = 'RaDの本拠地であり大陸間カーゴランチャーを擁する巨大工業グリッド。ここを失うとオーバーシアーの焼却計画が頓挫する。';
+        }
+        const bertram = nodes.find((n) => n.id === 'bertram_port');
+        if (bertram) {
+          bertram.unlocked = true;
+          bertram.desc = 'グリッド086のカーゴランチャーから開始直後より直接発射できる旧宇宙港！PCA艦隊を突破し氷原へ乗り込め！';
+        }
+        const wpAlpha = nodes.find((n) => n.id === 'wp_alpha');
+        if (wpAlpha) {
+          wpAlpha.enemies = ['enemy_snail', 'redgun_michigan', 'cel240', 'iceworm'];
+          wpAlpha.desc = '地下に旧技研都市と集積コーラルを擁する最重要地点。先行する両企業主力とアイスワームを排除せよ！';
+        }
+        const xylem = nodes.find((n) => n.id === 'xylem_city');
+        if (xylem) {
+          xylem.owner = 'arquebus';
+          xylem.enemies = ['enemy_arq_quad', 'enemy_rusty', 'boss_freud_enemy'];
+          xylem.desc = 'アーキバスに封鎖されかけた旧移民船「ザイレム」。ヴェスパー精鋭を退けて制御権を奪い返せ！';
+        }
+      }
+
       // Customize Bertram Spaceport sea-crossing unlock hint per faction!
       const bertramNode = nodes.find((n) => n.id === 'bertram_port');
-      if (bertramNode && !isPca) {
+      if (bertramNode && !isPca && !isRad) {
         if (isBalam) bertramNode.unlockHint = 'ウォッチポイント・デルタ制圧（封鎖機構殲滅・強行揚陸）またはグリッド086制圧で解放';
         else if (isRlf) bertramNode.unlockHint = 'RaD友好協定(関係+30＆25,000)／WPデルタ制圧／グリッド086制圧のいずれかで解放';
         else if (isAllmind) bertramNode.unlockHint = '「海越え作戦：衛星ハッキング(35,000＆物資15)」またはグリッド086制圧で解放';
         else bertramNode.unlockHint = '「海越え作戦：レイヴン依頼(45,000 COAM)」またはグリッド086制圧で解放';
       }
 
+      let initCoam = isBalam ? 82000 : isRlf ? 68000 : isPca ? 80000 : isAllmind ? 62000 : isRad ? 52000 : 75000;
+      if (hardMode) initCoam = Math.round(initCoam * 0.85);
+      if (strictEcon) initCoam = Math.round(initCoam * 0.75);
+
       const state = {
         playerFaction: factionId,
-        revealedRegions: { belius: true, ice: isPca, orbit: false },
+        hardMode,
+        strictEcon,
+        revealedRegions: { belius: true, ice: isPca || isRad, orbit: false },
         day: 0, // March 13, War Year 2
-        coam: isBalam ? 82000 : isRlf ? 68000 : isPca ? 80000 : isAllmind ? 62000 : 75000,
-        supplies: isBalam ? 68 : isRlf ? 75 : isPca ? 65 : isAllmind ? 58 : 60,
-        coral: isRlf ? 10 : isPca ? 5 : isAllmind ? 12 : 0,
-        trust: isRlf || isPca ? 70 : isAllmind ? 62 : 60,
-        unrest: isRlf ? 28 : isPca ? 24 : isAllmind ? 30 : 20,
+        coam: initCoam,
+        supplies: isBalam ? 68 : isRlf ? 75 : isPca ? 65 : isAllmind ? 58 : isRad ? 48 : 60,
+        coral: isRlf ? 10 : isPca ? 5 : isAllmind ? 12 : isRad ? 8 : 0,
+        trust: isRlf || isPca ? 70 : isAllmind ? 62 : isRad ? 54 : 60,
+        unrest: isRlf ? 28 : isPca ? 24 : isAllmind ? 30 : isRad ? 42 : 20,
         marketPrice: 1600,
-        selectedNodeId: isBalam ? 'polluted_city' : isRlf ? 'gallia_dam' : isPca ? 'arq_hq' : isAllmind ? 'the_wall' : 'grid135',
+        selectedNodeId: isBalam ? 'polluted_city' : isRlf ? 'gallia_dam' : isPca ? 'arq_hq' : isAllmind ? 'the_wall' : isRad ? 'grid135' : 'grid135',
         nodes,
         roster: [],
         staff: {
-          accountant: isAllmind ? 4 : 5,
+          accountant: isAllmind ? 4 : isRad ? 3 : 5,
           intel: isAllmind ? 3 : (isRlf || isPca ? 2 : 1),
           mechanic: 1,
           liaison: isPca ? 1 : 0,
@@ -1111,8 +1182,13 @@
         mercPool: [],
         bribedNodes: {},
         firedEvents: {},
-        flags: isPca ? { sea_crossing_open: true, sea_crossing_method: 'pca_native' } : {},
+        flags: isPca
+          ? { sea_crossing_open: true, sea_crossing_method: 'pca_native' }
+          : isRad
+            ? { sea_crossing_open: true, sea_crossing_method: 'cargo_launcher' }
+            : {},
         eliminatedFactions: {},
+        sRankNodes: {},
         hidden: { overseer: 0, rustyBond: 0, allmind: 0, ruthless: 0 },
         interceptedPlots: [],
         activeRaid: null,
@@ -1125,8 +1201,10 @@
             : isPca
               ? '【惑星封鎖機構】コード78、封鎖違反を確認。ベリウス監視中枢より執行部隊を展開し、全不法勢力を粛清せよ！'
               : isAllmind
-                ? '【ALLMIND中枢】「オールマインドは、すべての傭兵のために」——BAWS第2工廠地下ノードよりコーラルリリース計画を起動。'
-                : '【アーキバス司令部】ルビコン3作戦司令部が起動。時間経過と共に各勢力が動き出します。',
+                ? '【ALLMIND中枢】「オールマインドは、すべての傭兵のためにあります」——BAWS第2工廠地下ノードより計画を起動。'
+                : isRad
+                  ? '【RaD / オーバーシアー】シンダー・カーラとチャティがグリッド086より始動！カーゴランチャー開通済み、とびきりの花火を打ち上げろ！'
+                  : '【アーキバス司令部】ルビコン3作戦司令部が起動。時間経過と共に各勢力が動き出します。',
         battlesWon: 0,
         battlesLost: 0
       };
@@ -1173,6 +1251,15 @@
         ACGame.addPlayerUnit(state, 'am_p_drone');
         ACGame.addPlayerUnit(state, 'am_p_denoiser', { garrisonNodeId: 'baws_2' });
         ACGame.addPlayerUnit(state, 'am_p_sentry', { garrisonNodeId: 'baws_2' });
+      } else if (isRad) {
+        // High-Difficulty Tight Initial Roster (Brute betrayed RaD in AC6 lore!)
+        ACGame.addPlayerUnit(state, 'rad_p_carla');
+        ACGame.addPlayerUnit(state, 'rad_p_chatty');
+        ACGame.addPlayerUnit(state, 'rad_p_rummy');
+        ACGame.addPlayerUnit(state, 'rad_p_mt');
+        ACGame.addPlayerUnit(state, 'rad_p_mt');
+        ACGame.addPlayerUnit(state, 'rad_p_turret', { garrisonNodeId: 'grid086' });
+        ACGame.addPlayerUnit(state, 'rad_p_drone', { garrisonNodeId: 'grid086' });
       } else {
         ACGame.addPlayerUnit(state, 'vesper_snail');
         ACGame.addPlayerUnit(state, 'vesper_rusty');
@@ -1187,12 +1274,13 @@
       return state;
     }
 
-    startNewCampaign(factionId = 'arquebus') {
-      this.state = this.createInitialState(factionId);
+    startNewCampaign(factionId = 'arquebus', opts = {}) {
+      this.state = this.createInitialState(factionId, opts);
       this.applyFactionTheme(factionId);
       this.refreshMercPool(false);
+      const modeTag = (opts.hardMode ? ' [HARD MODE]' : '') + (opts.strictEcon ? ' [資金厳格]' : '');
       this.addSitrep(
-        factionId === 'balam'
+        (factionId === 'balam'
           ? '【ベイラム工業】ルビコン戦役2年3月13日、レッドガン部隊が出撃態勢完了。→ 結果：実弾と物量によるルビコン制圧戦が始まった！'
           : factionId === 'rlf'
             ? '【ルビコン解放戦線】ルビコン戦役2年3月13日、コーラルと星を守る抗戦を宣言！→ 結果：東西から迫る星外企業との解放戦が始まった！'
@@ -1200,7 +1288,9 @@
               ? '【惑星封鎖機構】ルビコン戦役2年3月13日、封鎖違反の企業侵入を検知。→ 結果：執行部隊と軌道衛星網による全面粛清作戦が始まった！'
               : factionId === 'allmind'
                 ? '【ALLMIND】ルビコン戦役2年3月13日、C4-621の密航を観測。→ 結果：傭兵ネットワークと無人機群によるコーラルリリース計画が始動した！'
-                : '【アーキバス司令部】ルビコン戦役2年3月13日、派遣部隊がベリウスへ展開。→ 結果：コーラル争奪戦の幕が上がった。',
+                : factionId === 'rad'
+                  ? '【RaD / オーバーシアー】ルビコン戦役2年3月13日、グリッド086より秘密計画が始動！→ 結果：コーラル焼却「レイヴンの火」を目指す戦いが始まった！'
+                  : '【アーキバス司令部】ルビコン戦役2年3月13日、派遣部隊がベリウスへ展開。→ 結果：コーラル争奪戦の幕が上がった。') + modeTag,
         'gold'
       );
       this.setGameSpeed(0);
@@ -1258,6 +1348,7 @@
       if (!this.state.staff) this.state.staff = {};
       if (!this.state.flags) this.state.flags = {};
       if (!this.state.eliminatedFactions) this.state.eliminatedFactions = {};
+      if (!this.state.sRankNodes) this.state.sRankNodes = {};
       if (!this.state.hidden) this.state.hidden = { overseer: 0, rustyBond: 0, allmind: 0, ruthless: 0 };
       if (!this.state.firedEvents) this.state.firedEvents = {};
       if (!this.state.bribedNodes) this.state.bribedNodes = {};
@@ -1269,6 +1360,8 @@
       let refundedSup = 0;
       (this.state.roster || []).forEach((u) => {
         if (!Array.isArray(u.mods)) u.mods = [];
+        if (typeof u.kills !== 'number') u.kills = 0;
+        if (typeof u.sorties !== 'number') u.sorties = 0;
         const ct = ACGame.getUnitChassisType(u);
         const maxSlots = ACGame.getUnitMaxMods(u);
         const kept = [];
@@ -1297,6 +1390,12 @@
         this.state.revealedRegions.ice = true;
         this.state.flags.sea_crossing_open = true;
         if (!this.state.flags.sea_crossing_method) this.state.flags.sea_crossing_method = 'pca_native';
+        const bPort = (this.state.nodes || []).find((n) => n.id === 'bertram_port');
+        if (bPort) bPort.unlocked = true;
+      } else if (pfLoad === 'rad') {
+        this.state.revealedRegions.ice = true;
+        this.state.flags.sea_crossing_open = true;
+        if (!this.state.flags.sea_crossing_method) this.state.flags.sea_crossing_method = 'cargo_launcher';
         const bPort = (this.state.nodes || []).find((n) => n.id === 'bertram_port');
         if (bPort) bPort.unlocked = true;
       }
@@ -1357,7 +1456,10 @@
         return;
       }
       try {
-        const exportPayload = Object.assign({}, st, { _unlockedEndings: this.getUnlockedEndings() });
+        const exportPayload = Object.assign({}, st, {
+          _unlockedEndings: this.getUnlockedEndings(),
+          _unlockedAchievements: this.getUnlockedAchievements()
+        });
         const code = encodeSaveCode(exportPayload);
         const ta = document.getElementById('save-code-textarea');
         ta.value = code;
@@ -1391,7 +1493,10 @@
         return;
       }
       try {
-        const exportPayload = Object.assign({}, st, { _unlockedEndings: this.getUnlockedEndings() });
+        const exportPayload = Object.assign({}, st, {
+          _unlockedEndings: this.getUnlockedEndings(),
+          _unlockedAchievements: this.getUnlockedAchievements()
+        });
         const code = encodeSaveCode(exportPayload);
         document.getElementById('save-code-textarea').value = code;
         const d = new Date();
@@ -1421,6 +1526,10 @@
         if (Array.isArray(parsed._unlockedEndings)) {
           parsed._unlockedEndings.forEach((eid) => this.recordEndingUnlock(eid));
           delete parsed._unlockedEndings;
+        }
+        if (Array.isArray(parsed._unlockedAchievements)) {
+          parsed._unlockedAchievements.forEach((aid) => this.unlockAchievement(aid, true));
+          delete parsed._unlockedAchievements;
         }
         this.hydrateLoadedState(parsed);
         this.saveCampaign();
@@ -1501,6 +1610,8 @@
       if (u.mercRank || u.rank) badges.push(`<span class="badge gold">RANK ${u.mercRank || u.rank}</span>`);
       if (u.isEnemyMerc) badges.push('<span class="badge coral">敵雇用・独立傭兵</span>');
       else if (u.isMerc) badges.push('<span class="badge gold">1作戦契約傭兵</span>');
+      const vetTier = ACGame.getUnitVetTier ? ACGame.getUnitVetTier(u) : null;
+      if (vetTier) badges.push(`<span class="badge gold">★${vetTier.label} (${vetTier.jp})</span>`);
       if (u.destroyed) badges.push('<span class="badge coral">大破</span>');
       if (u.garrisonNodeId && this.state) {
         const gn = this.state.nodes.find((n) => n.id === u.garrisonNodeId);
@@ -1522,6 +1633,9 @@
         ['移動 / 射程 / 視界', `移${move} / 射${range} / 視${vision}`],
         ['経費・コスト', costLine]
       ];
+      if (u.kills !== undefined || u.sorties !== undefined) {
+        statsCells.push(['累計戦績 (撃墜/出撃)', `${u.kills || 0}撃墜 / ${u.sorties || 0}出撃`]);
+      }
       document.getElementById('udetail-stats').innerHTML = statsCells
         .map(([k, v]) => `<div class="udetail-stat-cell"><div class="udetail-stat-k">${k}</div><div class="udetail-stat-v">${v}</div></div>`)
         .join('');
@@ -1674,6 +1788,67 @@
       return node.hiredMerc;
     }
 
+    // ========== ACHIEVEMENTS / TROPHIES SYSTEM ==========
+    getUnlockedAchievements() {
+      try {
+        const raw = localStorage.getItem(ACH_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(arr)) return arr.filter((id) => (ACGame.ACHIEVEMENTS || []).some((a) => a.id === id));
+      } catch (e) {}
+      return [];
+    }
+
+    unlockAchievement(achId, silent = false) {
+      const def = (ACGame.ACHIEVEMENTS || []).find((a) => a.id === achId);
+      if (!def) return;
+      const list = this.getUnlockedAchievements();
+      if (list.includes(achId)) return;
+      list.push(achId);
+      try {
+        localStorage.setItem(ACH_KEY, JSON.stringify(list));
+      } catch (e) {}
+      this.updateTitleEndingProgress();
+      if (!silent) {
+        this.showAchToast(def);
+        if (this.state) this.addSitrep(`【実績解除】「${def.name}」を達成！（${def.desc}）`, 'gold');
+      }
+    }
+
+    showAchToast(def) {
+      const box = document.getElementById('ach-toast');
+      if (!box || !def) return;
+      document.getElementById('ach-toast-icon').textContent = def.icon || '★';
+      document.getElementById('ach-toast-name').textContent = `${def.name} — ${def.desc}`;
+      box.classList.remove('hidden');
+      ACGame.audio.confirm();
+      clearTimeout(this.achToastTimer);
+      this.achToastTimer = setTimeout(() => box.classList.add('hidden'), 4200);
+    }
+
+    renderGalleryAchievements() {
+      const box = document.getElementById('gallery-ach-list');
+      if (!box) return;
+      const unlocked = new Set(this.getUnlockedAchievements());
+      this.updateTitleEndingProgress();
+      box.innerHTML = '';
+      (ACGame.ACHIEVEMENTS || []).forEach((a) => {
+        const isOpen = unlocked.has(a.id);
+        const card = document.createElement('div');
+        card.className = `ach-card ${isOpen ? '' : 'locked'}`;
+        card.innerHTML = `
+          <div class="ach-icon">${isOpen ? a.icon : '?'}</div>
+          <div style="flex:1;min-width:0;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <strong style="color:${isOpen ? '#ffe28a' : '#93a8c4'};">${a.name}</strong>
+              <span class="badge ${isOpen ? 'gold' : ''}">${isOpen ? '解除済' : '未解除'}</span>
+            </div>
+            <div class="unit-sub" style="margin-top:3px;">${a.desc}</div>
+          </div>
+        `;
+        box.appendChild(card);
+      });
+    }
+
     // ========== ENDING COLLECTION & PIXEL UNIT GALLERY ==========
     getUnlockedEndings() {
       try {
@@ -1699,10 +1874,14 @@
     updateTitleEndingProgress() {
       const unlocked = this.getUnlockedEndings();
       const total = Object.keys(ACGame.ENDINGS).length;
+      const achUnlocked = this.getUnlockedAchievements();
+      const achTotal = (ACGame.ACHIEVEMENTS || []).length;
       const titleSub = document.getElementById('title-ending-progress');
-      if (titleSub) titleSub.textContent = `ED図鑑(${unlocked.length}/${total})＆機体一覧`;
+      if (titleSub) titleSub.textContent = `ED(${unlocked.length}/${total})・実績(${achUnlocked.length}/${achTotal})・機体`;
       const galCnt = document.getElementById('gal-ed-count');
       if (galCnt) galCnt.textContent = `${unlocked.length}/${total}`;
+      const achCnt = document.getElementById('gal-ach-count');
+      if (achCnt) achCnt.textContent = `${achUnlocked.length}/${achTotal}`;
     }
 
     renderGalleryEndings() {
@@ -1748,6 +1927,9 @@
       }
       if (u.ownerFaction === 'allmind' || id.startsWith('am_') || ['ghost_unit', 'boss_allmind_final'].includes(id)) {
         return 'allmind';
+      }
+      if (u.ownerFaction === 'rad' || id.startsWith('rad_') || ['carla', 'rummy', 'brute', 'smartcleaner'].includes(id)) {
+        return 'rad';
       }
       return 'boss';
     }
@@ -1796,6 +1978,7 @@
           </div>
         `;
         ACGame.sprites.renderUnitIcon(card.querySelector('canvas'), u.sprite, u.factionPal || 'arquebus');
+        this.bindUnitInspect(card, u, '機体アーカイブ');
         box.appendChild(card);
       });
     }
@@ -2081,7 +2264,8 @@
         0.05 +
         (s.staff.researcher || 0) * 0.02 +
         (s.staff.arq_reeducator || 0) * 0.06 +
-        (s.staff.rlf_elcano_smith || 0) * 0.03;
+        (s.staff.rlf_elcano_smith || 0) * 0.03 +
+        (s.staff.rad_scrap_crew || 0) * 0.03;
       s.roster.forEach((u) => {
         if (!u.destroyed && u.currentAp < u.ap) {
           u.currentAp = Math.min(u.ap, u.currentAp + Math.ceil(u.ap * repairRate));
@@ -2094,12 +2278,16 @@
         this.runWeeklySettlement();
       }
 
-      // 3. Autonomous World Faction Actions (Every 9 days)
+      // 3. Autonomous World Faction Actions (Every 9 days) & AI-vs-AI Territory Wars (Every 15 days)!
       if (s.day > 3 && s.day % 9 === 0) {
         const action = ACGame.WORLD_ACTIONS[Math.floor(Math.random() * ACGame.WORLD_ACTIONS.length)];
         const report = action.execute(s);
         this.addSitrep(report, 'gold');
       }
+      if (s.day >= 15 && s.day % 15 === 0) {
+        this.runAiFactionSkirmish();
+      }
+      if (s.coam >= 300000) this.unlockAchievement('tycoon');
 
       // 4. Espionage & Enemy Raid Scheduling (Every 14 days, or sooner if unrest high)
       this.processRaidsAndEspionage();
@@ -2119,6 +2307,55 @@
       }
 
       this.renderStrategyUI();
+    }
+
+    runAiFactionSkirmish() {
+      const s = this.state;
+      if (!s) return;
+      const pf = s.playerFaction || 'arquebus';
+      const pairs = [];
+      s.nodes.forEach((n) => {
+        if (!n.unlocked || n.isFinalNode || n.owner === pf) return;
+        if (s.eliminatedFactions && s.eliminatedFactions[n.owner]) return;
+        (n.neighbors || []).forEach((nbId) => {
+          const nb = s.nodes.find((x) => x.id === nbId);
+          if (!nb || !nb.unlocked || nb.isFinalNode || nb.owner === pf || nb.owner === n.owner) return;
+          if (nb.owner === 'institute') return;
+          // Do not wipe out an AI faction's HQ via silent background roll if they still have other bases
+          const nbHq = ACGame.FACTION_HQ_NODES && ACGame.FACTION_HQ_NODES[nb.owner];
+          if (nbHq === nb.id && s.nodes.filter((z) => !z.isFinalNode && z.owner === nb.owner).length > 1) return;
+          pairs.push({ attacker: n.owner, target: nb });
+        });
+      });
+      if (pairs.length === 0) return;
+
+      const pick = pairs[Math.floor(Math.random() * pairs.length)];
+      const atkName = (ACGame.FACTION_INFO[pick.attacker] || {}).name || pick.attacker;
+      const defKey = pick.target.owner;
+      const defName = (ACGame.FACTION_INFO[defKey] || {}).name || defKey;
+
+      if (Math.random() < 0.62) {
+        pick.target.owner = pick.attacker;
+        pick.target.enemies = this.buildOccupyingEnemies(pick.attacker, s.day || 0);
+        pick.target.hiredMerc = null;
+        pick.target.mercCheckedOwner = null;
+        if (s.bribedNodes && s.bribedNodes[pick.target.id]) delete s.bribedNodes[pick.target.id];
+        this.addSitrep(
+          `【勢力間抗争】${atkName}が${defName}領「${pick.target.name}」へ侵攻！→ 結果：${atkName}が同拠点を奪取し、戦域の勢力図が塗り替わった！`,
+          'gold'
+        );
+        const remDef = s.nodes.filter((x) => !x.isFinalNode && x.owner === defKey).length;
+        if (remDef === 0 && !(s.eliminatedFactions && s.eliminatedFactions[defKey])) {
+          if (!s.eliminatedFactions) s.eliminatedFactions = {};
+          s.eliminatedFactions[defKey] = true;
+          this.addSitrep(`【勢力壊滅・戦線報】${defName}は他勢力との抗争の末に全拠点を失い壊滅した！`, 'warn');
+        }
+      } else {
+        this.addSitrep(
+          `【勢力間抗争】${atkName}が${defName}領「${pick.target.name}」を襲撃。→ 結果：${defName}の守備隊が辛うじて撃退した。`,
+          'cyan'
+        );
+      }
     }
 
     runWeeklySettlement() {
@@ -2267,6 +2504,8 @@
         raid.enemies && raid.enemies.length > 0
           ? raid.enemies.slice()
           : this.buildOccupyingEnemies(raid.attackerKey, this.state.day || 0);
+      node.hiredMerc = null;
+      node.mercCheckedOwner = null;
       this.state.roster.forEach((u) => {
         if (u.garrisonNodeId === node.id) u.garrisonNodeId = null;
       });
@@ -2286,6 +2525,8 @@
       const isTruced = (fk) => !!(s.diplomacy && s.diplomacy[fk] && s.diplomacy[fk].truceDays > 0);
       const pool = [];
       if (pf === 'allmind') {
+        pool.push('arquebus', 'balam', 'pca', 'rlf');
+      } else if (pf === 'rad') {
         pool.push('arquebus', 'balam', 'pca', 'rlf');
       } else if (pf === 'pca') {
         pool.push('arquebus', 'balam', 'rlf', 'rad');
@@ -2599,8 +2840,8 @@
     }
 
     getSellMultiplier() {
-      // Accountant +0.1%/head + Chief Economist +12%
-      return 1 + (this.state.staff.accountant || 0) * 0.001 + ((this.state.staff.economist || 0) > 0 ? 0.12 : 0);
+      // Accountant +0.1%/head + Chief Economist +12% + RaD Chatty AI +10%
+      return 1 + (this.state.staff.accountant || 0) * 0.001 + ((this.state.staff.economist || 0) > 0 ? 0.12 : 0) + ((this.state.staff.rad_chatty_ai || 0) > 0 ? 0.10 : 0);
     }
 
     getIncomeMultiplier() {
@@ -2608,11 +2849,11 @@
     }
 
     getSupplyOutputMultiplier() {
-      return 1 + (this.state.staff.buyer || 0) * 0.08 + (this.state.staff.balam_dafeng_qm || 0) * 0.15;
+      return 1 + (this.state.staff.buyer || 0) * 0.08 + (this.state.staff.balam_dafeng_qm || 0) * 0.15 + (this.state.staff.rad_scrap_crew || 0) * 0.14;
     }
 
     getProductionDiscount() {
-      return Math.min(0.35, (this.state.staff.buyer || 0) * 0.02 + (this.state.staff.arq_schneider_eng || 0) * 0.04 + (this.state.staff.rlf_elcano_smith || 0) * 0.06);
+      return Math.min(0.35, (this.state.staff.buyer || 0) * 0.02 + (this.state.staff.arq_schneider_eng || 0) * 0.04 + (this.state.staff.rlf_elcano_smith || 0) * 0.06 + (this.state.staff.rad_scrap_crew || 0) * 0.05);
     }
 
     getMercDiscount() {
@@ -2654,7 +2895,7 @@
     }
 
     getExpenseDiscount() {
-      return Math.min(0.55, (this.state.staff.mechanic || 0) * 0.05 + (this.state.staff.balam_dafeng_qm || 0) * 0.08);
+      return Math.min(0.55, (this.state.staff.mechanic || 0) * 0.05 + (this.state.staff.balam_dafeng_qm || 0) * 0.08 + (this.state.staff.rad_chatty_ai || 0) * 0.10);
     }
 
     getWeeklyUpkeep() {
@@ -2663,7 +2904,8 @@
       ACGame.STAFF_TYPES.forEach((st) => {
         staffUpkeep += (this.state.staff[st.id] || 0) * st.upkeep;
       });
-      return unitUpkeep + staffUpkeep;
+      const raw = unitUpkeep + staffUpkeep;
+      return this.state && this.state.strictEcon ? Math.round(raw * 1.15) : raw;
     }
 
     // ========== ECONOMY & PRODUCTION ==========
@@ -2692,7 +2934,7 @@
       this.state.trust = Math.max(0, this.state.trust - 5);
       this.state.hidden.ruthless += 1;
       ACGame.audio.alert();
-      const threatLbl = pf === 'rlf' ? '企業包囲圧' : pf === 'pca' ? '企業侵入脅威' : pf === 'allmind' ? 'システム露見度' : '解放戦線の襲撃危険度';
+      const threatLbl = pf === 'rlf' ? '企業包囲圧' : pf === 'pca' ? '企業侵入脅威' : pf === 'allmind' ? 'システム露見度' : pf === 'rad' ? '企業・封鎖警戒' : '解放戦線の襲撃危険度';
       this.addSitrep(`【${this.getFactionNameJP()}治安部隊】支配地から強制徴収を実施。→ 結果：+${gainCoam.toLocaleString()} COAM・物資+${gainSup}を得たが、${threatLbl}が急上昇！`, 'warn');
       this.renderStrategyUI();
     }
@@ -2705,8 +2947,8 @@
         return;
       }
       if (tpl.uniqueMax) {
-        const activeCnt = this.state.roster.filter((u) => u.templateId === tpl.id && !u.destroyed).length;
-        if (activeCnt >= tpl.uniqueMax) {
+        const ownedCnt = this.state.roster.filter((u) => u.templateId === tpl.id).length;
+        if (ownedCnt >= tpl.uniqueMax) {
           ACGame.audio.alert();
           return;
         }
@@ -2719,6 +2961,9 @@
       this.state.coam -= costCoam;
       this.state.supplies -= tpl.costSup;
       ACGame.addPlayerUnit(this.state, tplId);
+      if (['am_p_raven_621', 'balam_p_g13_621', 'rad_p_621'].includes(tplId) && Array.isArray(this.state.mercPool)) {
+        this.state.mercPool = this.state.mercPool.filter((m) => m.poolId !== 'merc_raven_621' && m.templateId !== 'raven_621');
+      }
       ACGame.audio.confirm();
       this.addSitrep(`【${this.getFactionNameJP()}工廠】${tpl.name}を新規配備（費用 ${costCoam.toLocaleString()} COAM）。→ 結果：戦力が拡充された。`, 'cyan');
       this.renderStrategyUI();
@@ -2727,7 +2972,7 @@
 
     getIntelDetectRate() {
       const st = (this.state && this.state.staff) || {};
-      return Math.min(95, 20 + (st.intel || 0) * 16 + (st.pca_sys_admin || 0) * 18 + (st.am_ghost_op || 0) * 10);
+      return Math.min(95, 20 + (st.intel || 0) * 16 + (st.pca_sys_admin || 0) * 18 + (st.am_ghost_op || 0) * 10 + (st.rad_chatty_ai || 0) * 15);
     }
 
     // ========== ENEMY HQ SUPPORT NETWORK, FACTION ELIMINATION & SEA CROSSING ==========
@@ -2841,6 +3086,7 @@
       };
       s.coam += 25000;
       s.trust = Math.min(100, s.trust + 8);
+      this.unlockAchievement('faction_killer');
       this.setGameSpeed(0);
       ACGame.audio.victory();
       this.addSitrep(`【勢力壊滅】${lore.title} → 結果：戦線制圧ボーナス +25,000 COAM・評価+8！以後の同勢力襲撃が完全消滅。`, 'gold');
@@ -2984,7 +3230,7 @@
 
       // 3. Irregular C4-621 (1-Mission Spot Contract — skip if already hired or permanently recruited!)
       const alreadyHired621 = this.state.roster.some(
-        (u) => u.templateId === 'raven_621' || u.templateId === 'am_p_raven_621' || u.templateId === 'balam_p_g13_621'
+        (u) => u.templateId === 'raven_621' || u.templateId === 'am_p_raven_621' || u.templateId === 'balam_p_g13_621' || u.templateId === 'rad_p_621'
       );
       if (this.state.flags.raven_available && !alreadyHired621) {
         const t = ACGame.UNIT_TEMPLATES.raven_621;
@@ -3082,7 +3328,17 @@
 
     // ========== HISTORICAL EVENTS (NO SPOILERS!) ==========
     checkPendingEvents() {
+      const pf = this.state.playerFaction || 'arquebus';
       const evList = this.getFactionEvents();
+      const orcEvId = pf === 'balam' ? 'bev_rad_orc' : pf === 'rlf' ? 'rev_rad_orc' : pf === 'pca' ? 'pev_cweapon_protocol' : pf === 'allmind' ? 'aev_orc_hijack' : pf === 'rad' ? 'oev_orc_complete' : 'ev_rad_orc';
+      if (this.state.flags.force_orc_event && !this.state.firedEvents[orcEvId]) {
+        this.state.flags.force_orc_event = false;
+        const orcEv = evList.find((e) => e.id === orcEvId);
+        if (orcEv) {
+          this.openEventModal(orcEv);
+          return true;
+        }
+      }
       for (const ev of evList) {
         if (this.state.firedEvents[ev.id]) continue;
         if (this.state.day >= ev.day) {
@@ -3124,8 +3380,11 @@
           this.state.coral = Math.max(0, Math.min(100, this.state.coral));
           if (res) this.addSitrep(res, 'gold');
           document.getElementById('modal-event').classList.add('hidden');
-          if (ev.id === 'ev_621_arrival' || ev.id === 'bev_621_arrival' || ev.id === 'rev_621_arrival' || ev.id === 'aev_rb23_exception') {
+          if (ev.id === 'ev_621_arrival' || ev.id === 'bev_621_arrival' || ev.id === 'rev_621_arrival' || ev.id === 'aev_rb23_exception' || ev.id === 'oev_621_visitor') {
             this.refreshMercPool(false);
+          }
+          if (ev.id === 'oev_xylem_launch' && this.state.flags.rad_621_ally && Array.isArray(this.state.mercPool)) {
+            this.state.mercPool = this.state.mercPool.filter((m) => m.poolId !== 'merc_raven_621' && m.templateId !== 'raven_621');
           }
           this.renderStrategyUI();
           this.saveCampaign();
@@ -3143,6 +3402,35 @@
       const isRlf = this.state.playerFaction === 'rlf';
       const isPca = this.state.playerFaction === 'pca';
       const isAllmind = this.state.playerFaction === 'allmind';
+      const isRad = this.state.playerFaction === 'rad';
+
+      if (isRad) {
+        if (h.allmind >= 4) {
+          return {
+            routeKey: 'allmind_victory',
+            title: '軌道最終決戦：統合システム排除',
+            briefing: 'ザイレム突入の直前、バスキュラープラントを乗っ取ったオールマインド！システム中枢の最終決戦機を打ち砕け！',
+            enemies: ['ghost_unit', 'seaspider', 'boss_allmind_final'],
+            defectUnitIds: []
+          };
+        }
+        if (this.state.flags.rad_621_ally && !this.state.flags.rad_621_defect) {
+          return {
+            routeKey: 'rad_fires_victory',
+            title: '軌道最終決戦：ザイレム激突 — 「レイヴンの火」完遂',
+            briefing: '巨大戦艦ザイレムがバスキュラープラントへ突入する最後の瞬間！真実を共有したC4-621やウォルターと共に、行く手を阻むアーキバス（V.IIスネイル：バルテウス完全体）、戦友ラスティ（オルトゥス）、そしてコーラルを守護するエア（ECHO ＆ IB-07: SOL 644）の総力を打ち破り、焼却計画を完遂せよ！',
+            enemies: ['boss_rusty_ortus', 'boss_ayre_ac', 'boss_snail_final', 'boss_sol644'],
+            defectUnitIds: []
+          };
+        }
+        return {
+          routeKey: 'rad_fires_victory',
+          title: '軌道最終決戦：ザイレム激突 — 離反した猟犬と「レイヴンの火」',
+          briefing: '巨大戦艦ザイレムがバスキュラープラントへ突入する最後の瞬間！エアに共鳴しオーバーシアーから離反したC4-621（イレギュラー）、戦友ラスティ（オルトゥス）、アーキバス（V.IIスネイル：バルテウス完全体）、そしてエア（IB-07: SOL 644）の総力を打ち破り、焼却計画を完遂せよ！',
+          enemies: ['boss_rusty_ortus', 'boss_621_enemy', 'boss_snail_final', 'boss_sol644'],
+          defectUnitIds: ['rad_p_621', 'raven_621']
+        };
+      }
 
       if (isAllmind) {
         const has621 = this.state.roster.some((u) => u.templateId === 'am_p_raven_621' && !u.destroyed);
@@ -3255,6 +3543,7 @@
         };
       } else if (mode === 'raid') {
         const r = this.state.activeRaid;
+        if (!r) return;
         this.pendingMission = {
           mode: 'raid',
           nodeId: node.id,
@@ -3493,6 +3782,8 @@
         hqSupportCount: hqSupports.length,
         hqOwnerFaction: targetNodeForHq ? targetNodeForHq.owner : null,
         hqSupportNames: hqSupports.map((n) => n.name),
+        hardMode: !!this.state.hardMode,
+        overseerPressure: this.state.playerFaction === 'rad',
         gimmickNotice: bossTpl ? bossTpl.gimmickHint : null,
         orcUnlocked: !!this.state.flags.orc_unlocked,
         playerFaction: this.state.playerFaction || 'arquebus',
@@ -3627,9 +3918,10 @@
       const m = this.pendingMission;
       const node = this.state.nodes.find((n) => n.id === m.nodeId);
 
-      // Sync ally damage/losses & EXPIRE 1-MISSION MERCENARIES!
+      // Sync ally damage/losses, Veterancy kills/promotions & EXPIRE 1-MISSION MERCENARIES!
       const lostNames = [];
       const expiredMercs = [];
+      const promoNotes = [];
       summary.allies.forEach((res) => {
         if (!res.rosterUid) return;
         const ru = this.state.roster.find((x) => x.rosterUid === res.rosterUid);
@@ -3642,6 +3934,16 @@
           if (!res.alive) lostNames.push(`${ru.name}(戦死)`);
           return;
         }
+
+        const prevTier = ACGame.getUnitVetTier ? ACGame.getUnitVetTier(ru) : null;
+        ru.sorties = (ru.sorties || 0) + 1;
+        ru.kills = (ru.kills || 0) + (res.kills || 0);
+        const newTier = ACGame.getUnitVetTier ? ACGame.getUnitVetTier(ru) : null;
+        if (newTier && (!prevTier || prevTier.key !== newTier.key) && res.alive) {
+          promoNotes.push(`${ru.name} → ★${newTier.label}（${newTier.jp} / 累計${ru.kills}撃墜）`);
+          this.addSitrep(`【熟練昇格】${ru.name} が累計${ru.kills}撃墜を達成し「${newTier.jp}（${newTier.label}）」へ昇格！`, 'gold');
+        }
+        if (ru.kills >= 10) this.unlockAchievement('ace_pilot');
 
         if (!res.alive) {
           lostNames.push(ru.name);
@@ -3729,8 +4031,47 @@
         }
       }
 
-      const netProfit = grossReward + mercBounty - ammoCost - repairCost;
+      // Hard Mode +20% gross reward bonus & AC6 Mission Rank (S / A / B / C / D) on Victory!
+      if (summary.outcome === 'victory' && this.state.hardMode) {
+        grossReward = Math.round(grossReward * 1.20);
+      }
+
+      let missionRank = null;
+      let sRankBonus = 0;
+      if (summary.outcome === 'victory') {
+        const totalMaxAp = summary.allies.reduce((acc, a) => acc + (a.maxAp || 1), 0);
+        const totalRemAp = summary.allies.reduce((acc, a) => acc + (a.alive ? a.ap : 0), 0);
+        const hpRatio = totalMaxAp > 0 ? (totalRemAp / totalMaxAp) : 1;
+        let score = 100;
+        score -= Math.max(0, summary.turns - 4) * 7;
+        score -= lostNames.length * 25;
+        score -= Math.round((1 - hpRatio) * 35);
+        if (score >= 82 && lostNames.length === 0) missionRank = 'S';
+        else if (score >= 66) missionRank = 'A';
+        else if (score >= 48) missionRank = 'B';
+        else if (score >= 30) missionRank = 'C';
+        else missionRank = 'D';
+
+        if (missionRank === 'S') {
+          sRankBonus = 15000;
+          this.state.trust = Math.min(100, this.state.trust + 3);
+          if (!this.state.sRankNodes) this.state.sRankNodes = {};
+          if (node) this.state.sRankNodes[node.id] = true;
+          this.unlockAchievement('s_rank_first');
+          if (Object.keys(this.state.sRankNodes).length >= 5) this.unlockAchievement('s_rank_5');
+        }
+
+        // Trigger Combat Achievements
+        this.unlockAchievement('first_win');
+        if (defeatedMercNames.length > 0) this.unlockAchievement('merc_hunter');
+        if (summary.icewormSlain) this.unlockAchievement('iceworm_slayer');
+        if (summary.hadBoss && lostNames.length === 0) this.unlockAchievement('flawless_boss');
+        if (summary.onlyMtAllies) this.unlockAchievement('mt_pride');
+      }
+
+      const netProfit = grossReward + mercBounty + sRankBonus - ammoCost - repairCost;
       this.state.coam += netProfit;
+      if (this.state.coam >= 300000) this.unlockAchievement('tycoon');
 
       const titleEl = document.getElementById('result-title');
       titleEl.textContent =
@@ -3739,15 +4080,25 @@
             : 'MISSION FAILED';
       titleEl.className = `result-title ${summary.outcome === 'victory' ? 'gold' : 'coral'}`;
 
+      const rankHtml = missionRank
+        ? `<div class="rank-stamp-row">
+            <div><div class="sub-title" style="margin-bottom:2px;">AC6 MISSION EVALUATION</div><div class="unit-sub">${missionRank === 'S' ? '完璧なる作戦遂行！Sランク特別報奨 +15,000 COAM ＆ 評価+3！' : 'ターン数・損害・収支より総合評価を算出'}</div></div>
+            <div class="rank-stamp rank-${missionRank}">RANK ${missionRank}</div>
+          </div>`
+        : '';
+
       document.getElementById('result-details').innerHTML = `
+        ${rankHtml}
         <div>作戦: <strong>${m.title}</strong>（${summary.turns}ターン / 敵撃破 ${summary.enemiesDestroyed}/${summary.enemiesTotal}）</div>
         <div class="balance-table">
-          <div class="balance-row"><span>作戦成功報酬</span><span class="gold">+${grossReward.toLocaleString()} COAM</span></div>
+          <div class="balance-row"><span>作戦成功報酬${this.state.hardMode ? ' (HARD +20%)' : ''}</span><span class="gold">+${grossReward.toLocaleString()} COAM</span></div>
+          ${sRankBonus > 0 ? `<div class="balance-row"><span>Sランク達成 特別報奨金</span><span class="gold">+${sRankBonus.toLocaleString()} COAM</span></div>` : ''}
           ${mercBounty > 0 ? `<div class="balance-row"><span>独立傭兵撃破報奨 (${defeatedMercNames.join('・')})</span><span class="gold">+${mercBounty.toLocaleString()} COAM</span></div>` : ''}
           <div class="balance-row"><span>弾薬・EN・支援費${disc > 0 ? ` (整備士-${Math.round(disc * 100)}%)` : ''}</span><span class="coral">-${ammoCost.toLocaleString()} COAM</span></div>
           <div class="balance-row"><span>機体損傷修理費</span><span class="coral">-${repairCost.toLocaleString()} COAM</span></div>
           <div class="balance-row total"><span>純収支 (NET BALANCE)</span><span class="${netProfit >= 0 ? 'cyan' : 'coral'}">${netProfit >= 0 ? '+' : ''}${netProfit.toLocaleString()} COAM</span></div>
         </div>
+        ${promoNotes.length > 0 ? `<div class="gold" style="margin-top:6px;">★ 熟練昇格: ${promoNotes.join(' / ')}</div>` : ''}
         ${unlockMsg ? `<div class="cyan" style="margin-top:8px;">★ 新領域解放: ${unlockMsg}</div>` : ''}
         ${expiredMercs.length > 0 ? `<div class="muted-note" style="margin-top:6px;">契約満了(1作戦限定解散): ${expiredMercs.join('、')}</div>` : ''}
         ${lostNames.length > 0 ? `<div class="coral">大破・損耗: ${lostNames.join('、')}</div>` : '<div class="green">味方大破なし</div>'}
@@ -3795,6 +4146,7 @@
           this.state.flags.ice_reached = true;
           this.state.flags.am_621_unlocked = true;
           this.state.flags.freud_unlocked = true;
+          this.state.flags.rad_walter_unlocked = true;
           const lateMsg =
             pfNow === 'allmind'
               ? '終盤開発解放：C4-621 [RAVEN / リリース適合者]！'
@@ -3802,9 +4154,11 @@
                 ? '終盤開発解放：G13 レイヴン [レッドガン特務]！'
                 : pfNow === 'rlf'
                   ? '終盤開発解放：EB-0309 武装採掘艦ストライダー改！'
-                  : pfNow === 'arquebus'
-                    ? '終盤開発解放：AS07 接収重戦艦 / V.I フロイト！'
-                    : '';
+                  : pfNow === 'rad'
+                    ? '終盤開発解放：ハンドラー・ウォルター [HAL 826]！'
+                    : pfNow === 'arquebus'
+                      ? '終盤開発解放：AS07 接収重戦艦 / V.I フロイト！'
+                      : '';
           if (lateMsg) unlocked.push(lateMsg);
         }
       }
@@ -3823,7 +4177,7 @@
         const alpha = this.state.nodes.find((x) => x.id === 'wp_alpha');
         if (alpha && !alpha.unlocked) {
           unlock('wp_alpha');
-          const orcEvId = pf === 'balam' ? 'bev_rad_orc' : pf === 'rlf' ? 'rev_rad_orc' : pf === 'pca' ? 'pev_cweapon_protocol' : pf === 'allmind' ? 'aev_orc_hijack' : 'ev_rad_orc';
+          const orcEvId = pf === 'balam' ? 'bev_rad_orc' : pf === 'rlf' ? 'rev_rad_orc' : pf === 'pca' ? 'pev_cweapon_protocol' : pf === 'allmind' ? 'aev_orc_hijack' : pf === 'rad' ? 'oev_orc_complete' : 'ev_rad_orc';
           if (!this.state.firedEvents[orcEvId]) {
             this.state.flags.force_orc_event = true;
           }
@@ -3849,7 +4203,9 @@
                   ? '最終決戦機解放：エア [ECHO / コーラル共鳴機]！'
                   : pf === 'pca'
                     ? '最終決戦機解放：IA-02 アイスワーム [封鎖制御型]！'
-                    : '最終決戦機解放：ALLMIND特注決戦機 [SOL-AM]！';
+                    : pf === 'rad'
+                      ? '最終決戦機解放：ザイレム自律防衛艦 [OVERSEER]！'
+                      : '最終決戦機解放：ALLMIND特注決戦機 [SOL-AM]！';
           unlocked.push(ultMsg);
         }
       }
@@ -3897,7 +4253,7 @@
 
       // If player reached Ice Field early, immediately fire RaD ORC / PCA C-Weapon event!
       const pf = this.state.playerFaction || 'arquebus';
-      const orcEvId = pf === 'balam' ? 'bev_rad_orc' : pf === 'rlf' ? 'rev_rad_orc' : pf === 'pca' ? 'pev_cweapon_protocol' : pf === 'allmind' ? 'aev_orc_hijack' : 'ev_rad_orc';
+      const orcEvId = pf === 'balam' ? 'bev_rad_orc' : pf === 'rlf' ? 'rev_rad_orc' : pf === 'pca' ? 'pev_cweapon_protocol' : pf === 'allmind' ? 'aev_orc_hijack' : pf === 'rad' ? 'oev_orc_complete' : 'ev_rad_orc';
       if (this.state.flags.force_orc_event && !this.state.firedEvents[orcEvId]) {
         this.state.flags.force_orc_event = false;
         const ev = this.getFactionEvents().find((e) => e.id === orcEvId);
@@ -3909,9 +4265,21 @@
         }
       }
 
-      // If player unlocked Final Boss, fire climax event if not yet fired!
+      // For RaD / Overseer: ensure the 621 hidden crossroads event ALWAYS fires before Xylem Launch (even on fast playthroughs!)
+      const alphaNode = this.state.nodes.find((n) => n.id === 'wp_alpha');
       const plant = this.state.nodes.find((n) => n.id === 'vascular_plant');
-      const climaxId = pf === 'balam' ? 'bev_retreat_order' : pf === 'rlf' ? 'rev_uprising_rusty' : pf === 'pca' ? 'pev_final_closure' : pf === 'allmind' ? 'aev_release_climax' : 'ev_vascular_climax';
+      if (pf === 'rad' && !this.state.firedEvents.oev_621_crossroads && ((alphaNode && alphaNode.owner === 'rad') || (plant && plant.unlocked))) {
+        const crossEv = this.getFactionEvents().find((e) => e.id === 'oev_621_crossroads');
+        if (crossEv) {
+          this.openEventModal(crossEv);
+          this.renderStrategyUI();
+          this.saveCampaign();
+          return;
+        }
+      }
+
+      // If player unlocked Final Boss, fire climax event if not yet fired!
+      const climaxId = pf === 'balam' ? 'bev_retreat_order' : pf === 'rlf' ? 'rev_uprising_rusty' : pf === 'pca' ? 'pev_final_closure' : pf === 'allmind' ? 'aev_release_climax' : pf === 'rad' ? 'oev_xylem_launch' : 'ev_vascular_climax';
       if (plant && plant.unlocked && !this.state.firedEvents[climaxId]) {
         const ev = this.getFactionEvents().find((e) => e.id === climaxId);
         if (ev) {
@@ -3962,7 +4330,7 @@
       this.showScreen('ending');
       ACGame.sprites.renderEndingScene(
         document.getElementById('ending-canvas'),
-        endingId === 'overseer_victory' || endingId === 'rlf_defeat_early' || endingId === 'pca_defeat'
+        endingId === 'overseer_victory' || endingId === 'rad_fires_victory' || endingId === 'rad_defeat' || endingId === 'rlf_defeat_early' || endingId === 'pca_defeat'
           ? 'fires_of_raven'
           : endingId === 'rlf_victory' || endingId === 'rlf_defeat_late'
             ? 'liberator'
@@ -3975,15 +4343,22 @@
       document.getElementById('ending-text').textContent = data.text;
 
       const owned = this.state.nodes.filter((n) => n.owner === (this.state.playerFaction || 'arquebus')).length;
+      const sCount = Object.keys(this.state.sRankNodes || {}).length;
       document.getElementById('ending-stats').innerHTML = `
         <span>到達日: <strong class="gold">${formatRubiconDate(this.state.day)}</strong></span>
-        <span>支配拠点: <strong class="cyan">${owned}/${this.state.nodes.length - 1}</strong></span>
-        <span>戦績: <strong>${this.state.battlesWon}勝 ${this.state.battlesLost}敗</strong></span>
+        <span>支配拠点: <strong class="cyan">${owned}/${this.state.nodes.length - 1}</strong> (Sランク:${sCount})</span>
+        <span>戦績: <strong>${this.state.battlesWon}勝 ${this.state.battlesLost}敗</strong>${this.state.hardMode ? ' <span class="coral">[HARD]</span>' : ''}</span>
         <span>最終資金: <strong class="gold">${this.state.coam.toLocaleString()} COAM</strong></span>
       `;
 
-      if (endingId === 'corp_defeat' || endingId === 'pca_defeat' || endingId === 'rlf_defeat_early' || endingId === 'allmind_defeat') ACGame.audio.defeat();
-      else ACGame.audio.victory();
+      const isDefeatEd = ['corp_defeat', 'pca_defeat', 'rlf_defeat_early', 'allmind_defeat', 'rad_defeat'].includes(endingId);
+      if (isDefeatEd) {
+        ACGame.audio.defeat();
+      } else {
+        ACGame.audio.victory();
+        this.unlockAchievement('true_stargazer');
+        if (this.state.hardMode) this.unlockAchievement('hard_clear');
+      }
     }
 
     // ========== STRATEGY SCREEN UI RENDER ==========
@@ -4058,10 +4433,12 @@
               : ct === 'mt'
                 ? `<button class="ac-btn mini cyan-outline" data-act="assemble">🔧 MT改修 (${modCnt}/${maxMods})</button>`
                 : `<span class="badge" title="バルテウス・LC/HC・大型兵器・C兵器など専用設計機のため汎用パーツ換装不可">専用規格</span>`;
+        const vet = ACGame.getUnitVetTier ? ACGame.getUnitVetTier(u) : null;
+        const vetBadge = vet ? ` <span class="badge gold" title="${vet.jp}（累計${u.kills || 0}撃墜）">★${vet.label}</span>` : '';
         card.innerHTML = `
           <canvas class="unit-icon-canvas" width="38" height="38"></canvas>
           <div class="unit-meta">
-            <div class="unit-name">${u.name}${gNode ? ` <span class="badge cyan">🛡${gNode.name.slice(0, 6)}</span>` : ''}${modCnt > 0 ? ` <span class="badge gold">🔧×${modCnt}</span>` : ''}</div>
+            <div class="unit-name">${u.name}${vetBadge}${gNode ? ` <span class="badge cyan">🛡${gNode.name.slice(0, 6)}</span>` : ''}${modCnt > 0 ? ` <span class="badge gold">🔧×${modCnt}</span>` : ''}</div>
             <div class="unit-sub">${u.role} | AP:${effCurAp}/${eff.ap}${u.destroyed ? ' <span class="coral">[大破]</span>' : ''}</div>
             ${u.skill ? `<div class="unit-skill-line">固有: ${u.skill.name}</div>` : ''}
             <div class="bar-track"><div class="bar-fill ${pct < 40 ? 'coral' : ''}" style="width:${pct}%"></div></div>
@@ -4116,8 +4493,9 @@
         const isOwned = node.owner === pf;
         const garr = isOwned ? this.getNodeGarrison(node.id) : [];
         const garrText = isOwned ? ` | <span class="cyan">駐留守備隊: ${garr.length}機</span>` : '';
+        const sBadge = s.sRankNodes && s.sRankNodes[node.id] ? ' <span class="badge gold">★RANK S制圧</span>' : '';
         infoEl.innerHTML = node.unlocked
-          ? `<strong class="${node.isFinalNode ? 'coral' : 'gold'}">${node.name}</strong> [${fName}]${node.incomeCoam ? ` — 週収:${node.incomeCoam.toLocaleString()} COAM / 物資+${node.incomeSup}` : ''}${garrText}<br>${node.desc}`
+          ? `<strong class="${node.isFinalNode ? 'coral' : 'gold'}">${node.name}</strong>${sBadge} [${fName}]${node.incomeCoam ? ` — 週収:${node.incomeCoam.toLocaleString()} COAM / 物資+${node.incomeSup}` : ''}${garrText}<br>${node.desc}`
           : `<strong>${node.name} [暗号化・未解放]</strong><br>解放条件: ${node.unlockHint}`;
         deployBtn.disabled = !canAtk;
         deployBtn.textContent = node.isFinalNode ? '▶ 最終決戦へ出撃 [FINAL BOSS]' : '▶ 作戦開始 [DEPLOY]';
@@ -4171,9 +4549,9 @@
 
       prodTemplates.forEach((tpl) => {
         const isLocked = !!(tpl.requiresFlag && !s.flags[tpl.requiresFlag]);
-        const activeUnique = tpl.uniqueMax
-          ? s.roster.filter((u) => u.templateId === tpl.id && !u.destroyed).length >= tpl.uniqueMax
-          : false;
+        const ownedUniqueList = tpl.uniqueMax ? s.roster.filter((u) => u.templateId === tpl.id) : [];
+        const activeUnique = !!(tpl.uniqueMax && ownedUniqueList.length >= tpl.uniqueMax);
+        const destroyedUnique = activeUnique && ownedUniqueList.every((u) => u.destroyed);
         const costCoam = Math.round(tpl.costCoam * (1 - prodDisc));
         const canBuy = !isLocked && !activeUnique && s.coam >= costCoam && s.supplies >= tpl.costSup;
         const card = document.createElement('div');
@@ -4194,7 +4572,7 @@
             }
           </div>
           <button class="ac-btn mini ${isLocked ? '' : tpl.requiresFlag ? 'gold-outline' : 'cyan-outline'}" ${canBuy ? '' : 'disabled'}>
-            ${isLocked ? '未解放' : activeUnique ? '配備済' : '生産'}
+            ${isLocked ? '未解放' : destroyedUnique ? '大破(要修復)' : activeUnique ? '配備済' : '生産'}
           </button>
         `;
         ACGame.sprites.renderUnitIcon(card.querySelector('canvas'), tpl.sprite, tpl.factionPal);
@@ -4309,7 +4687,9 @@
               ? 'ウォッチポイント・デルタ'
               : pf === 'allmind'
                 ? 'BAWS第2工廠（地下秘密ノード）'
-                : 'アーキバス前線司令部';
+                : pf === 'rad'
+                  ? 'グリッド086（RaD本拠地）'
+                  : 'アーキバス前線司令部';
       document.getElementById('objective-box').innerHTML = nextTarget
         ? `最優先目標: <strong>${nextTarget.name}</strong> を制圧せよ。（期限: 戦役3年 3月13日 / ${hqName}の防衛必須）`
         : '全目標制圧完了！';

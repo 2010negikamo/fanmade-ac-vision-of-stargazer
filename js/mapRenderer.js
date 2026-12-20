@@ -489,7 +489,10 @@
             ctx.strokeStyle =
               pf === 'balam' ? 'rgba(94, 196, 90, 0.65)'
                 : pf === 'rlf' ? 'rgba(242, 193, 78, 0.68)'
-                  : 'rgba(72, 229, 255, 0.55)';
+                  : pf === 'pca' ? 'rgba(125, 146, 255, 0.68)'
+                    : pf === 'allmind' ? 'rgba(56, 255, 196, 0.68)'
+                      : pf === 'rad' ? 'rgba(240, 116, 40, 0.72)'
+                        : 'rgba(72, 229, 255, 0.55)';
             ctx.lineWidth = 1.5;
           } else if (isAttackLine) {
             ctx.strokeStyle = 'rgba(240, 194, 75, 0.88)';
@@ -604,11 +607,6 @@
       ctx.fillText(sectorTxt, 17, 38);
 
       // Bottom-Right Compact Faction Legend (Screen-fixed)
-      const lx = W - 88, ly = H - 86, lw = 78, lh = 76;
-      ctx.fillStyle = 'rgba(10, 16, 26, 0.86)';
-      ctx.fillRect(lx, ly, lw, lh);
-      ctx.strokeStyle = 'rgba(148, 184, 214, 0.45)';
-      ctx.strokeRect(lx + 0.5, ly + 0.5, lw - 1, lh - 1);
       const leg = [
         ['#48e5ff', 'アーキバス'],
         ['#5ec45a', 'ベイラム'],
@@ -617,6 +615,13 @@
         ['#f07428', 'RaD'],
         ['#ff3855', '技研/コーラル']
       ];
+      if (pf === 'allmind') leg.push(['#38ffc4', 'ALLMIND']);
+      const lh = 10 + leg.length * 11;
+      const lx = W - 88, ly = H - lh - 10, lw = 78;
+      ctx.fillStyle = 'rgba(10, 16, 26, 0.86)';
+      ctx.fillRect(lx, ly, lw, lh);
+      ctx.strokeStyle = 'rgba(148, 184, 214, 0.45)';
+      ctx.strokeRect(lx + 0.5, ly + 0.5, lw - 1, lh - 1);
       ctx.font = '8px "BIZ UDPGothic", sans-serif';
       leg.forEach(([col, name], i) => {
         const iy = ly + 12 + i * 11;
@@ -772,7 +777,7 @@
         : !node.unlocked
           ? '#6f849c'
           : node.owner === pf
-            ? (pf === 'balam' ? '#85e880' : pf === 'rlf' ? '#ffe07a' : pf === 'pca' ? '#a5b6ff' : pf === 'allmind' ? '#6effd6' : '#8ef0ff')
+            ? (pf === 'balam' ? '#85e880' : pf === 'rlf' ? '#ffe07a' : pf === 'pca' ? '#a5b6ff' : pf === 'allmind' ? '#6effd6' : pf === 'rad' ? '#ffb36b' : '#8ef0ff')
             : '#e2eef9';
       ctx.fillText(text, tx, ty);
     }
