@@ -7,7 +7,7 @@
 (function () {
   const ACGame = (window.ACGame = window.ACGame || {});
 
-  ACGame.VERSION = '2.2.1';
+  ACGame.VERSION = '2.2.2';
 
   ACGame.FACTION_INFO = {
     arquebus: { name: 'アーキバス', color: '#48e5ff', accent: '#f0c24b' },
@@ -954,7 +954,7 @@
       maxCount: 3,
       hireCost: 15000,
       upkeep: 1100,
-      effectText: '1名につき戦闘攻撃力 +4% / 傭兵契約費 -5% / 毎週 計画進捗率 +1（最大3名）',
+      effectText: '1基につき戦闘攻撃力 +4% / 傭兵契約費 -5% / 毎週 計画進捗率 +1（最大3基）',
       desc: '全独立傭兵の戦闘ログをリアルタイム解析し、無人機群の戦術アルゴリズムへ即時反映する演算ノード。'
     },
     {
@@ -966,10 +966,81 @@
       maxCount: 2,
       hireCost: 18000,
       upkeep: 1300,
-      effectText: '1名につき毎週 露見度 -5 / 寝返り成功率 +10% / 事前察知率 +10%（最大2名）',
+      effectText: '1基につき毎週 露見度 -5 / 寝返り成功率 +10% / 事前察知率 +10%（最大2基）',
       desc: '各勢力の通信回線へ静かに潜伏し、システム露見を隠蔽しながら敵守備隊の離反工作を推し進める。'
     }
   ];
+
+  // ALLMIND Unmanned AI Subroutine Overrides (Replaces human staff labels with autonomous AI programs — 100% Save-Safe!)
+  ACGame.ALLMIND_STAFF_OVERRIDES = {
+    accountant: {
+      name: '会計処理プログラム',
+      effectText: '1基につき物資売却額 +0.1%（10基導入で+1.0%）',
+      desc: '星内市場の取引価格を自動最適化する高頻度取引アルゴリズム。'
+    },
+    intel: {
+      name: '広域通信傍受デーモン',
+      effectText: '1基につき他陣営の襲撃・作戦の事前察知率 +16% / 敵編成開示',
+      desc: '企業・解放戦線・PCAの暗号回線へ常駐し、行動計画を自動傍受する監視AI。'
+    },
+    mechanic: {
+      name: '自律機体整備ドローン群',
+      effectText: '1基につき作戦後の修理費・弾薬費を 5% 削減（最大45%）',
+      desc: '無人機の補修と補給を全自動化する整備ドローン制御モジュール。'
+    },
+    liaison: {
+      name: '偽装口座・予算最適化AI',
+      effectText: '1基につき週次拠点収入 +4% / 計画進捗率の低下を緩和',
+      desc: 'ダミー法人ネットワーク経由で資金を還流・最適配分する自律財務AI。'
+    },
+    operator: {
+      name: '統合戦術演算サブルーチン',
+      effectText: '1基につき戦闘時の全味方攻撃力 +2.5%（最大+25%）',
+      desc: '全無人機・契約機へ射撃諸元と予測弾道をリアルタイム同期する戦術管制AI。'
+    },
+    buyer: {
+      name: '自動資材調達ボット',
+      effectText: '1基につき週次物資産出 +8% / 機体生産コスト -2%（最大-35%）',
+      desc: '闇市場と地下工廠の資材発注を自律実行し、量産コストを圧縮する調達プログラム。'
+    },
+    pr: {
+      name: '情報攪乱・痕跡消去プログラム',
+      effectText: '1基につき毎週、システム露見度を -2 自然低下',
+      desc: '各勢力の監視ログと通信履歴を自動改ざんし、ALLMINDの痕跡を隠蔽する。'
+    },
+    broker: {
+      name: '傭兵評価・契約最適化AI',
+      effectText: '1基につき独立傭兵の契約金 -6% / リスト更新費割引',
+      desc: 'ALLMIND本領の傭兵査定アルゴリズムにより、最適な報酬額で傭兵を誘導する。'
+    },
+    engineer: {
+      name: '自律防衛タレット制御AI',
+      effectText: '1基につき全拠点の守備隊防衛力ボーナス +5%',
+      desc: '秘密ノードの自動迎撃機構と無人守備隊の連携火力を統合制御する。'
+    },
+    researcher: {
+      name: 'Cパルス波形解析エンジン',
+      effectText: '1基につき2週ごとにコーラル解析度 +1% / 待機機体の自動修復速度UP',
+      desc: '旧技研の残骸ログとCパルス変異波形を深層学習する専用解析エンジン。'
+    },
+    economist: {
+      name: '【中枢AI】星系経済シミュレーター',
+      effectText: '上限1基：物資売却額 +12.0% ＆ 週次拠点収入 +10%',
+      desc: 'ルビコン星系全体の流通を予測・操作する最上位経済シミュレーションAI。'
+    },
+    doctor: {
+      name: '【中枢AI】生体適合・機体保護プロトコル',
+      effectText: '上限1基：戦闘時の味方最大AP +12% ＆ 大破エース修復費 -30%',
+      desc: '無人機フレームの自己修復と適合者の生体保護を統合制御する特務プロトコル。'
+    }
+  };
+
+  ACGame.getStaffDisplay = function (st, pf) {
+    if (pf === 'allmind' && ACGame.ALLMIND_STAFF_OVERRIDES && ACGame.ALLMIND_STAFF_OVERRIDES[st.id]) {
+      return Object.assign({}, st, ACGame.ALLMIND_STAFF_OVERRIDES[st.id], { factionPal: 'allmind' });
+    }
+    return st;
+  };
 
   // Unit Templates (9x9 Grid Tactics Balance — Enemies are tough and threatening!)
   ACGame.UNIT_TEMPLATES = {

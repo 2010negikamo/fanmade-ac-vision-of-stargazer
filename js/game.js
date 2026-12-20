@@ -911,6 +911,8 @@
       const uLbl = document.getElementById('label-unrest');
       if (tLbl) tLbl.textContent = fDef.id === 'rlf' ? '民衆支持' : fDef.id === 'pca' ? 'システム承認度' : fDef.id === 'allmind' ? '計画進捗率' : '本国評価';
       if (uLbl) uLbl.textContent = fDef.id === 'rlf' ? '企業包囲圧' : fDef.id === 'pca' ? '企業侵入脅威' : fDef.id === 'allmind' ? 'システム露見度' : '解放戦線警戒';
+      const stTabBtn = document.querySelector('.tab-btn[data-tab="staff"]');
+      if (stTabBtn) stTabBtn.textContent = fDef.id === 'allmind' ? 'AI・諜報' : '人材・諜報';
     }
 
     getFactionEvents() {
@@ -2564,6 +2566,9 @@
     hireStaff(staffId, count = 1) {
       const def = ACGame.STAFF_TYPES.find((x) => x.id === staffId);
       if (!def) return;
+      const pf = this.state.playerFaction || 'arquebus';
+      const isAm = pf === 'allmind';
+      const disp = ACGame.getStaffDisplay ? ACGame.getStaffDisplay(def, pf) : def;
       const cur = this.state.staff[staffId] || 0;
       if (def.maxCount && cur + count > def.maxCount) {
         ACGame.audio.alert();
@@ -2577,7 +2582,12 @@
       this.state.coam -= cost;
       this.state.staff[staffId] = cur + count;
       ACGame.audio.confirm();
-      this.addSitrep(`【人事部】${def.name}を${count}名採用（費用 ${cost.toLocaleString()} COAM）。→ 結果：総数 ${this.state.staff[staffId]}名体制となった。`, 'cyan');
+      this.addSitrep(
+        isAm
+          ? `【ALLMIND中枢】${disp.name}を${count}基導入（費用 ${cost.toLocaleString()} COAM）。→ 結果：総数 ${this.state.staff[staffId]}基が稼働中。`
+          : `【人事部】${disp.name}を${count}名採用（費用 ${cost.toLocaleString()} COAM）。→ 結果：総数 ${this.state.staff[staffId]}名体制となった。`,
+        'cyan'
+      );
       this.renderStrategyUI();
     }
 
@@ -4145,7 +4155,7 @@
       // Tab 1: Logistics & Production
       const sell10 = Math.round(s.marketPrice * this.getSellMultiplier());
       document.getElementById('market-price').textContent = `${sell10.toLocaleString()} COAM / 10物資`;
-      document.getElementById('market-bonus-note').textContent = `基準相場 ${s.marketPrice.toLocaleString()} × 会計係補正 (+${accPct}%)`;
+      document.getElementById('market-bonus-note').textContent = `基準相場 ${s.marketPrice.toLocaleString()} × ${pf === 'allmind' ? '会計プログラム補正' : '会計係補正'} (+${accPct}%)`;
 
       const prodEl = document.getElementById('production-list');
       prodEl.innerHTML = '';
@@ -4195,13 +4205,24 @@
         prodEl.appendChild(card);
       });
 
-      // Tab 2: Personnel Staff & Espionage (Show Faction-Exclusive Staff First!)
+      // Tab 2: Personnel Staff & Espionage (ALLMIND uses Unmanned AI Subroutines!)
+      const isAm = pf === 'allmind';
+      const stTitle = document.getElementById('staff-tab-title');
+      const stNote = document.getElementById('staff-tab-note');
+      if (stTitle) stTitle.textContent = isAm ? '自律AIプログラム導入 [AI SUBROUTINES]' : '人材雇用 [CORPORATE PERSONNEL]';
+      if (stNote) {
+        stNote.textContent = isAm
+          ? '人間のスタッフではなく自律AIモジュール・演算プログラムを導入できます（週次演算維持費が発生）。'
+          : '機体だけでなく専門人材を雇用できます（週次給与が発生）。';
+      }
+      const unitLbl = isAm ? '基' : '名';
       const staffEl = document.getElementById('staff-list');
       staffEl.innerHTML = '';
       const visibleStaff = ACGame.STAFF_TYPES
         .filter((st) => !st.ownerFaction || st.ownerFaction === pf)
         .sort((a, b) => (b.ownerFaction ? 1 : 0) - (a.ownerFaction ? 1 : 0));
-      visibleStaff.forEach((st) => {
+      visibleStaff.forEach((rawSt) => {
+        const st = ACGame.getStaffDisplay ? ACGame.getStaffDisplay(rawSt, pf) : rawSt;
         const cnt = s.staff[st.id] || 0;
         const atMax = !!(st.maxCount && cnt >= st.maxCount);
         const card = document.createElement('div');
@@ -4209,13 +4230,13 @@
         card.innerHTML = `
           <canvas class="unit-icon-canvas" width="38" height="38"></canvas>
           <div class="unit-meta">
-            <div class="unit-name">${st.name} ${st.ownerFaction ? '<span class="badge gold">勢力固有</span> ' : ''}<span class="gold">[${cnt}${st.maxCount ? '/' + st.maxCount : ''}名]</span></div>
+            <div class="unit-name">${st.name} ${st.ownerFaction ? '<span class="badge gold">勢力固有</span> ' : ''}<span class="gold">[${cnt}${st.maxCount ? '/' + st.maxCount : ''}${unitLbl}]</span></div>
             <div class="unit-sub">${st.effectText}</div>
-            <div class="unit-sub">採用:${st.hireCost.toLocaleString()} / 週給:${st.upkeep.toLocaleString()}</div>
+            <div class="unit-sub">${isAm ? '導入' : '採用'}:${st.hireCost.toLocaleString()} / ${isAm ? '週維持' : '週給'}:${st.upkeep.toLocaleString()}</div>
             <div style="display:flex;gap:4px;margin-top:4px;">
-              <button class="ac-btn mini cyan-outline" data-hire="1" ${atMax || s.coam < st.hireCost ? 'disabled' : ''}>${atMax ? '採用済' : '+1名'}</button>
-              ${st.bulkCount ? `<button class="ac-btn mini gold-outline" data-hire="${st.bulkCount}" ${s.coam < st.bulkCost ? 'disabled' : ''}>+${st.bulkCount}名(${(st.bulkCost / 1000).toFixed(0)}k)</button>` : ''}
-              <button class="ac-btn mini danger" data-fire="1" ${cnt <= 0 ? 'disabled' : ''}>解雇</button>
+              <button class="ac-btn mini cyan-outline" data-hire="1" ${atMax || s.coam < st.hireCost ? 'disabled' : ''}>${atMax ? (isAm ? '稼働済' : '採用済') : `+1${unitLbl}`}</button>
+              ${st.bulkCount ? `<button class="ac-btn mini gold-outline" data-hire="${st.bulkCount}" ${s.coam < st.bulkCost ? 'disabled' : ''}>+${st.bulkCount}${unitLbl}(${(st.bulkCost / 1000).toFixed(0)}k)</button>` : ''}
+              <button class="ac-btn mini danger" data-fire="1" ${cnt <= 0 ? 'disabled' : ''}>${isAm ? '停止' : '解雇'}</button>
             </div>
           </div>
         `;
