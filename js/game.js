@@ -929,15 +929,14 @@
     }
 
     createInitialDiplomacy(pf = 'arquebus') {
-      const rivals = ['arquebus', 'balam', 'rlf', 'pca', 'rad'].filter((k) => k !== pf);
+      const preset = (ACGame.DIPLOMACY_INIT && ACGame.DIPLOMACY_INIT[pf]) || ACGame.DIPLOMACY_INIT.arquebus;
       const map = {};
-      rivals.forEach((k) => {
-        let rel = -15;
-        if (k === 'rad') rel = 5;
-        else if (k === 'pca') rel = -25;
-        else if (pf === 'allmind') rel = -10;
-        else if ((pf === 'arquebus' && k === 'balam') || (pf === 'balam' && k === 'arquebus')) rel = -20;
-        map[k] = { rel, truceDays: 0 };
+      Object.keys(preset).forEach((k) => {
+        map[k] = {
+          rel: preset[k].rel,
+          truceDays: 0,
+          reason: preset[k].reason || ''
+        };
       });
       return map;
     }
@@ -1234,16 +1233,43 @@
       if (!this.state.logs) this.state.logs = [];
       if (!this.state.mercPool) this.state.mercPool = [];
 
+      let refundedCoam = 0;
+      let refundedSup = 0;
       (this.state.roster || []).forEach((u) => {
         if (!Array.isArray(u.mods)) u.mods = [];
+        const ct = ACGame.getUnitChassisType(u);
+        const maxSlots = ACGame.getUnitMaxMods(u);
+        const kept = [];
+        u.mods.forEach((pid) => {
+          const pDef = ACGame.ALL_UPGRADE_PARTS.find((x) => x.id === pid);
+          if (pDef && pDef.chassis === ct && kept.length < maxSlots) {
+            kept.push(pid);
+          } else if (pDef) {
+            refundedCoam += pDef.costCoam || 0;
+            refundedSup += pDef.costSup || 0;
+          }
+        });
+        u.mods = kept;
         if (!u.isMerc && u.templateId && ACGame.UNIT_TEMPLATES[u.templateId]) {
           const tpl = ACGame.UNIT_TEMPLATES[u.templateId];
           if (tpl.skill) u.skill = Object.assign({}, tpl.skill);
         }
       });
+      if (refundedCoam > 0 || refundedSup > 0) {
+        this.state.coam = (this.state.coam || 0) + refundedCoam;
+        this.state.supplies = (this.state.supplies || 0) + refundedSup;
+        this.addSitrep(`【工廠規格整理】非AC機体へ装備されていた互換外パーツを解除し、費用（+${refundedCoam.toLocaleString()} COAM / 物資+${refundedSup}）を全額返還しました。`, 'gold');
+      }
       const pfLoad = this.state.playerFaction || 'arquebus';
       if (!this.state.diplomacy || typeof this.state.diplomacy !== 'object') {
         this.state.diplomacy = this.createInitialDiplomacy(pfLoad);
+      } else {
+        const preset = (ACGame.DIPLOMACY_INIT && ACGame.DIPLOMACY_INIT[pfLoad]) || {};
+        Object.keys(this.state.diplomacy).forEach((fk) => {
+          if (this.state.diplomacy[fk] && !this.state.diplomacy[fk].reason && preset[fk]) {
+            this.state.diplomacy[fk].reason = preset[fk].reason;
+          }
+        });
       }
       (this.state.nodes || []).forEach((n) => {
         if (n.owner !== pfLoad && !n.isFinalNode && (!n.enemies || n.enemies.length === 0)) {
@@ -1515,10 +1541,10 @@
       });
     }
 
-    // ========== AC ASSEMBLE (PARTS CUSTOMIZATION — MAX 2 MODS) ==========
+    // ========== AC ASSEMBLE & MT FIELD MODIFICATION ==========
     openAssembleModal(rosterUid) {
       const u = this.state && this.state.roster.find((x) => x.rosterUid === rosterUid);
-      if (!u || u.destroyed || u.isMerc) return;
+      if (!u || u.destroyed || u.isMerc || ACGame.getUnitMaxMods(u) <= 0) return;
       this.setGameSpeed(0);
       this.assembleUnitUid = rosterUid;
       this.renderAssembleModal();
@@ -1531,20 +1557,32 @@
       const u = this.state.roster.find((x) => x.rosterUid === this.assembleUnitUid);
       if (!u) return;
       if (!Array.isArray(u.mods)) u.mods = [];
+      const ct = ACGame.getUnitChassisType(u);
+      const maxSlots = ACGame.getUnitMaxMods(u);
+      const availParts = ACGame.getPartsForUnit(u);
+      const isAc = ct === 'ac';
       const eff = ACGame.getUnitEffectiveStats(u);
 
-      document.getElementById('assemble-modal-title').textContent = `GARAGE // ACパーツ換装 — ${u.name}`;
+      document.getElementById('assemble-modal-title').textContent = isAc
+        ? `GARAGE // ACパーツ換装 — ${u.name}`
+        : `FIELD BAY // MT現地改修 — ${u.name}`;
+      const subEl = document.getElementById('assemble-parts-subtitle');
+      if (subEl) {
+        subEl.textContent = isAc
+          ? '換装可能ACパーツ一覧（AC規格機体専用・最大2枠まで装備可能）'
+          : 'MT・量産兵器 現地改修キット一覧（最大1枠まで／AC専用パーツは規格外のため搭載不可）';
+      }
       ACGame.sprites.renderUnitIcon(document.getElementById('assemble-unit-canvas'), u.sprite, u.factionPal);
-      document.getElementById('assemble-unit-name').textContent = `${u.name}（${u.role}）`;
+      document.getElementById('assemble-unit-name').textContent = `${u.name}（${u.role} / ${isAc ? 'AC規格' : 'MT・量産規格'}）`;
       document.getElementById('assemble-unit-stats').innerHTML =
         `戦力:<strong class="gold">${eff.power}</strong> | AP:<strong class="cyan">${eff.ap}</strong> | 攻:<strong>${eff.atk}</strong> | 防:<strong>${eff.def}</strong> | 移:<strong>${eff.move}</strong> | 射:<strong>${eff.range}</strong> | PA:<strong>${eff.shieldMax}</strong>${eff.cdReduce ? ` | <span class="gold">CD-${eff.cdReduce}</span>` : ''}`;
 
       const instRow = document.getElementById('assemble-installed-row');
       instRow.innerHTML = '';
-      for (let i = 0; i < 2; i++) {
+      for (let i = 0; i < maxSlots; i++) {
         const pid = u.mods[i];
         if (pid) {
-          const pDef = ACGame.AC_PARTS.find((p) => p.id === pid);
+          const pDef = ACGame.ALL_UPGRADE_PARTS.find((p) => p.id === pid);
           const chip = document.createElement('span');
           chip.className = 'mod-chip';
           chip.innerHTML = `<span>SLOT ${i + 1}: ${pDef ? pDef.name : pid}</span><button class="ac-btn mini danger" style="padding:1px 5px;font-size:10px;">外す</button>`;
@@ -1560,9 +1598,9 @@
 
       const listEl = document.getElementById('assemble-parts-list');
       listEl.innerHTML = '';
-      ACGame.AC_PARTS.forEach((p) => {
+      availParts.forEach((p) => {
         const installed = u.mods.includes(p.id);
-        const full = u.mods.length >= 2;
+        const full = u.mods.length >= maxSlots;
         const canAfford = this.state.coam >= p.costCoam && this.state.supplies >= p.costSup;
         const card = document.createElement('div');
         card.className = `part-card ${installed ? 'installed' : ''}`;
@@ -1579,7 +1617,7 @@
             ${
               installed
                 ? `<button class="ac-btn mini danger">換装解除 (+${Math.round(p.costCoam * 0.5).toLocaleString()})</button>`
-                : `<button class="ac-btn mini gold-outline" ${full || !canAfford ? 'disabled' : ''}>${full ? '枠満杯(2/2)' : '装備する'}</button>`
+                : `<button class="ac-btn mini ${isAc ? 'gold-outline' : 'cyan-outline'}" ${full || !canAfford ? 'disabled' : ''}>${full ? `枠満杯(${maxSlots}/${maxSlots})` : '装備する'}</button>`
             }
           </div>
         `;
@@ -1591,15 +1629,17 @@
       });
 
       document.getElementById('assemble-funds-note').textContent =
-        `保有資金: ${this.state.coam.toLocaleString()} COAM / 保有物資: ${this.state.supplies}（パーツ解除時は資金50%返還）`;
+        `保有資金: ${this.state.coam.toLocaleString()} COAM / 保有物資: ${this.state.supplies}（解除時は資金50%返還）`;
     }
 
     installPart(rosterUid, partId) {
       const u = this.state && this.state.roster.find((x) => x.rosterUid === rosterUid);
-      const p = ACGame.AC_PARTS.find((x) => x.id === partId);
-      if (!u || !p || u.destroyed || u.isMerc) return;
+      const ct = ACGame.getUnitChassisType(u);
+      const maxSlots = ACGame.getUnitMaxMods(u);
+      const p = ACGame.ALL_UPGRADE_PARTS.find((x) => x.id === partId && x.chassis === ct);
+      if (!u || !p || u.destroyed || u.isMerc || maxSlots <= 0) return;
       if (!Array.isArray(u.mods)) u.mods = [];
-      if (u.mods.length >= 2 || u.mods.includes(partId)) {
+      if (u.mods.length >= maxSlots || u.mods.includes(partId)) {
         ACGame.audio.alert();
         return;
       }
@@ -1611,7 +1651,7 @@
       this.state.supplies -= p.costSup;
       u.mods.push(partId);
       ACGame.audio.confirm();
-      this.addSitrep(`【ガレージ換装】${u.name}に「${p.name}」を搭載！→ 結果：${p.effectText}。`, 'gold');
+      this.addSitrep(`【${ct === 'ac' ? 'ACガレージ換装' : 'MT現地改修'}】${u.name}に「${p.name}」を搭載！→ 結果：${p.effectText}。`, 'gold');
       this.renderAssembleModal();
       this.renderStrategyUI();
       this.saveCampaign();
@@ -1619,7 +1659,7 @@
 
     removePart(rosterUid, partId) {
       const u = this.state && this.state.roster.find((x) => x.rosterUid === rosterUid);
-      const p = ACGame.AC_PARTS.find((x) => x.id === partId);
+      const p = ACGame.ALL_UPGRADE_PARTS.find((x) => x.id === partId);
       if (!u || !Array.isArray(u.mods)) return;
       const idx = u.mods.indexOf(partId);
       if (idx < 0) return;
@@ -1627,7 +1667,7 @@
       const refund = p ? Math.round(p.costCoam * 0.5) : 0;
       this.state.coam += refund;
       ACGame.audio.click();
-      this.addSitrep(`【ガレージ換装】${u.name}から「${p ? p.name : partId}」を取り外した（売却返還 +${refund.toLocaleString()} COAM）。`, 'cyan');
+      this.addSitrep(`【工廠換装】${u.name}から「${p ? p.name : partId}」を取り外した（売却返還 +${refund.toLocaleString()} COAM）。`, 'cyan');
       this.renderAssembleModal();
       this.renderStrategyUI();
       this.saveCampaign();
@@ -1732,6 +1772,7 @@
               ? '強硬敵対'
               : '緊張・中立';
         const hasSurprise = s.flags.surprise_faction === fk;
+        const loreReason = entry.reason || ((ACGame.DIPLOMACY_INIT && ACGame.DIPLOMACY_INIT[pf] && ACGame.DIPLOMACY_INIT[pf][fk] && ACGame.DIPLOMACY_INIT[pf][fk].reason) || '');
 
         const card = document.createElement('div');
         card.className = `diplo-card ${inTruce ? 'truce-active' : ''}`;
@@ -1740,6 +1781,7 @@
             <span class="diplo-name" style="color:${fInfo.color};">${fInfo.name}</span>
             <span class="diplo-status ${statusCls}">${statusTxt}</span>
           </div>
+          ${loreReason ? `<div class="muted-note" style="margin-bottom:3px;font-size:11px;">${loreReason}</div>` : ''}
           <div class="unit-sub">外交関係値: <strong>${entry.rel >= 0 ? '+' : ''}${entry.rel}</strong>${hasSurprise ? ' <span class="coral">[次戦奇襲ボーナス待機中 -15%]</span>' : ''}</div>
           <div class="bar-track"><div class="bar-fill ${inTruce ? 'gold' : entry.rel < -20 ? 'coral' : ''}" style="width:${relPct}%"></div></div>
           <div class="diplo-actions">
@@ -3456,9 +3498,19 @@
         card.className = `unit-card ${u.isIrregular ? 'irregular' : ''}`;
         const pct = Math.round((u.currentAp / u.ap) * 100);
         const effCurAp = Math.round(eff.ap * (u.currentAp / Math.max(1, u.ap)));
+        const ct = ACGame.getUnitChassisType(u);
+        const maxMods = ACGame.getUnitMaxMods(u);
         const modCnt = Array.isArray(u.mods) ? u.mods.length : 0;
         const repCost = this.getUnitRepairCost(u);
         const gNode = u.garrisonNodeId ? s.nodes.find((n) => n.id === u.garrisonNodeId) : null;
+        const modBtnHtml =
+          u.isMerc || u.destroyed
+            ? ''
+            : ct === 'ac'
+              ? `<button class="ac-btn mini gold-outline" data-act="assemble">🔧 AC換装 (${modCnt}/${maxMods})</button>`
+              : ct === 'mt'
+                ? `<button class="ac-btn mini cyan-outline" data-act="assemble">🔧 MT改修 (${modCnt}/${maxMods})</button>`
+                : `<span class="badge" title="バルテウス・LC/HC・大型兵器・C兵器など専用設計機のため汎用パーツ換装不可">専用規格</span>`;
         card.innerHTML = `
           <canvas class="unit-icon-canvas" width="38" height="38"></canvas>
           <div class="unit-meta">
@@ -3466,8 +3518,8 @@
             <div class="unit-sub">${u.role} | AP:${effCurAp}/${eff.ap}${u.destroyed ? ' <span class="coral">[大破]</span>' : ''}</div>
             ${u.skill ? `<div class="unit-skill-line">固有: ${u.skill.name}</div>` : ''}
             <div class="bar-track"><div class="bar-fill ${pct < 40 ? 'coral' : ''}" style="width:${pct}%"></div></div>
-            <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:5px;">
-              ${!u.isMerc && !u.destroyed ? `<button class="ac-btn mini gold-outline" data-act="assemble">🔧 換装 (${modCnt}/2)</button>` : ''}
+            <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:5px;align-items:center;">
+              ${modBtnHtml}
               ${u.isMerc && !u.destroyed ? `<button class="ac-btn mini ${u.expendable ? 'danger' : ''}" data-act="bait">${u.expendable ? '囮指定中' : '使い捨て囮'}</button>` : ''}
               ${u.destroyed ? `<button class="ac-btn mini gold-outline" data-act="repair">修復(${repCost.toLocaleString()})</button>` : ''}
               ${!u.destroyed && u.currentAp < u.ap ? `<button class="ac-btn mini" data-act="repair">修理(${repCost.toLocaleString()})</button>` : ''}

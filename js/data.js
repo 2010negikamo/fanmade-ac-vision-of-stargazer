@@ -7,7 +7,7 @@
 (function () {
   const ACGame = (window.ACGame = window.ACGame || {});
 
-  ACGame.VERSION = '2.0.1';
+  ACGame.VERSION = '2.0.2';
 
   ACGame.FACTION_INFO = {
     arquebus: { name: 'アーキバス', color: '#48e5ff', accent: '#f0c24b' },
@@ -392,10 +392,46 @@
     ]
   };
 
-  // AC Assembly / Tactical Upgrade Parts (Up to 2 modules per non-merc unit — 100% Save-Safe!)
+  // AC6 Lore-Accurate Initial Diplomacy Matrix per Playable Faction
+  ACGame.DIPLOMACY_INIT = {
+    arquebus: {
+      balam: { rel: -45, reason: 'コーラル利権を争う宿敵の星外競合企業' },
+      rlf: { rel: -65, reason: 'ベリウスで直接交戦する現地武装組織' },
+      pca: { rel: -75, reason: '封鎖違反の星外企業として徹底排除対象' },
+      rad: { rel: -5, reason: '独立ドーザー集団（実務取引の余地あり）' }
+    },
+    balam: {
+      arquebus: { rel: -45, reason: 'コーラル利権を争う宿敵の星外競合企業' },
+      rlf: { rel: -70, reason: 'ガリア多重ダム等で激しく交戦する現地組織' },
+      pca: { rel: -75, reason: '封鎖違反の星外企業として徹底排除対象' },
+      rad: { rel: -10, reason: 'グリッド086周辺の独立ドーザー集団' }
+    },
+    rlf: {
+      arquebus: { rel: -65, reason: 'ルビコンとコーラルを略奪する星外企業' },
+      balam: { rel: -70, reason: '武力で故郷を蹂躙する星外軍事企業' },
+      pca: { rel: -55, reason: '星を封鎖し圧政を敷く統治機構' },
+      rad: { rel: 15, reason: '同じルビコンに生きる現地勢力（黙認・協力圏）' }
+    },
+    pca: {
+      arquebus: { rel: -80, reason: 'コード78：封鎖違反の星外企業（最優先粛清対象）' },
+      balam: { rel: -80, reason: 'コード78：封鎖違反の星外企業（最優先粛清対象）' },
+      rlf: { rel: -50, reason: '封鎖管理下で武装抵抗を続ける現地組織' },
+      rad: { rel: -35, reason: '旧グリッドで無許可活動する違法ドーザー' }
+    },
+    allmind: {
+      arquebus: { rel: -15, reason: '傭兵支援網として表向き中立を装う監視対象' },
+      balam: { rel: -15, reason: '傭兵支援網として表向き中立を装う監視対象' },
+      rlf: { rel: -10, reason: '表向き中立・コーラル動向の重要観測対象' },
+      pca: { rel: -55, reason: '封鎖システム中枢と深層で対立する宿敵' },
+      rad: { rel: 10, reason: '独立勢力・傭兵ネットワーク経由の緩やかな接点' }
+    }
+  };
+
+  // AC-Standard Assembly Parts (Strictly AC-chassis ONLY, up to 2 slots — 100% Save-Safe!)
   ACGame.AC_PARTS = [
     {
       id: 'part_booster',
+      chassis: 'ac',
       maker: 'SCHNEIDER',
       name: 'ALULA/21E 高推力ブースター',
       costCoam: 18000,
@@ -407,7 +443,8 @@
     },
     {
       id: 'part_fcs',
-      maker: 'FURLONG',
+      chassis: 'ac',
+      maker: 'ARQUEBUS',
       name: 'VE-21B 長距離精密FCS',
       costCoam: 22000,
       costSup: 10,
@@ -419,8 +456,9 @@
     },
     {
       id: 'part_pa',
+      chassis: 'ac',
       maker: 'TAKIGAWA',
-      name: 'VP-61PB 追加パルスアーマー',
+      name: '外付けパルスアーマー拡張パック',
       costCoam: 20000,
       costSup: 9,
       effectText: '最大パルスアーマー(PA) +280',
@@ -430,31 +468,34 @@
     },
     {
       id: 'part_armor',
+      chassis: 'ac',
       maker: 'DAFENG',
-      name: 'TIAN-QIANG 重装甲フレーム補強',
+      name: 'TIAN-QIANG 増加装甲フレーム',
       costCoam: 24000,
       costSup: 12,
-      effectText: '最大AP +25% ＆ 防御力 +8',
+      effectText: '最大AP +22% ＆ 防御力 +8',
       apply(stats) {
-        stats.ap = Math.round(stats.ap * 1.25);
+        stats.ap = Math.round(stats.ap * 1.22);
         stats.def += 8;
       }
     },
     {
       id: 'part_gen',
-      maker: 'INSTITUTE',
-      name: 'IB-C03G コーラルジェネレーター',
-      costCoam: 34000,
-      costSup: 16,
-      effectText: '攻撃力 +18% ＆ 固有スキルCD -1（下限1）',
+      chassis: 'ac',
+      maker: 'ARQUEBUS ADD',
+      name: 'VP-20S 補助サブジェネレーター増設',
+      costCoam: 28000,
+      costSup: 12,
+      effectText: '攻撃力 +15% ＆ 固有スキルCD -1（下限1）',
       apply(stats) {
-        stats.atk = Math.round(stats.atk * 1.18);
+        stats.atk = Math.round(stats.atk * 1.15);
         stats.cdReduce = (stats.cdReduce || 0) + 1;
       }
     },
     {
       id: 'part_sensor',
-      maker: 'BAWS',
+      chassis: 'ac',
+      maker: 'SCHNEIDER',
       name: 'KASUAR 広域光学スキャナー',
       costCoam: 16000,
       costSup: 6,
@@ -466,6 +507,81 @@
       }
     }
   ];
+
+  // MT / Mass-Produced Field Modification Kits (MT/Drone/Heli/Turret ONLY, up to 1 slot — NO AC Parts!)
+  ACGame.MT_PARTS = [
+    {
+      id: 'mt_armor',
+      chassis: 'mt',
+      maker: '現地工廠',
+      name: '溶接式・増加装甲プレート',
+      costCoam: 9000,
+      costSup: 5,
+      effectText: '最大AP +18% ＆ 防御力 +6',
+      apply(stats) {
+        stats.ap = Math.round(stats.ap * 1.18);
+        stats.def += 6;
+      }
+    },
+    {
+      id: 'mt_subgen',
+      chassis: 'mt',
+      maker: 'BAWS / 現地',
+      name: '外付け補助サブジェネレーター',
+      costCoam: 11000,
+      costSup: 6,
+      effectText: '攻撃力 +12% ＆ 固有スキルCD -1（下限1）',
+      apply(stats) {
+        stats.atk = Math.round(stats.atk * 1.12);
+        stats.cdReduce = (stats.cdReduce || 0) + 1;
+      }
+    },
+    {
+      id: 'mt_optics',
+      chassis: 'mt',
+      maker: 'FURLONG / 現地',
+      name: '簡易照準補助・測距センサー',
+      costCoam: 10000,
+      costSup: 5,
+      effectText: '射程 +1（最大4）＆ 索敵視界 +1',
+      apply(stats) {
+        stats.range = Math.min(4, stats.range + 1);
+        stats.vision = Math.min(6, stats.vision + 1);
+      }
+    }
+  ];
+
+  ACGame.ALL_UPGRADE_PARTS = ACGame.AC_PARTS.concat(ACGame.MT_PARTS);
+
+  // Strict AC6 Chassis Classification:
+  // 'ac' = True Armored Core frame (2 AC part slots)
+  // 'mt' = Mass-produced MT / Helicopter / Drone / Artillery (1 MT field-mod slot)
+  // 'special' = PCA LC/HC/Ekdromoi/Enforcer/Balteus, Warships, C-Weapons, Juggernaut, Strider, Ghost, SOL-AM (non-modular, 0 slots)
+  ACGame.getUnitChassisType = function (u) {
+    if (!u) return 'special';
+    const tid = u.templateId || u.id || '';
+    const spr = u.sprite || '';
+    if (tid === 'pca_p_ekdromoi' || tid === 'ekdromoi') return 'special';
+    if (spr.startsWith('ac_')) return 'ac';
+    if (['mt_biped', 'mt_quad', 'mt_shield', 'turret_battery', 'armed_heli', 'drone_squad'].includes(spr)) {
+      return 'mt';
+    }
+    return 'special';
+  };
+
+  ACGame.getUnitMaxMods = function (u) {
+    const ct = ACGame.getUnitChassisType(u);
+    if (ct === 'ac') return 2;
+    if (ct === 'mt') return 1;
+    return 0;
+  };
+
+  ACGame.getPartsForUnit = function (u) {
+    const ct = ACGame.getUnitChassisType(u);
+    if (ct === 'ac') return ACGame.AC_PARTS;
+    if (ct === 'mt') return ACGame.MT_PARTS;
+    return [];
+  };
 
   // Pure non-destructive effective stat calculator (ensures old & new saves stay 100% compatible!)
   ACGame.getUnitEffectiveStats = function (u) {
@@ -482,12 +598,14 @@
       cdReduce: 0,
       power: u.power || 25
     };
-    const mods = Array.isArray(u.mods) ? u.mods : [];
+    const ct = ACGame.getUnitChassisType(u);
+    const maxSlots = ACGame.getUnitMaxMods(u);
+    const mods = Array.isArray(u.mods) ? u.mods.slice(0, maxSlots) : [];
     mods.forEach((pid) => {
-      const pDef = ACGame.AC_PARTS.find((x) => x.id === pid);
+      const pDef = ACGame.ALL_UPGRADE_PARTS.find((x) => x.id === pid && x.chassis === ct);
       if (pDef) {
         pDef.apply(stats);
-        stats.power += 5;
+        stats.power += (ct === 'ac' ? 5 : 3);
       }
     });
     return stats;
