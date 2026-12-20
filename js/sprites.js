@@ -66,6 +66,7 @@
     pal_ortus: { d: '#1c2230', m: '#364970', l: '#d8e2f0', a: '#8da4c7', g: '#66ff88' },
     pal_walter: { d: '#380e16', m: '#9e1928', l: '#d93848', a: '#c4c9d4', g: '#ff962e' },
     pal_ayre_ac: { d: '#282630', m: '#dce0ea', l: '#ffffff', a: '#d49aa6', g: '#ff6680' },
+    pal_nineball: { d: '#1c0508', m: '#a80f18', l: '#ee222b', a: '#f0c24b', g: '#fff08a' },
 
     // --- 12 WILD MERCENARY CUSTOM PALETTES ---
     merc_desert: { d: '#362d20', m: '#9e8862', l: '#cfc09b', a: '#c45e2b', g: '#ffbe40' },
@@ -342,6 +343,32 @@
       '.kkkkkk....kkkkkk.......',
       '........................',
       '........................',
+      '........................',
+      '........................'
+    ],
+
+    // 24x22 NINE-BALL Iconic Crimson Super-Boss AC (Custom Free Battle Enemy Exclusive)
+    ac_nineball: [
+      '......kk................',
+      '.....kllk.....kkkk......',
+      '....klgglk...kddddk.....',
+      '....klgglk..kaasssk.....',
+      '..kkllllllkkkaasssk.....',
+      '.klllmaamlllkdssssk.....',
+      '.kddmmmmmmmmdkkkkkkk....',
+      'krrkmmmmmmmmkssssssak...',
+      'krrkddddddddksssssssak..',
+      '.kk.kllmmllkk.kkkkkkk...',
+      '....kmmkkmmk............',
+      '...kdddkkdddk...........',
+      '...klllk.klllk..........',
+      '..kddddk..kddddk........',
+      '..kmmmmk..kmmmmk........',
+      '..klllmk..klllmk........',
+      '.kdddddk..kdddddk.......',
+      '.kmmmmmk..kmmmmmk.......',
+      '.kddaaak..kddaaak.......',
+      '.kkkkkk....kkkkkk.......',
       '........................',
       '........................'
     ],

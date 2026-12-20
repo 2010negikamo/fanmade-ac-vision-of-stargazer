@@ -7,7 +7,7 @@
 (function () {
   const ACGame = (window.ACGame = window.ACGame || {});
 
-  ACGame.VERSION = '3.1.3';
+  ACGame.VERSION = '3.2.1';
 
   ACGame.FACTION_INFO = {
     arquebus: { name: 'アーキバス', color: '#48e5ff', accent: '#f0c24b' },
@@ -798,13 +798,14 @@
     rad_defeat: 'RaD / オーバーシアールートで敗北条件に達する'
   };
 
-  // Mission Achievements / Trophies (18 Trophies — Persisted & Exported with Save Codes!)
+  // Mission Achievements / Trophies (21 Trophies — Persisted & Exported with Save Codes!)
   ACGame.ACHIEVEMENTS = [
     { id: 'first_win', name: '初陣突破', desc: 'いずれかの作戦で初勝利を収める', icon: '★' },
     { id: 's_rank_first', name: '完璧なる作戦遂行', desc: '作戦評価で初の「RANK S」を獲得する', icon: 'S' },
     { id: 's_rank_5', name: '戦場の完璧主義者', desc: '1つのキャンペーン内で累計5拠点以上を「RANK S」制圧する', icon: 'S+' },
     { id: 'ace_pilot', name: 'ルビコンの亡霊', desc: 'いずれか1機体で累計10撃墜（LEGEND昇格）を達成する', icon: '☠' },
     { id: 'merc_hunter', name: '傭兵狩り', desc: '敵勢力が雇用した独立傭兵を撃破する', icon: '⚔' },
+    { id: 'branch_breaker', name: '飛翔する鴉の翼を折る', desc: '戦場乱入またはグリッド012で第三勢力「ブランチ」のACを撃破する', icon: '🪶' },
     { id: 'faction_killer', name: '覇権への布石', desc: 'いずれかの敵勢力の全拠点を制圧して完全壊滅させる', icon: '⚑' },
     { id: 'iceworm_slayer', name: '「外しません」', desc: 'ウォッチポイント・アルファでIA-02 アイスワームを討伐する', icon: '⚡' },
     { id: 'flawless_boss', name: '無傷の制圧', desc: '味方大破ゼロでボス戦（ボス機体を含む作戦）に勝利する', icon: '🛡' },
@@ -812,6 +813,8 @@
     { id: 'tycoon', name: '星外メガコーポ級の財力', desc: '保有資金 300,000 COAM 以上を達成する', icon: '¥' },
     { id: 'ace_mechanic', name: '熟練ガレージ技師', desc: 'ACパーツ換装またはMT現地改修で自軍機体を強化する', icon: '🔧' },
     { id: 'master_diplomat', name: '戦場の外交官', desc: '他勢力と一時停戦協定を締結し、戦火を交渉で制御する', icon: '⚖' },
+    { id: 'custom_commander', name: '仮想戦場の設計者', desc: 'カスタム演習（フリーバトル）で勝利を収める', icon: '❖' },
+    { id: 'nine_breaker', name: 'ナインブレイカー', desc: 'カスタム演習（フリーバトル）で圧倒的な赤いAC「ナインボール」を撃破する', icon: '9' },
     { id: 'total_domination', name: 'ルビコン完全制覇', desc: '1つのキャンペーン内で通常拠点（全18拠点）をすべて制圧する', icon: '♛' },
     { id: 'true_stargazer', name: '星を見上げる者', desc: 'いずれかの勢力で勝利エンディングに到達する', icon: '✦' },
     { id: 'overseer_with_621', name: '共に見上げた花火', desc: 'RaD / オーバーシアールートでC4-621と仲間として共闘し、「レイヴンの火」を完遂する', icon: '◈' },
@@ -878,6 +881,19 @@
       lines: [
         { speaker: 'V.I フロイト', text: '「いい反応だ……！ 企業だの政治だのはどうでもいい、もっと楽しませてくれよ！」' }
       ]
+    },
+    {
+      a: ['nightfall'], b: ['621', 'raven'],
+      lines: [
+        { speaker: 'ブランチ・オペレーター', text: '「……その名を受け継いだ資格、私たちの前で証明してもらいますよ。レイヴン」' }
+      ]
+    },
+    {
+      a: ['king', 'chartreuse'], b: ['snail', 'michigan', 'pca'],
+      lines: [
+        { speaker: 'シャルトルーズ', text: '「ふん、企業だの封鎖機構だの好き勝手にやりやがって……キング、こいつらまとめて吹き飛ばすよ！」' },
+        { speaker: 'キング', text: '「落ち着けシャルトルーズ。いつもの仕事だ、冷静に仕留めるぞ」' }
+      ]
     }
   ];
 
@@ -937,7 +953,163 @@
     rummy: {
       half: '「ヒャハハ！ 無敵のラミー様がこんなもんで止まるかよォ！」',
       defeat: '「マッドスタンプがァァァ！？ そりゃねえぜェ！」'
+    },
+    nightfall: {
+      half: '「……さすがですね。ですが『レイヴン』の翼は、まだ折れません」',
+      defeat: '「……見事です。その翼がどこまで飛ぶのか、見届けさせてもらいましょう……」'
+    },
+    king: {
+      half: '「ほう……アスタークラウンの盾をここまで削るとはな。面白い」',
+      defeat: '「……完敗だ。シャルトルーズ、レイヴン……後は任せた」'
+    },
+    chartreuse: {
+      half: '「チッ、装甲が剥がれたかよ！ いい度胸じゃないか、焼き尽くしてやる！」',
+      defeat: '「嘘だろ……このアンバーオックスが落とされるなんて……！」'
+    },
+    nineball: {
+      half: '「ターゲットの戦闘能力を再評価。……リミッターを解除し、排除プロトコルへ移行します」',
+      defeat: '「……システム限界……制御不能……貴方は……何者ですか……」'
     }
+  };
+
+  // Terrain Labels & Custom Free Battle Dream Presets
+  ACGame.TERRAIN_LABELS = {
+    grid: 'グリッド構造（標準工業床）',
+    dam: 'ガリア多重ダム（水路・高台）',
+    wall: '「壁」要塞（防壁・遮蔽多め）',
+    underground: 'BAWS地下工廠（暗所・巨柱密集）',
+    watchpoint: 'ウォッチポイント（コーラル噴出孔）',
+    ocean: '洋上・カーゴ発射台（浅水・高台）',
+    ice: '中央氷原（凍結面・開けた射線）',
+    coral_city: '旧技研都市（高密度コーラル戦場）',
+    final_plant: 'バスキュラープラント（軌道最終決戦）',
+    desert: 'ボナ・デア砂丘（広域長距離戦）',
+    city: '汚染市街（廃墟ビル密集戦）',
+    mine: 'ヒアルマー採掘場（重工業採掘区）',
+    fuel: 'ヨルゲン燃料基地（噴出孔・防壁）',
+    orbit: 'LOC軌道ステーション（宇宙空間）'
+  };
+
+  ACGame.CUSTOM_BATTLE_PRESETS = [
+    {
+      id: 'preset_vesper_vs_redgun',
+      name: '① レッドガン vs ヴェスパー総力戦',
+      desc: 'G1ミシガン率いるレッドガン4機 vs スネイル・ラスティ・フロイト・ホーキンスの企業頂上決戦！',
+      terrain: 'wall',
+      supportFaction: 'balam',
+      hardMode: false,
+      orcUnlocked: false,
+      startStorm: false,
+      allies: ['balam_g1_michigan', 'balam_g4_volta', 'balam_g5_iguazu', 'balam_g6_red'],
+      enemies: ['enemy_snail', 'enemy_rusty', 'boss_freud_enemy', 'enemy_hawkins']
+    },
+    {
+      id: 'preset_iceworm_balteus',
+      name: '② バルテウス＆アイスワーム同時討伐',
+      desc: '621・ラスティ・ウォルター・カーラのドリームチームで、バルテウス＋アイスワーム＋CEL 240へ挑む！（ORC使用可）',
+      terrain: 'coral_city',
+      supportFaction: 'arquebus',
+      hardMode: false,
+      orcUnlocked: true,
+      startStorm: true,
+      allies: ['raven_621', 'vesper_rusty', 'rad_p_walter', 'rad_p_carla'],
+      enemies: ['pca_balteus', 'iceworm', 'cel240']
+    },
+    {
+      id: 'preset_branch_vs_overseer',
+      name: '③ ブランチ3連星 vs オーバーシアー',
+      desc: '真のレイヴン・キング・シャルトルーズの最強傭兵集団「ブランチ」と、カーラ・チャティ・ウォルター・621が激突！',
+      terrain: 'grid',
+      supportFaction: 'rad',
+      hardMode: false,
+      orcUnlocked: false,
+      startStorm: false,
+      allies: ['rad_p_carla', 'rad_p_chatty', 'rad_p_walter', 'rad_p_621'],
+      enemies: ['branch_king', 'branch_chartreuse', 'nightfall']
+    },
+    {
+      id: 'preset_final_boss_rush',
+      name: '④ 軌道ラスボス大集結（地獄演習）',
+      desc: 'バルテウス完全体・オルトゥス・SOL 644・オールマインド最終機が勢揃い！最強6機編成で挑め！',
+      terrain: 'final_plant',
+      supportFaction: 'allmind',
+      hardMode: true,
+      orcUnlocked: false,
+      startStorm: true,
+      allies: ['am_p_raven_621', 'vesper_freud', 'balam_g1_michigan', 'rad_p_walter', 'rlf_p_ayre_echo', 'am_p_final_unit'],
+      enemies: ['boss_snail_final', 'boss_rusty_ortus', 'boss_sol644', 'boss_allmind_final']
+    },
+    {
+      id: 'preset_pca_purge',
+      name: '⑤ PCA執行部隊・全勢力粛清戦',
+      desc: 'エンフォーサー・HC・バルテウス・重戦艦を操り、スネイル・ミシガン・ドルマヤン・カーラの連合軍を粛清！',
+      terrain: 'ice',
+      supportFaction: 'pca',
+      hardMode: false,
+      orcUnlocked: false,
+      startStorm: false,
+      allies: ['pca_p_enforcer', 'pca_p_hc', 'pca_p_balteus', 'pca_p_warship'],
+      enemies: ['enemy_snail', 'redgun_michigan', 'dolmayan', 'carla']
+    },
+    {
+      id: 'preset_mt_mudfight',
+      name: '⑥ 名もなきMT部隊の泥沼戦',
+      desc: 'ACなし！各勢力の量産MT・四脚・砲台のみで戦う純粋な地形＆遮蔽タクティクス演習。',
+      terrain: 'city',
+      supportFaction: 'rlf',
+      hardMode: false,
+      orcUnlocked: false,
+      startStorm: false,
+      allies: ['arq_mt', 'balam_p_mt', 'rlf_p_mt', 'arq_quad', 'rlf_baws_quad'],
+      enemies: ['enemy_arq_mt', 'balam_mt', 'rlf_mt', 'dafeng_quad', 'baws_quad']
+    },
+    {
+      id: 'preset_nineball_6v1',
+      name: '⑦ 【超難関】赤いAC「ナインボール」討伐（6対1）',
+      desc: '演習・敵専用の伝説の赤いAC「ナインボール」単騎へ最強6機で挑む極限の6対1演習！撃破で実績「ナインブレイカー」解除！',
+      terrain: 'final_plant',
+      supportFaction: 'arquebus',
+      hardMode: false,
+      orcUnlocked: false,
+      startStorm: false,
+      allies: ['raven_621', 'vesper_rusty', 'balam_g1_michigan', 'rad_p_walter', 'vesper_freud', 'rlf_p_ayre_echo'],
+      enemies: ['boss_nineball']
+    }
+  ];
+
+  // Shared Mid-Game Surprise Event: Independent Group "BRANCH" Contact (Day 110 across ALL 6 Factions!)
+  ACGame.BRANCH_CONTACT_EVENT = {
+    id: 'ev_branch_contact',
+    day: 110,
+    dateText: '戦役2年 07月01日',
+    title: '第三勢力「ブランチ」からの暗号通信',
+    speaker: 'ブランチ・オペレーター // キング＆シャルトルーズ',
+    portrait: 'raven',
+    portraitFaction: 'pal_nightfall',
+    body: '所属不明の暗号回線が司令部へ強制接続された——発信元は伝説の独立傭兵4人組「ブランチ（BRANCH）」！\n「ご機嫌よう、司令官殿。ルビコンの戦況がだいぶ面白くなってきましたね。我々ブランチはどの陣営にも縛られませんが……相応の対価があれば、3機揃って力を貸すこともやぶさかではありませんよ」\n後ろからシャルトルーズの挑発的な声が響く。「ま、気まぐれで戦場に割り込むこともあるから覚悟しときな！」',
+    choices: [
+      {
+        label: '「興味深い提案だ。情報料 35,000 COAM を支払い、ブランチとの特別依頼ルートを開設する」',
+        apply(state) {
+          const pay = Math.min(state.coam, 35000);
+          state.coam -= pay;
+          state.flags.branch_pact = true;
+          state.flags.branch_hostile = false;
+          state.coral = Math.min(100, state.coral + 6);
+          return `【第三勢力ブランチ協定】情報料 ${pay.toLocaleString()} COAM を支払い極秘チャネルを開設！→ 結果：傭兵タブで「ブランチ3機一括特別契約」が大幅割引で利用可能になり、敵対乱入率も低下した！`;
+        }
+      },
+      {
+        label: '「正体不明の野良犬どもに払う金はない。乱入してくるなら返り討ちにして賞金首にしてやる！」',
+        apply(state) {
+          state.flags.branch_pact = false;
+          state.flags.branch_hostile = true;
+          state.coam += 18000;
+          state.trust = Math.min(100, state.trust + 6);
+          return '【ブランチ警戒令】第三勢力の干渉を断固拒絶し懸賞予算（+18,000 COAM・評価+6）を確保！→ 結果：以後、作戦中にブランチが戦場へ気まぐれ乱入してくる可能性が高まった！';
+        }
+      }
+    ]
   };
 
   // Personnel / Staff Units (Non-Mecha Corporate Assets — 12 Distinct Roles!)
@@ -2231,6 +2403,35 @@
       },
       desc: '1作戦限定ではなくALLMIND計画の中核適合者として正式合流した最強のイレギュラー。'
     },
+
+    // --- THIRD-PARTY INDEPENDENT GROUP "BRANCH" PLAYABLE SPOT-CONTRACT ACs ---
+    branch_p_nightfall: {
+      id: 'branch_p_nightfall', name: '真のレイヴン [NIGHTFALL]', role: 'ブランチ・伝説の鴉',
+      sprite: 'ac_raven', factionPal: 'pal_nightfall', power: 96,
+      ap: 1320, atk: 268, def: 34, move: 4, range: 3, vision: 5,
+      weaponType: 'kinetic_heavy', sortieCost: 3500, isAce: false, reconBonus: true, shieldMax: 240,
+      costCoam: 0, costSup: 0, upkeep: 0, producible: false, ownerFaction: 'all',
+      skill: { name: 'ナイトフォール・パイル強襲', cd: 2, type: 'pilebunker', range: 1, mult: 2.4, acs: 130, desc: '防御・正面鉄壁を完全貫通する伝説のパイルバンカーの一撃！' },
+      desc: 'コールサイン「レイヴン」を継承するブランチの中核機。凄絶な近接・中距離制圧力を誇る。'
+    },
+    branch_p_king: {
+      id: 'branch_p_king', name: 'キング [ASTER CROWN]', role: 'ブランチ・重装四脚指揮官',
+      sprite: 'ac_quad_vp', factionPal: 'pal_king', power: 92,
+      ap: 1480, atk: 244, def: 40, move: 3, range: 4, vision: 5,
+      weaponType: 'laser', sortieCost: 3200, isAce: false, shieldMax: 420,
+      costCoam: 0, costSup: 0, upkeep: 0, producible: false, ownerFaction: 'all',
+      skill: { name: '要塞シールド曲射砲撃', cd: 2, type: 'aoe_self_shield', range: 4, mult: 1.45, acs: 65, ignoreLoS: true, desc: '自身へPA+300を展開しつつ、壁越しに目標と周囲へ高精度砲撃を浴びせる。' },
+      desc: 'ブランチの重鎮。鉄壁のパルスシールドと長距離支援火力で戦線を支配する。'
+    },
+    branch_p_chartreuse: {
+      id: 'branch_p_chartreuse', name: 'シャルトルーズ [UMBER OX]', role: 'ブランチ・重装火力タンク',
+      sprite: 'ac_tank_heavy', factionPal: 'pal_chartreuse', power: 91,
+      ap: 1640, atk: 258, def: 42, move: 2, range: 4, vision: 4,
+      weaponType: 'plasma_burst', sortieCost: 3200, isAce: false, shieldMax: 220,
+      costCoam: 0, costSup: 0, upkeep: 0, producible: false, ownerFaction: 'all',
+      skill: { name: '重装4連キャノン斉射', cd: 2, type: 'aoe_arc', range: 4, mult: 1.55, acs: 75, ignoreLoS: true, desc: '重量級タンクの全重火器を一斉掃射し、範囲内の敵ごと吹き飛ばす！' },
+      desc: '好戦的な重火力使い。圧倒的な装甲とキャノン斉射で正面から敵陣を粉砕する。'
+    },
     am_p_final_unit: {
       id: 'am_p_final_unit', name: 'ALLMIND特注決戦機 [SOL-AM]', role: '終盤・リリース完遂機',
       sprite: 'allmind_final', factionPal: 'allmind', power: 95,
@@ -2600,6 +2801,15 @@
       power: 99, ap: 4800, atk: 335, def: 46, move: 5, range: 4, vision: 6, weaponType: 'coral',
       isBoss: true, isFinalBoss: true, shieldMax: 950, bossSkill: '統合オービット群＆コーラル・クロウ',
       gimmickHint: '全傭兵データとイグアスの執念が融合した到達点。AP半減時に暴走覚醒！'
+    },
+    boss_nineball: {
+      id: 'boss_nineball', name: 'ナインボール', role: '【演習・敵専用】伝説の深紅AC',
+      sprite: 'ac_nineball', factionPal: 'pal_nineball',
+      power: 150, ap: 6800, atk: 420, def: 52, move: 5, range: 4, vision: 6, shieldMax: 1200,
+      weaponType: 'plasma_burst', isBoss: true, isFinalBoss: true, isCustomEnemyOnly: true,
+      bossSkill: 'パルスライフル＆肩部グレネード超機動連撃',
+      gimmickHint: '演習・敵専用SUPER BOSS：毎ターン2回連続行動＋PA1200＋超火力！6対1でも油断すれば殲滅される！',
+      desc: 'カスタム演習にのみ敵専用として出現する、正体不明の伝説の赤いAC。圧倒的な機動・装甲・2回連続行動で6機編成すら単騎で蹂躙する。撃破すると実績「ナインブレイカー」を解除！'
     }
   };
 

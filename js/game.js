@@ -127,7 +127,8 @@
       this.lastClockTime = performance.now();
 
       this.selectedDeployUids = new Set();
-      this.pendingMission = null; // { mode: 'attack'|'raid'|'final', nodeId, enemies, title, terrain, raidInfo, finalRoute }
+      this.pendingMission = null; // { mode: 'attack'|'raid'|'final'|'custom', nodeId, enemies, title, terrain, raidInfo, finalRoute }
+      this.customBattle = { allies: [], enemies: [], addSide: 'ally', cat: 'all' };
 
       this.initUI();
       this.startTitleLoop();
@@ -232,7 +233,7 @@
         document.getElementById('modal-unit-detail').classList.add('hidden');
       });
       [
-        'modal-unit-detail', 'modal-settings', 'modal-gallery',
+        'modal-unit-detail', 'modal-custom-battle', 'modal-settings', 'modal-gallery',
         'modal-assemble', 'modal-lore', 'modal-manual', 'modal-deploy', 'modal-garrison'
       ].forEach((mid) => {
         const mel = document.getElementById(mid);
@@ -247,6 +248,52 @@
           }
         });
       });
+
+      // Custom Free Battle Simulator Modal Controls
+      document.getElementById('btn-custom-battle').addEventListener('click', () => {
+        ACGame.audio.confirm();
+        this.openCustomBattleModal();
+      });
+      document.getElementById('btn-close-custom-battle').addEventListener('click', () => {
+        ACGame.audio.click();
+        document.getElementById('modal-custom-battle').classList.add('hidden');
+      });
+      document.getElementById('btn-cb-clear-ally').addEventListener('click', () => {
+        this.customBattle.allies = [];
+        ACGame.audio.click();
+        this.renderCustomBattleModal();
+      });
+      document.getElementById('btn-cb-clear-enemy').addEventListener('click', () => {
+        this.customBattle.enemies = [];
+        ACGame.audio.click();
+        this.renderCustomBattleModal();
+      });
+      document.getElementById('btn-cb-side-ally').addEventListener('click', () => {
+        this.customBattle.addSide = 'ally';
+        ACGame.audio.click();
+        this.renderCustomBattleModal();
+      });
+      document.getElementById('btn-cb-side-enemy').addEventListener('click', () => {
+        this.customBattle.addSide = 'enemy';
+        ACGame.audio.click();
+        this.renderCustomBattleModal();
+      });
+      document.getElementById('btn-cb-random').addEventListener('click', () => {
+        ACGame.audio.click();
+        this.randomizeCustomBattle();
+      });
+      document.querySelectorAll('.cb-cat-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          ACGame.audio.click();
+          this.customBattle.cat = btn.dataset.cbcat || 'all';
+          document.querySelectorAll('.cb-cat-btn').forEach((b) => {
+            b.classList.toggle('active', b === btn);
+            b.classList.toggle('gold-outline', b === btn);
+          });
+          this.renderCustomBattleModal();
+        });
+      });
+      document.getElementById('btn-cb-launch').addEventListener('click', () => this.launchCustomBattle());
 
       // Startup Fan-Made Disclaimer Modal
       document.getElementById('btn-disclaimer-accept').addEventListener('click', () => {
@@ -695,7 +742,7 @@
         if (tag === 'INPUT' || tag === 'TEXTAREA') return;
 
         if (e.code === 'Escape') {
-          const closable = ['modal-unit-detail', 'modal-settings', 'modal-gallery', 'modal-assemble', 'modal-lore', 'modal-manual', 'modal-deploy', 'modal-garrison'];
+          const closable = ['modal-unit-detail', 'modal-custom-battle', 'modal-settings', 'modal-gallery', 'modal-assemble', 'modal-lore', 'modal-manual', 'modal-deploy', 'modal-garrison'];
           for (const id of closable) {
             const el = document.getElementById(id);
             if (el && !el.classList.contains('hidden')) {
@@ -837,7 +884,7 @@
     }
 
     isModalOpen() {
-      return ['modal-unit-detail', 'modal-deploy', 'modal-event', 'modal-result', 'modal-manual', 'modal-garrison', 'modal-intro', 'modal-lore', 'modal-settings', 'modal-disclaimer', 'modal-assemble', 'modal-gallery'].some(
+      return ['modal-unit-detail', 'modal-custom-battle', 'modal-deploy', 'modal-event', 'modal-result', 'modal-manual', 'modal-garrison', 'modal-intro', 'modal-lore', 'modal-settings', 'modal-disclaimer', 'modal-assemble', 'modal-gallery'].some(
         (id) => !document.getElementById(id).classList.contains('hidden')
       );
     }
@@ -1601,7 +1648,7 @@
         this.updateTitleEndingProgress();
         document.getElementById('btn-continue').disabled = false;
         [
-          'modal-unit-detail', 'modal-settings', 'modal-disclaimer', 'modal-deploy', 'modal-garrison',
+          'modal-unit-detail', 'modal-custom-battle', 'modal-settings', 'modal-disclaimer', 'modal-deploy', 'modal-garrison',
           'modal-event', 'modal-result', 'modal-manual', 'modal-lore',
           'modal-intro', 'modal-assemble', 'modal-gallery'
         ].forEach((mid) => {
@@ -1626,6 +1673,262 @@
         tone
       });
       if (this.state.logs.length > 50) this.state.logs.pop();
+    }
+
+    // ========== CUSTOM FREE BATTLE SIMULATOR ==========
+    openCustomBattleModal() {
+      const tSel = document.getElementById('cb-terrain');
+      if (tSel && tSel.options.length === 0) {
+        Object.keys(ACGame.BATTLE_MAPS || {}).forEach((tk) => {
+          const opt = document.createElement('option');
+          opt.value = tk;
+          opt.textContent = (ACGame.TERRAIN_LABELS && ACGame.TERRAIN_LABELS[tk]) || tk;
+          tSel.appendChild(opt);
+        });
+      }
+      const pBar = document.getElementById('cb-preset-bar');
+      if (pBar && pBar.children.length === 0) {
+        (ACGame.CUSTOM_BATTLE_PRESETS || []).forEach((pr) => {
+          const b = document.createElement('button');
+          b.className = 'ac-btn mini gold-outline cb-preset-btn';
+          b.textContent = pr.name;
+          b.title = pr.desc;
+          b.addEventListener('click', () => {
+            ACGame.audio.confirm();
+            this.applyCustomPreset(pr);
+          });
+          pBar.appendChild(b);
+        });
+      }
+      if (this.customBattle.allies.length === 0 && this.customBattle.enemies.length === 0 && ACGame.CUSTOM_BATTLE_PRESETS && ACGame.CUSTOM_BATTLE_PRESETS[0]) {
+        this.applyCustomPreset(ACGame.CUSTOM_BATTLE_PRESETS[0]);
+      } else {
+        this.renderCustomBattleModal();
+      }
+      document.getElementById('modal-custom-battle').classList.remove('hidden');
+    }
+
+    applyCustomPreset(pr) {
+      if (!pr) return;
+      this.customBattle.allies = pr.allies.slice(0, 6);
+      this.customBattle.enemies = pr.enemies.slice(0, 6);
+      const tSel = document.getElementById('cb-terrain');
+      const sSel = document.getElementById('cb-support');
+      if (tSel) tSel.value = pr.terrain || 'grid';
+      if (sSel) sSel.value = pr.supportFaction || 'arquebus';
+      document.getElementById('cb-hard').checked = !!pr.hardMode;
+      document.getElementById('cb-orc').checked = !!pr.orcUnlocked;
+      document.getElementById('cb-storm').checked = !!pr.startStorm;
+      this.renderCustomBattleModal();
+    }
+
+    randomizeCustomBattle() {
+      const terrains = Object.keys(ACGame.BATTLE_MAPS || { grid: 1 });
+      const supports = ['arquebus', 'balam', 'rlf', 'pca', 'allmind', 'rad'];
+      document.getElementById('cb-terrain').value = terrains[Math.floor(Math.random() * terrains.length)];
+      document.getElementById('cb-support').value = supports[Math.floor(Math.random() * supports.length)];
+      const allTpls = Object.values(ACGame.UNIT_TEMPLATES).filter((t) => t && t.sprite && t.ap && !t.isCustomEnemyOnly);
+      const pickN = (n) => {
+        const out = [];
+        for (let i = 0; i < n; i++) {
+          out.push(allTpls[Math.floor(Math.random() * allTpls.length)].id);
+        }
+        return out;
+      };
+      this.customBattle.allies = pickN(4);
+      this.customBattle.enemies = pickN(4);
+      this.renderCustomBattleModal();
+    }
+
+    renderCustomBattleModal() {
+      const cb = this.customBattle;
+      document.getElementById('btn-cb-side-ally').classList.toggle('active', cb.addSide === 'ally');
+      document.getElementById('btn-cb-side-enemy').classList.toggle('active', cb.addSide === 'enemy');
+      document.getElementById('cb-ally-count').textContent = cb.allies.length;
+      document.getElementById('cb-enemy-count').textContent = cb.enemies.length;
+
+      const renderSlots = (containerId, arr) => {
+        const box = document.getElementById(containerId);
+        box.innerHTML = '';
+        if (arr.length === 0) {
+          box.innerHTML = '<span class="muted-note" style="margin:0;">下のカタログから機体をクリックして追加</span>';
+          return;
+        }
+        arr.forEach((tid, idx) => {
+          const tpl = ACGame.UNIT_TEMPLATES[tid];
+          if (!tpl) return;
+          const chip = document.createElement('div');
+          chip.className = 'cb-slot-chip';
+          chip.title = `${tpl.name}（クリックで削除 / 右クリックで詳細）`;
+          chip.innerHTML = `<canvas width="22" height="22"></canvas><span>${tpl.name.slice(0, 14)}</span><span class="coral">×</span>`;
+          ACGame.sprites.renderUnitIcon(chip.querySelector('canvas'), tpl.sprite, tpl.factionPal || 'arquebus');
+          this.bindUnitInspect(chip, tpl, '演習編成機体');
+          chip.addEventListener('click', () => {
+            arr.splice(idx, 1);
+            ACGame.audio.click();
+            this.renderCustomBattleModal();
+          });
+          box.appendChild(chip);
+        });
+      };
+      renderSlots('cb-ally-slots', cb.allies);
+      renderSlots('cb-enemy-slots', cb.enemies);
+
+      // Deduplicated Unit Catalog
+      const catEl = document.getElementById('cb-catalog');
+      catEl.innerHTML = '';
+      const seen = new Set();
+      const entries = [];
+      Object.values(ACGame.UNIT_TEMPLATES).forEach((tpl) => {
+        if (!tpl || !tpl.sprite) return;
+        const norm = tpl.name.replace(/\s*\(敵\)$/, '');
+        if (seen.has(norm)) return;
+        seen.add(norm);
+        entries.push(tpl);
+      });
+      entries.sort((a, b) => (b.power || 0) - (a.power || 0));
+
+      const filtered = entries.filter((u) => {
+        const ct = ACGame.getUnitChassisType ? ACGame.getUnitChassisType(u) : 'special';
+        if (cb.cat === 'ac') return ct === 'ac';
+        if (cb.cat === 'boss') return !!(u.isBoss || u.isFinalBoss || ct === 'special');
+        if (cb.cat === 'mt') return ct === 'mt';
+        return true;
+      });
+
+      filtered.forEach((u) => {
+        const tile = document.createElement('div');
+        tile.className = `cb-unit-tile ${u.isCustomEnemyOnly ? 'irregular' : ''}`;
+        const enemyOnlyTag = u.isCustomEnemyOnly ? ' <span class="badge coral">敵専用</span>' : '';
+        tile.innerHTML = `
+          <canvas width="32" height="32"></canvas>
+          <div class="cb-unit-tile-info">
+            <div class="cb-unit-tile-name">${u.name}${enemyOnlyTag}</div>
+            <div class="cb-unit-tile-sub">戦力:${u.power || 0} / AP:${u.ap} / 攻:${u.atk}</div>
+          </div>
+        `;
+        ACGame.sprites.renderUnitIcon(tile.querySelector('canvas'), u.sprite, u.factionPal || 'arquebus');
+        this.bindUnitInspect(tile, u, u.isCustomEnemyOnly ? '演習・敵専用SUPER BOSS' : '演習カタログ');
+        tile.addEventListener('click', () => {
+          if (u.isCustomEnemyOnly && cb.addSide !== 'enemy') {
+            ACGame.audio.alert();
+            document.getElementById('cb-summary').textContent = `⚠「${u.name}」は敵専用機体です！「＋ 敵軍へ追加」を選んで追加してください`;
+            return;
+          }
+          const targetArr = cb.addSide === 'enemy' ? cb.enemies : cb.allies;
+          if (targetArr.length >= 6) {
+            ACGame.audio.alert();
+            return;
+          }
+          targetArr.push(u.id);
+          ACGame.audio.confirm();
+          this.renderCustomBattleModal();
+        });
+        catEl.appendChild(tile);
+      });
+
+      const aPow = cb.allies.reduce((s, id) => s + ((ACGame.UNIT_TEMPLATES[id] || {}).power || 0), 0);
+      const ePow = cb.enemies.reduce((s, id) => s + ((ACGame.UNIT_TEMPLATES[id] || {}).power || 0), 0);
+      document.getElementById('cb-summary').textContent = `自軍 ${cb.allies.length}/6 (戦力${aPow}) vs 敵軍 ${cb.enemies.length}/6 (戦力${ePow})`;
+      document.getElementById('btn-cb-launch').disabled = cb.allies.length === 0 || cb.enemies.length === 0;
+    }
+
+    launchCustomBattle() {
+      const cb = this.customBattle;
+      if (cb.allies.length === 0 || cb.enemies.length === 0) return;
+      const terrain = document.getElementById('cb-terrain').value || 'grid';
+      const supportFaction = document.getElementById('cb-support').value || 'arquebus';
+      const hardMode = !!document.getElementById('cb-hard').checked;
+      const orcUnlocked = !!document.getElementById('cb-orc').checked;
+      const startStorm = !!document.getElementById('cb-storm').checked;
+      const tLabel = (ACGame.TERRAIN_LABELS && ACGame.TERRAIN_LABELS[terrain]) || terrain;
+
+      const allies = cb.allies.map((tid, i) => {
+        const tpl = ACGame.UNIT_TEMPLATES[tid];
+        const fallbackSkill = tpl.skill || {
+          name: tpl.bossSkill || '高出力武装展開',
+          cd: 2,
+          type: 'aoe_arc',
+          range: Math.max(2, tpl.range || 3),
+          mult: 1.45,
+          acs: 65,
+          ignoreLoS: true,
+          desc: 'カスタム演習用・高出力斉射を実行する。'
+        };
+        return Object.assign({}, tpl, {
+          rosterUid: `cb_ally_${i}`,
+          templateId: tpl.id,
+          currentAp: tpl.ap,
+          skill: fallbackSkill,
+          mods: [],
+          kills: 0,
+          sorties: 0
+        });
+      });
+
+      this.pendingMission = {
+        mode: 'custom',
+        title: `カスタム演習：${tLabel}`,
+        terrain,
+        enemies: cb.enemies.slice(),
+        supportFaction,
+        hardMode
+      };
+
+      const fDef = ACGame.PLAYABLE_FACTIONS.find((x) => x.id === supportFaction) || ACGame.PLAYABLE_FACTIONS[0];
+      const paLabel = document.getElementById('label-skill-pa');
+      if (paLabel) paLabel.textContent = fDef.supportSkillName;
+
+      document.getElementById('modal-custom-battle').classList.add('hidden');
+      this.showScreen('combat');
+      const hasBoss = cb.enemies.some((id) => ACGame.UNIT_TEMPLATES[id] && ACGame.UNIT_TEMPLATES[id].isBoss);
+      ACGame.audio.playBgm(hasBoss ? 'boss' : 'combat');
+      document.getElementById('combat-mission-name').textContent = this.pendingMission.title;
+
+      const bossTpl = cb.enemies.map((id) => ACGame.UNIT_TEMPLATES[id]).find((t) => t && t.gimmickHint);
+      this.combat.start({
+        title: this.pendingMission.title,
+        terrain,
+        allies,
+        enemies: cb.enemies.slice(),
+        hardMode,
+        startStorm,
+        orcUnlocked,
+        playerFaction: supportFaction,
+        gimmickNotice: bossTpl ? bossTpl.gimmickHint : null,
+        operatorAtkMult: 1.0,
+        doctorApMult: 1.0
+      });
+    }
+
+    // ========== THIRD-PARTY "BRANCH" 3-AC SPECIAL CONTRACT ==========
+    getBranchContractCost() {
+      const base = this.state && this.state.flags && this.state.flags.branch_pact ? 68000 : 95000;
+      return Math.round(base * (1 - this.getMercDiscount()));
+    }
+
+    hireBranchSquad() {
+      const s = this.state;
+      if (!s) return;
+      const alreadyActive = s.roster.some((u) => u.templateId === 'branch_p_nightfall');
+      const cdUntil = (s.flags && s.flags.branch_cooldown_until) || 0;
+      const cost = this.getBranchContractCost();
+      if (alreadyActive || s.day < cdUntil || s.coam < cost) {
+        ACGame.audio.alert();
+        return;
+      }
+      s.coam -= cost;
+      s.flags.branch_cooldown_until = s.day + 35;
+      ['branch_p_nightfall', 'branch_p_king', 'branch_p_chartreuse'].forEach((tid) => {
+        ACGame.addPlayerUnit(s, tid, { isMerc: true, mercRank: 'S', upkeep: 0 });
+      });
+      ACGame.audio.victory();
+      this.addSitrep(
+        `【第三勢力ブランチ・特別契約】真のレイヴン [NIGHTFALL]・キング・シャルトルーズの3機と1作戦限定契約（${cost.toLocaleString()} COAM）！→ 結果：伝説の独立傭兵集団が作戦へ助太刀する！`,
+        'gold'
+      );
+      this.renderStrategyUI();
+      this.saveCampaign();
     }
 
     // ========== RIGHT-CLICK UNIT DETAIL INSPECTOR ==========
@@ -3487,6 +3790,10 @@
           return true;
         }
       }
+      if (this.state.day >= 110 && !this.state.firedEvents.ev_branch_contact && ACGame.BRANCH_CONTACT_EVENT) {
+        this.openEventModal(ACGame.BRANCH_CONTACT_EVENT);
+        return true;
+      }
       for (const ev of evList) {
         if (this.state.firedEvents[ev.id]) continue;
         if (this.state.day >= ev.day) {
@@ -3919,6 +4226,14 @@
       const targetNodeForHq = m.mode === 'attack' ? this.state.nodes.find((n) => n.id === m.nodeId) : null;
       const hqSupports = targetNodeForHq ? this.getEnemyHqSupportNodes(targetNodeForHq) : [];
 
+      // Third-Party "BRANCH" Random Battlefield Intrusion (Mid-to-late normal attacks, never on Grid 012 or if hired by player!)
+      const hasHiredBranch = allies.some((u) => u.templateId === 'branch_p_nightfall');
+      let branchIntrusion = false;
+      if (m.mode === 'attack' && m.nodeId !== 'grid012' && this.state.day >= 75 && !hasHiredBranch) {
+        const intrudeProb = this.state.flags.branch_hostile ? 0.28 : this.state.flags.branch_pact ? 0.08 : 0.16;
+        if (Math.random() < intrudeProb) branchIntrusion = true;
+      }
+
       this.combat.start({
         title: m.title,
         terrain: m.terrain,
@@ -3927,6 +4242,7 @@
         enemyMerc: m.enemyMerc || null,
         bribed: m.mode === 'attack' && !!this.state.bribedNodes[m.nodeId],
         softened,
+        branchIntrusion,
         hqSupportCount: hqSupports.length,
         hqOwnerFaction: targetNodeForHq ? targetNodeForHq.owner : null,
         hqSupportNames: hqSupports.map((n) => n.name),
@@ -4064,6 +4380,50 @@
     // ========== BATTLE RESOLUTION & AC6 EXPENSE BALANCE SHEET ==========
     handleBattleFinished(summary) {
       const m = this.pendingMission;
+
+      // Custom Free Battle Simulator Result (Zero impact on campaign save!)
+      if (m && m.mode === 'custom') {
+        const lostNames = summary.allies.filter((a) => !a.alive).map((a) => a.name);
+        let missionRank = null;
+        if (summary.outcome === 'victory') {
+          const totalMaxAp = summary.allies.reduce((acc, a) => acc + (a.maxAp || 1), 0);
+          const totalRemAp = summary.allies.reduce((acc, a) => acc + (a.alive ? a.ap : 0), 0);
+          const hpRatio = totalMaxAp > 0 ? (totalRemAp / totalMaxAp) : 1;
+          let score = 100 - Math.max(0, summary.turns - 4) * 7 - lostNames.length * 25 - Math.round((1 - hpRatio) * 35);
+          if (score >= 82 && lostNames.length === 0) missionRank = 'S';
+          else if (score >= 66) missionRank = 'A';
+          else if (score >= 48) missionRank = 'B';
+          else if (score >= 30) missionRank = 'C';
+          else missionRank = 'D';
+          this.unlockAchievement('custom_commander');
+          if (summary.nineballSlain) this.unlockAchievement('nine_breaker');
+        }
+        const titleEl = document.getElementById('result-title');
+        titleEl.textContent =
+          summary.outcome === 'victory' ? 'SIMULATION CLEARED'
+            : summary.outcome === 'retreat' ? 'SIMULATION ABORTED'
+              : 'SIMULATION FAILED';
+        titleEl.className = `result-title ${summary.outcome === 'victory' ? 'gold' : 'coral'}`;
+        const rankHtml = missionRank
+          ? `<div class="rank-stamp-row"><div><div class="sub-title" style="margin-bottom:2px;">ALLMIND SIMULATOR EVALUATION</div><div class="unit-sub">カスタム演習 総合評価</div></div><div class="rank-stamp rank-${missionRank}">RANK ${missionRank}</div></div>`
+          : '';
+        const nineHtml = (summary.outcome === 'victory' && summary.nineballSlain)
+          ? '<div class="gold" style="margin-top:6px;font-weight:700;">★ 伝説の赤いAC「ナインボール」撃破！ 実績【ナインブレイカー】達成！</div>'
+          : '';
+        document.getElementById('result-details').innerHTML = `
+          ${rankHtml}
+          <div>演習: <strong>${m.title}</strong>${m.hardMode ? ' <span class="coral">[HARD]</span>' : ''}</div>
+          <div>経過ターン: <strong class="gold">${summary.turns}ターン</strong> / 敵撃破: <strong class="cyan">${summary.enemiesDestroyed}/${summary.enemiesTotal}</strong></div>
+          ${nineHtml}
+          ${lostNames.length > 0 ? `<div class="coral" style="margin-top:6px;">味方大破: ${lostNames.join('、')}</div>` : '<div class="green" style="margin-top:6px;">味方大破なし！</div>'}
+          <div class="muted-note" style="margin-top:8px;">※カスタム演習の結果はキャンペーンのセーブデータには影響しません。</div>
+        `;
+        document.getElementById('btn-result-ok').textContent = '演習室へ戻る';
+        document.getElementById('modal-result').classList.remove('hidden');
+        return;
+      }
+
+      document.getElementById('btn-result-ok').textContent = '司令室へ帰還';
       const node = this.state.nodes.find((n) => n.id === m.nodeId);
 
       // Sync ally damage/losses, Veterancy kills/promotions & EXPIRE 1-MISSION MERCENARIES!
@@ -4212,6 +4572,7 @@
         // Trigger Combat Achievements
         this.unlockAchievement('first_win');
         if (defeatedMercNames.length > 0) this.unlockAchievement('merc_hunter');
+        if (summary.branchDefeated > 0) this.unlockAchievement('branch_breaker');
         if (summary.icewormSlain) this.unlockAchievement('iceworm_slayer');
         if (summary.hadBoss && lostNames.length === 0) this.unlockAchievement('flawless_boss');
         if (summary.onlyMtAllies) this.unlockAchievement('mt_pride');
@@ -4370,6 +4731,12 @@
     }
 
     afterBattleReturn() {
+      if (this.pendingMission && this.pendingMission.mode === 'custom') {
+        this.pendingMission = null;
+        this.showScreen('title');
+        this.openCustomBattleModal();
+        return;
+      }
       if (this.state.flags.final_victory_ending) {
         this.triggerEnding(this.state.flags.final_victory_ending);
         return;
@@ -4832,7 +5199,39 @@
           .join('');
       }
 
-      // Tab 3: 1-Mission Mercenaries (with Broker & ALLMIND discount!)
+      // Tab 3: Third-Party BRANCH 3-AC Special Contract & 1-Mission Mercenaries
+      const branchBox = document.getElementById('branch-contract-box');
+      if (branchBox) {
+        const branchOpen = s.day >= 60 || (s.revealedRegions && s.revealedRegions.ice) || (s.flags && s.flags.branch_pact);
+        if (branchOpen) {
+          const bCost = this.getBranchContractCost();
+          const bActive = s.roster.some((u) => u.templateId === 'branch_p_nightfall');
+          const bCd = Math.max(0, ((s.flags && s.flags.branch_cooldown_until) || 0) - s.day);
+          const canHireBranch = !bActive && bCd === 0 && s.coam >= bCost;
+          branchBox.classList.remove('hidden');
+          branchBox.innerHTML = `
+            <div class="sub-title">第三勢力・特別依頼 [BRANCH — 3機一括助太刀]</div>
+            <div class="branch-contract-card">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+                <strong class="gold">独立傭兵グループ「ブランチ」3機出撃</strong>
+                <span class="badge coral">RANK S×3</span>
+              </div>
+              <div class="unit-sub" style="margin-bottom:6px;">
+                真のレイヴン [NIGHTFALL]・キング・シャルトルーズの3機が<strong>1作戦限り</strong>で全員合流！${s.flags && s.flags.branch_pact ? ' <span class="cyan">(協定割引適用中)</span>' : ''}
+              </div>
+              <button id="btn-hire-branch" class="ac-btn mini primary full" ${canHireBranch ? '' : 'disabled'}>
+                <span>${bActive ? 'ブランチ3機 契約済（出撃待機中）' : bCd > 0 ? `次回依頼可能まで 残${bCd}日` : '▶ ブランチ3機と特別契約'}</span>
+                <span>${bCost.toLocaleString()} COAM</span>
+              </button>
+            </div>
+          `;
+          const bhBtn = branchBox.querySelector('#btn-hire-branch');
+          if (bhBtn) bhBtn.addEventListener('click', () => this.hireBranchSquad());
+        } else {
+          branchBox.classList.add('hidden');
+        }
+      }
+
       const mercDisc = this.getMercDiscount();
       const refCost = this.getMercRefreshCost();
       document.getElementById('btn-refresh-mercs').textContent = `リスト更新 (${refCost.toLocaleString()} COAM)`;

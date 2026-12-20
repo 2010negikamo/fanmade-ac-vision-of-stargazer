@@ -172,9 +172,11 @@
       this.assaultBuffTurns = 0;
       this.rlfBuffTurns = 0;
       this.allmindBuffTurns = 0;
-      this.coralStormTurns = 0;
+      this.coralStormTurns = missionConfig.startStorm ? 3 : 0;
       this.activeTelegraph = null; // { bossUid, bossName, tiles: [{x,y}], label }
       this.reinforcementTriggered = false;
+      this.branchIntrusion = !!missionConfig.branchIntrusion;
+      this.branchIntruded = false;
       this.hqSupportCount = missionConfig.hqSupportCount || 0;
       this.hqOwnerFaction = missionConfig.hqOwnerFaction || null;
       this.hqSupportNames = missionConfig.hqSupportNames || [];
@@ -304,7 +306,13 @@
         (u) => u.side === 'enemy' && u.alive && (u.isEnemyMerc || !!knownEnemyMercRanks[u.templateId])
       );
       const mercAlly = this.units.find((u) => u.side === 'ally' && u.alive && (u.isMerc || u.isIrregular));
-      if (mercEnemy) {
+      const nineballUnit = this.units.find((u) => u.side === 'enemy' && u.alive && u.templateId === 'boss_nineball');
+      if (nineballUnit) {
+        nineballUnit.spotted = true;
+        this.pushFeed('⚠ 警告：正体不明の赤いAC「ナインボール」を確認！ 毎ターン2回行動・超高火力に警戒せよ！');
+        this.showMercCutin(nineballUnit, 'NINE-BALL', true);
+        this.showCommsToast('ナインボール', '「ターゲット確認。戦闘モードを起動します」');
+      } else if (mercEnemy) {
         const rk = mercEnemy.mercRank || knownEnemyMercRanks[mercEnemy.templateId] || 'A';
         mercEnemy.mercRank = rk;
         mercEnemy.spotted = true;
@@ -443,6 +451,10 @@
       if (s.includes('sulla') || s.includes('スッラ')) return 'sulla';
       if (s.includes('ayre') || s.includes('sol644') || s.includes('エア')) return 'ayre';
       if (s.includes('rummy') || s.includes('ラミー')) return 'rummy';
+      if (s.includes('nineball') || s.includes('ナインボール')) return 'nineball';
+      if (s.includes('nightfall') || s.includes('真のレイヴン')) return 'nightfall';
+      if (s.includes('branch_king') || s.includes('キング')) return 'king';
+      if (s.includes('chartreuse') || s.includes('シャルトルーズ')) return 'chartreuse';
       if (s.includes('621') || s.includes('raven') || s.includes('レイヴン')) return '621';
       if (s.includes('allmind') || s.includes('kate') || s.includes('オールマインド')) return 'allmind';
       if (s.includes('balteus') || s.includes('バルテウス')) return 'balteus';
@@ -1360,114 +1372,121 @@
             continue;
           }
 
-          const allies = this.units.filter((a) => a.side === 'ally' && a.alive && !a.escaped);
-          if (allies.length === 0) break;
+          // NINE-BALL acts TWICE per Enemy Phase so he truly dominates even 1v6!
+          const actionCount = e.templateId === 'boss_nineball' ? 2 : 1;
+          for (let actIdx = 0; actIdx < actionCount; actIdx++) {
+            if (!this.running || this.finished || !e.alive) return;
+            const allies = this.units.filter((a) => a.side === 'ally' && a.alive && !a.escaped);
+            if (allies.length === 0) break;
 
-          // Pick priority target (Bait expendables draw aggro, else closest/weakest)
-          let target = allies[0];
-          let bestTargetScore = Infinity;
-          for (const a of allies) {
-            const d = Math.abs(a.x - e.x) + Math.abs(a.y - e.y);
-            const score = d * (a.expendable ? 0.45 : 1.0) + (a.ap / a.maxAp) * 1.2;
-            if (score < bestTargetScore) {
-              bestTargetScore = score;
-              target = a;
-            }
-          }
-
-          // Compute real pathfinding distance field around target so enemies actively route around walls!
-          const distField = this.computeDistanceField(target.x, target.y);
-          const reach = this.computeReachable(e);
-          reach.set(`${e.x},${e.y}`, 0);
-
-          let bestMove = { x: e.x, y: e.y };
-          let bestMoveScore = -999999;
-
-          for (const key of reach.keys()) {
-            const [mx, my] = key.split(',').map(Number);
-            const tInfo = ACGame.TILE_INFO[this.grid[my][mx]];
-            const rng = e.range + (tInfo.rangeBonus || 0);
-
-            // Check if ANY living ally can be shot from this tile
-            let canShootAny = false;
-            let canShootTarget = false;
+            // Pick priority target (Bait expendables draw aggro, else closest/weakest)
+            let target = allies[0];
+            let bestTargetScore = Infinity;
             for (const a of allies) {
-              const md = Math.abs(mx - a.x) + Math.abs(my - a.y);
-              if (md >= 1 && md <= rng && this.hasLineOfSight(mx, my, a.x, a.y)) {
-                canShootAny = true;
-                if (a.uid === target.uid) canShootTarget = true;
+              const d = Math.abs(a.x - e.x) + Math.abs(a.y - e.y);
+              const score = d * (a.expendable ? 0.45 : 1.0) + (a.ap / a.maxAp) * 1.2;
+              if (score < bestTargetScore) {
+                bestTargetScore = score;
+                target = a;
               }
             }
 
-            const pathDist = distField.has(key) ? distField.get(key) : (Math.abs(mx - target.x) + Math.abs(my - target.y) + 10);
-            let sc = 0;
+            // Compute real pathfinding distance field around target so enemies actively route around walls!
+            const distField = this.computeDistanceField(target.x, target.y);
+            const reach = this.computeReachable(e);
+            reach.set(`${e.x},${e.y}`, 0);
 
-            if (canShootAny) {
-              // Prioritize firing positions, then cover/high ground, and avoid staying on coral vents
-              sc += 1000 + (canShootTarget ? 60 : 0);
-              sc += (tInfo.defBonus || 0) * 80 + (tInfo.atkBonus || 0) * 60;
-              sc -= pathDist * 4;
-            } else {
-              // Strictly close real path distance to target (terrain is only a tiny tiebreaker!)
-              sc -= pathDist * 30;
-              sc += (tInfo.defBonus || 0) * 6 + (tInfo.atkBonus || 0) * 5;
-              // Prefer actually moving forward rather than standing still
-              if (mx !== e.x || my !== e.y) sc += 2;
-            }
+            let bestMove = { x: e.x, y: e.y };
+            let bestMoveScore = -999999;
 
-            if (tInfo.hazardDmg) sc -= 35;
+            for (const key of reach.keys()) {
+              const [mx, my] = key.split(',').map(Number);
+              const tInfo = ACGame.TILE_INFO[this.grid[my][mx]];
+              const rng = e.range + (tInfo.rangeBonus || 0);
 
-            if (sc > bestMoveScore) {
-              bestMoveScore = sc;
-              bestMove = { x: mx, y: my };
-            }
-          }
-
-          if (bestMove.x !== e.x || bestMove.y !== e.y) {
-            e.facingLeft = bestMove.x < e.x;
-            e.x = bestMove.x;
-            e.y = bestMove.y;
-            this.recomputeVision();
-            this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
-            await this.sleep(320);
-          }
-
-          // Attack if any ally is in range + LoS
-          const atkSet = this.computeAttackTargets(e, null, false);
-          const shootable = allies.filter((a) => atkSet.has(`${a.x},${a.y}`));
-          if (shootable.length > 0) {
-            shootable.sort((a, b) => (a.expendable ? -1 : 1) - (b.expendable ? -1 : 1) || a.ap - b.ap);
-            const victim = shootable[0];
-            e.spotted = true; // Firing reveals position!
-            e.facingLeft = victim.x < e.x;
-
-            const from = this.tileCenter(e.x, e.y);
-            const to = this.tileCenter(victim.x, victim.y);
-            const col = e.weaponType === 'coral' ? '#ff334b' : (e.weaponType === 'laser' ? '#70e8ff' : '#ff9944');
-            this.effects.push({ type: 'beam', x1: from.cx, y1: from.cy, x2: to.cx, y2: to.cy, color: col, life: 18 });
-            if (e.weaponType === 'coral') ACGame.audio.coralBeam();
-            else if (e.weaponType === 'laser') ACGame.audio.laser();
-            else ACGame.audio.kinetic();
-
-            const { dmg } = this.computeDamagePreview(e, victim, false);
-            this.checkRivalBanter(e, victim);
-            // Boss AoE attack on every 2nd turn (skip if Boss already fired a telegraphed super-attack this turn!)
-            if (e.isBoss && this.turn % 2 === 0 && e.uid !== telegraphedBossUid && (e.weaponType === 'coral' || e.weaponType === 'missile_swarm' || e.weaponType === 'plasma_burst')) {
-              this.pushFeed(`${e.name} の必殺攻撃【${e.bossSkill || '広範囲掃射'}】！`);
-              allies.forEach((a) => {
-                if (Math.abs(a.x - victim.x) + Math.abs(a.y - victim.y) <= 1) {
-                  const { dmg: aoeDmg } = this.computeDamagePreview(e, a, false);
-                  this.applyDamage(a, Math.round(aoeDmg * 0.9), 34, 1.0, e);
+              // Check if ANY living ally can be shot from this tile
+              let canShootAny = false;
+              let canShootTarget = false;
+              for (const a of allies) {
+                const md = Math.abs(mx - a.x) + Math.abs(my - a.y);
+                if (md >= 1 && md <= rng && this.hasLineOfSight(mx, my, a.x, a.y)) {
+                  canShootAny = true;
+                  if (a.uid === target.uid) canShootTarget = true;
                 }
-              });
-            } else {
-              this.applyDamage(victim, dmg, 28, 1.0, e);
-              this.pushFeed(`${e.name} が ${victim.name} へ攻撃（${dmg}ダメージ）！`);
+              }
+
+              const pathDist = distField.has(key) ? distField.get(key) : (Math.abs(mx - target.x) + Math.abs(my - target.y) + 10);
+              let sc = 0;
+
+              if (canShootAny) {
+                sc += 1000 + (canShootTarget ? 60 : 0);
+                sc += (tInfo.defBonus || 0) * 80 + (tInfo.atkBonus || 0) * 60;
+                sc -= pathDist * 4;
+              } else {
+                sc -= pathDist * 30;
+                sc += (tInfo.defBonus || 0) * 6 + (tInfo.atkBonus || 0) * 5;
+                if (mx !== e.x || my !== e.y) sc += 2;
+              }
+
+              if (tInfo.hazardDmg) sc -= 35;
+
+              if (sc > bestMoveScore) {
+                bestMoveScore = sc;
+                bestMove = { x: mx, y: my };
+              }
             }
 
-            this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
-            if (this.checkBattleEnd()) return;
-            await this.sleep(420);
+            if (bestMove.x !== e.x || bestMove.y !== e.y) {
+              e.facingLeft = bestMove.x < e.x;
+              e.x = bestMove.x;
+              e.y = bestMove.y;
+              this.recomputeVision();
+              this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
+              await this.sleep(320);
+            }
+
+            // Attack if any ally is in range + LoS
+            const atkSet = this.computeAttackTargets(e, null, false);
+            const shootable = allies.filter((a) => atkSet.has(`${a.x},${a.y}`));
+            if (shootable.length > 0) {
+              shootable.sort((a, b) => (a.expendable ? -1 : 1) - (b.expendable ? -1 : 1) || a.ap - b.ap);
+              const victim = shootable[0];
+              e.spotted = true;
+              e.facingLeft = victim.x < e.x;
+
+              const from = this.tileCenter(e.x, e.y);
+              const to = this.tileCenter(victim.x, victim.y);
+              const col = e.templateId === 'boss_nineball' ? '#ff2233' : (e.weaponType === 'coral' ? '#ff334b' : (e.weaponType === 'laser' ? '#70e8ff' : '#ff9944'));
+              this.effects.push({ type: 'beam', x1: from.cx, y1: from.cy, x2: to.cx, y2: to.cy, color: col, life: 18 });
+              if (e.weaponType === 'coral' || e.templateId === 'boss_nineball') ACGame.audio.coralBeam();
+              else if (e.weaponType === 'laser') ACGame.audio.laser();
+              else ACGame.audio.kinetic();
+
+              const { dmg } = this.computeDamagePreview(e, victim, false);
+              this.checkRivalBanter(e, victim);
+              // Nine-Ball 2nd action fires shoulder grenade AoE; other bosses fire AoE on even turns!
+              const isNineballGrenade = e.templateId === 'boss_nineball' && actIdx === 1;
+              if (isNineballGrenade || (e.isBoss && this.turn % 2 === 0 && e.uid !== telegraphedBossUid && (e.weaponType === 'coral' || e.weaponType === 'missile_swarm' || e.weaponType === 'plasma_burst'))) {
+                this.pushFeed(
+                  isNineballGrenade
+                    ? `ナインボールの連続行動【肩部グレネードキャノン掃射】！`
+                    : `${e.name} の必殺攻撃【${e.bossSkill || '広範囲掃射'}】！`
+                );
+                allies.forEach((a) => {
+                  if (Math.abs(a.x - victim.x) + Math.abs(a.y - victim.y) <= 1) {
+                    const { dmg: aoeDmg } = this.computeDamagePreview(e, a, false);
+                    this.applyDamage(a, Math.round(aoeDmg * 0.9), 38, 1.0, e);
+                  }
+                });
+              } else {
+                this.applyDamage(victim, dmg, e.templateId === 'boss_nineball' ? 38 : 28, 1.0, e);
+                this.pushFeed(`${e.name} が ${victim.name} へ攻撃（${dmg}ダメージ）！`);
+              }
+
+              this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
+              if (this.checkBattleEnd()) return;
+              await this.sleep(420);
+            }
           }
         }
       } catch (err) {
@@ -1504,6 +1523,47 @@
         this.showBanner('RED STORM // 局地コーラル嵐発生（全機火力+15% / 視界低下）', 2.4);
         this.pushFeed('環境変化：局地コーラル嵐「レッド・ストーム」発生！2ターン全機攻撃力+15%＆遠距離視界低下！');
         ACGame.audio.coralBeam();
+      }
+
+      // Dynamic Environment 2a-bis: Third-Party "BRANCH" Surprise Intrusion at Turn 2!
+      if (this.branchIntrusion && !this.branchIntruded && this.turn === 2) {
+        this.branchIntruded = true;
+        const dropSpots = this.findOpenSpawns(6, 8, 9).filter((sp) => !this.getUnitAt(sp.x, sp.y));
+        if (dropSpots.length > 0) {
+          const partnerId = Math.random() < 0.5 ? 'branch_king' : 'branch_chartreuse';
+          const intruders = ['nightfall', partnerId].slice(0, Math.min(2, dropSpots.length));
+          const spawnedUnits = [];
+          intruders.forEach((tid, idx) => {
+            const tpl = ACGame.UNIT_TEMPLATES[tid];
+            if (!tpl) return;
+            const clone = Object.assign({}, tpl, {
+              ap: Math.round(tpl.ap * 0.82),
+              isEnemyMerc: true,
+              isBranchIntruder: true,
+              mercRank: 'S'
+            });
+            if (this.hardMode) {
+              clone.ap = Math.round(clone.ap * 1.18);
+              clone.atk = Math.round(clone.atk * 1.10);
+            }
+            const sp = dropSpots[idx];
+            const nu = this.createUnit(clone, 'enemy', sp.x, sp.y, 92 + idx);
+            nu.spotted = true;
+            this.units.push(nu);
+            spawnedUnits.push(nu);
+            const tc = this.tileCenter(sp.x, sp.y);
+            this.effects.push({ type: 'burst', x: tc.cx, y: tc.cy, color: '#ff475e', life: 26 });
+            this.addFloatText(sp.x, sp.y, 'BRANCH乱入!', '#ffe28a');
+          });
+          if (spawnedUnits.length > 0) {
+            specialBannerShown = true;
+            this.showBanner('⚠ THIRD-PARTY INTRUSION // ブランチ戦場乱入！', 2.4);
+            this.pushFeed(`⚠ 緊急事態：第三勢力「ブランチ」（${spawnedUnits.map((u) => u.name).join('・')}）が戦場へ突如乱入！（撃破で高額報奨金！）`);
+            this.showMercCutin(spawnedUnits[0], 'S', true);
+            this.showCommsToast('ブランチ・オペレーター', '「……戦況が面白いことになっていますね。レイヴンの翼、ここでお相手願います」');
+            ACGame.audio.alert();
+          }
+        }
       }
 
       // Dynamic Environment 2a: Enemy HQ Reinforcement Waves from Surviving Support Territories!
@@ -1569,7 +1629,9 @@
         const dropSpots = this.findOpenSpawns(7, 8, 9).filter((sp) => !this.getUnitAt(sp.x, sp.y));
         const bp = livingBoss.factionPal || '';
         const reinfId =
-          bp === 'pca'
+          bp === 'pal_nineball'
+            ? null
+            : bp === 'pca'
             ? 'pca_lc'
             : ['balam', 'pal_michigan', 'pal_volta', 'pal_iguazu', 'pal_nile'].includes(bp)
               ? 'balam_mt'
@@ -1580,7 +1642,7 @@
                   : ['institute', 'allmind', 'pal_ayre_ac'].includes(bp)
                     ? 'ghost_unit'
                     : 'rlf_mt';
-        const reinfTpl = ACGame.UNIT_TEMPLATES[reinfId];
+        const reinfTpl = reinfId ? ACGame.UNIT_TEMPLATES[reinfId] : null;
         if (reinfTpl && dropSpots.length > 0) {
           const spawnCnt = Math.min(dropSpots.length, livingBoss.isFinalBoss ? 2 : 1);
           for (let i = 0; i < spawnCnt; i++) {
@@ -1740,6 +1802,8 @@
         enemyMercDefeated,
         hadBoss: this.units.some((u) => u.side === 'enemy' && u.isBoss),
         icewormSlain: this.units.some((u) => u.side === 'enemy' && u.templateId === 'iceworm' && !u.alive),
+        nineballSlain: this.units.some((u) => u.side === 'enemy' && u.templateId === 'boss_nineball' && !u.alive),
+        branchDefeated: this.units.filter((u) => u.side === 'enemy' && !u.alive && ['nightfall', 'branch_king', 'branch_chartreuse'].includes(u.templateId)).length,
         onlyMtAllies: realAllies.length > 0 && realAllies.every((u) => ACGame.getUnitChassisType && ACGame.getUnitChassisType(u) === 'mt'),
         enemiesDestroyed: this.units.filter((u) => u.side === 'enemy' && !u.alive).length,
         enemiesTotal: this.units.filter((u) => u.side === 'enemy').length

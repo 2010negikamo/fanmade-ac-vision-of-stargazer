@@ -10,7 +10,7 @@
   <meta property="og:description" content="AC6非公式ファンメイド二次創作ストラテジーゲーム（非営利・無料・PC/スマホ対応）。全6勢力・9×9戦術バトル・オリジナルシンセBGM搭載。制作：葱鴨　草餅 (@Negi_kamo1020)" />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary" />
-  <title>ARMORED CORE: VISION OF STARGAZER // ver.3.1.3</title>
+  <title>ARMORED CORE: VISION OF STARGAZER // ver.3.2.1</title>
   <link rel="icon" href="assets/icon_v5.ico" sizes="any" />
   <link rel="icon" type="image/png" href="assets/icon.png?v=5" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -28,7 +28,7 @@
     </div>
     <div class="title-hud">
       <div class="title-top-bar">
-        <span id="game-version-top">ALLMIND // TACTICAL SIMULATION — ver.3.1.3</span>
+        <span id="game-version-top">ALLMIND // TACTICAL SIMULATION — ver.3.2.1</span>
         <span class="title-live-pill"><span class="live-dot"></span> RUBICON III ORBITAL UPLINK : ACTIVE</span>
       </div>
 
@@ -68,30 +68,35 @@
               <span class="title-btn-main">RESUME COMMAND</span>
               <span class="title-btn-sub">セーブデータから再開</span>
             </button>
+            <button id="btn-custom-battle" class="ac-btn cyan-outline title-sec-btn">
+              <span class="btn-tag">03</span>
+              <span class="title-btn-main">FREE BATTLE</span>
+              <span class="title-btn-sub">カスタム演習 — 好きな機体＆戦場で模擬戦</span>
+            </button>
             <div class="title-sub-grid">
               <button id="btn-how-to" class="ac-btn cyan-outline title-mini-btn">
-                <span class="btn-tag">03</span>
+                <span class="btn-tag">04</span>
                 <div>
                   <div class="title-mini-main">TUTORIAL</div>
                   <div class="title-mini-sub">操作・ボタンガイド</div>
                 </div>
               </button>
               <button id="btn-lore-archive" class="ac-btn gold-outline title-mini-btn">
-                <span class="btn-tag">04</span>
+                <span class="btn-tag">05</span>
                 <div>
                   <div class="title-mini-main">ARCHIVE</div>
                   <div class="title-mini-sub">AC6世界観・勢力解説</div>
                 </div>
               </button>
               <button id="btn-gallery" class="ac-btn gold-outline title-mini-btn">
-                <span class="btn-tag">05</span>
+                <span class="btn-tag">06</span>
                 <div>
                   <div class="title-mini-main">GALLERY</div>
-                  <div class="title-mini-sub" id="title-ending-progress">ED(0/14)・実績(0/18)・機体</div>
+                  <div class="title-mini-sub" id="title-ending-progress">ED(0/14)・実績(0/21)・機体</div>
                 </div>
               </button>
               <button id="btn-title-settings" class="ac-btn title-mini-btn">
-                <span class="btn-tag">06</span>
+                <span class="btn-tag">07</span>
                 <div>
                   <div class="title-mini-main">SETTINGS</div>
                   <div class="title-mini-sub">音量・全画面・セーブ共有</div>
@@ -117,7 +122,7 @@
       </div>
 
       <div class="title-footer">
-        <span id="game-version-footer">ARMORED CORE: VISION OF STARGAZER // ver.3.1.3 // 9×9 GRID STRATEGY</span>
+        <span id="game-version-footer">ARMORED CORE: VISION OF STARGAZER // ver.3.2.1 // 9×9 GRID STRATEGY</span>
         <span>UNOFFICIAL FAN-MADE STRATEGY // CREATED BY 葱鴨　草餅 (@Negi_kamo1020)</span>
       </div>
     </div>
@@ -327,6 +332,7 @@
 
         <!-- Tab 3: Mercenaries (1-Mission Spot Contract) & Covert Ops -->
         <div id="tab-mercs" class="tab-pane scrollable">
+          <div id="branch-contract-box" class="sub-block hidden"></div>
           <div class="sub-block">
             <div class="sub-title">ALLMIND 独立傭兵 (1作戦限定契約)</div>
             <div class="muted-note">契約した傭兵は<strong>1回の作戦のみ</strong>出撃し、終了後に解散します。</div>
@@ -719,7 +725,7 @@
             <div class="guide-table">
               <div class="guide-row"><span class="guide-key coral">ボス必殺予告 (WARN マス)</span><span>偶数ターンにボスが強力な広域砲撃／掃射をチャージし、着弾予定マスが赤く点滅します。<strong>範囲外へ回避</strong>するか、敵フェーズ前にボスを<strong>スタッガー（ACS過負荷）／撃破すると発射を阻止</strong>できます！</span></div>
               <div class="guide-row"><span class="guide-key coral">コーラル嵐 (RED STORM)</span><span>コーラル・氷原系戦場の3ターン目に2ターン間発生。深紅の粒子が舞い、<strong>全機の攻撃力が+15%上昇</strong>する代わりに遠距離視界が低下します。</span></div>
-              <div class="guide-row"><span class="guide-key warn">敵勢力雇用の独立傭兵（カットイン）</span><span>他勢力も拠点防衛や襲撃部隊へ<strong>独立傭兵（ランクD〜S／ネームド）</strong>を雇用して投入してきます。戦場に独立傭兵が存在すると戦闘開始時に<strong>警告カットイン</strong>が発生し、撃破すれば追加報奨金を獲得できます！</span></div>
+              <div class="guide-row"><span class="guide-key warn">敵勢力雇用の独立傭兵 ＆ 第三勢力ブランチ乱入</span><span>他勢力も拠点防衛や襲撃部隊へ<strong>独立傭兵（ランクD〜S／ネームド）</strong>を雇用して投入してきます。さらに戦役中盤以降は伝説の独立傭兵集団<strong>「ブランチ（真のレイヴン・キング・シャルトルーズ）」</strong>が戦場へ突如乱入（または傭兵タブで3機一括特別契約）することがあります！撃破すれば高額報奨金＆実績対象になります。</span></div>
               <div class="guide-row"><span class="guide-key warn">敵軍増援ドロップ</span><span>ボス戦の3ターン目に敵勢力が戦場東端から増援部隊を降下投入します。孤立しないよう陣形を意識しましょう。</span></div>
             </div>
           </div>
@@ -897,6 +903,81 @@
     </div>
   </div>
 
+  <!-- ========== CUSTOM FREE BATTLE SIMULATOR MODAL ========== -->
+  <div id="modal-custom-battle" class="modal-backdrop hidden">
+    <div class="ac-modal xwide">
+      <div class="modal-header">
+        <span>ALLMIND SIMULATOR // カスタム演習（フリーバトル）</span>
+        <button id="btn-close-custom-battle" class="ac-btn mini">閉じる</button>
+      </div>
+      <div class="modal-body scrollable">
+        <div class="sub-title">① 夢の対戦カード プリセット（ワンクリック編成）</div>
+        <div id="cb-preset-bar" class="cb-presets"></div>
+
+        <div class="cb-config-grid">
+          <div class="cb-config-item">
+            <label for="cb-terrain" class="sub-title" style="margin-bottom:3px;display:block;">戦場マップ（全14種）</label>
+            <select id="cb-terrain" class="cb-select"></select>
+          </div>
+          <div class="cb-config-item">
+            <label for="cb-support" class="sub-title" style="margin-bottom:3px;display:block;">自軍・戦術支援タイプ</label>
+            <select id="cb-support" class="cb-select">
+              <option value="arquebus">アーキバス（パルスアーマー展開）</option>
+              <option value="balam">ベイラム（レッドガン総突撃号令）</option>
+              <option value="rlf">解放戦線（コーラルと共にあれ！）</option>
+              <option value="pca">惑星封鎖機構（軌道衛星レーザー）</option>
+              <option value="allmind">ALLMIND（システム統合ハッキング）</option>
+              <option value="rad">RaD（フルコース飽和爆撃）</option>
+            </select>
+          </div>
+          <div class="cb-config-checks">
+            <label class="ngplus-toggle"><input type="checkbox" id="cb-hard" /> <span>敵強化(HARD)</span></label>
+            <label class="ngplus-toggle"><input type="checkbox" id="cb-orc" checked /> <span>ORC可(ワーム時)</span></label>
+            <label class="ngplus-toggle"><input type="checkbox" id="cb-storm" /> <span>コーラル嵐発生</span></label>
+          </div>
+        </div>
+
+        <div class="cb-teams-grid">
+          <div class="cb-team-box ally">
+            <div class="cb-team-head">
+              <span class="cyan"><strong>自軍チーム</strong> (<span id="cb-ally-count">0</span>/6)</span>
+              <button id="btn-cb-clear-ally" class="ac-btn mini">クリア</button>
+            </div>
+            <div id="cb-ally-slots" class="cb-slot-list"></div>
+          </div>
+          <div class="cb-team-box enemy">
+            <div class="cb-team-head">
+              <span class="coral"><strong>敵軍チーム</strong> (<span id="cb-enemy-count">0</span>/6)</span>
+              <button id="btn-cb-clear-enemy" class="ac-btn mini">クリア</button>
+            </div>
+            <div id="cb-enemy-slots" class="cb-slot-list"></div>
+          </div>
+        </div>
+
+        <div class="cb-catalog-bar">
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            <span class="sub-title" style="margin:0;">追加先：</span>
+            <button id="btn-cb-side-ally" class="ac-btn mini cyan-outline active">＋ 自軍へ追加</button>
+            <button id="btn-cb-side-enemy" class="ac-btn mini danger">＋ 敵軍へ追加</button>
+            <button id="btn-cb-random" class="ac-btn mini gold-outline">🎲 ランダム対決</button>
+          </div>
+          <div style="display:flex;gap:4px;flex-wrap:wrap;" id="cb-cat-filters">
+            <button class="ac-btn mini gold-outline cb-cat-btn active" data-cbcat="all">すべて</button>
+            <button class="ac-btn mini cb-cat-btn" data-cbcat="ac">AC・エース</button>
+            <button class="ac-btn mini cb-cat-btn" data-cbcat="boss">ボス・大型</button>
+            <button class="ac-btn mini cb-cat-btn" data-cbcat="mt">MT・量産</button>
+          </div>
+        </div>
+        <div class="muted-note" style="margin-bottom:6px;">※下の機体をクリックで追加、<strong>右クリックで詳細スペック表示</strong>。キャンペーンのセーブデータには一切影響しません。</div>
+        <div id="cb-catalog" class="cb-catalog-grid"></div>
+      </div>
+      <div class="modal-footer">
+        <span id="cb-summary" class="gold">味方 0/6 vs 敵 0/6</span>
+        <button id="btn-cb-launch" class="ac-btn primary hero-btn-compact" disabled>▶ カスタム演習開始 [START]</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ========== UNIT DETAIL INSPECTOR MODAL (RIGHT-CLICK ANY UNIT) ========== -->
   <div id="modal-unit-detail" class="modal-backdrop hidden">
     <div class="ac-modal udetail-modal">
@@ -959,7 +1040,7 @@
       <div class="gallery-tab-bar four">
         <button class="gal-tab-btn active" data-gal="endings">1. ED図鑑 (<span id="gal-ed-count">0/14</span>)</button>
         <button class="gal-tab-btn" data-gal="units">2. 機体ドット絵</button>
-        <button class="gal-tab-btn" data-gal="ach">3. 実績 (<span id="gal-ach-count">0/18</span>)</button>
+        <button class="gal-tab-btn" data-gal="ach">3. 実績 (<span id="gal-ach-count">0/21</span>)</button>
         <button class="gal-tab-btn" data-gal="sound">4. SOUND TEST (5曲)</button>
       </div>
       <div class="modal-body scrollable tut-body">
