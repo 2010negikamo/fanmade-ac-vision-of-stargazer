@@ -1,0 +1,3370 @@
+/* ============================================================
+ * MASTER DATA v2 — RUBICON III ARQUEBUS CAMPAIGN
+ * - 9x9 Tactical Grid Stats, Skills, Obstacles, Boss Mechanics
+ * - Strict Economy, 1-Mission Mercs, Personnel Staff, Espionage
+ * - Hidden Route Flags & RaD Overed Rail Cannon Event
+ * ============================================================ */
+(function () {
+  const ACGame = (window.ACGame = window.ACGame || {});
+
+  ACGame.VERSION = '1.3.2';
+
+  ACGame.FACTION_INFO = {
+    arquebus: { name: 'アーキバス', color: '#48e5ff', accent: '#f0c24b' },
+    balam: { name: 'ベイラム工業', color: '#5ec45a', accent: '#e85444' },
+    rlf: { name: 'ルビコン解放戦線', color: '#f2c14e', accent: '#b88240' },
+    pca: { name: '惑星封鎖機構(PCA)', color: '#7d92ff', accent: '#4df2ff' },
+    rad: { name: 'RaD / ドーザー', color: '#f07428', accent: '#ff9b38' },
+    institute: { name: '旧技研 / コーラル', color: '#ff3855', accent: '#ff99a6' },
+    allmind: { name: 'オールマインド', color: '#38ffc4', accent: '#6ba4bd' }
+  };
+
+  // Faction Selection Catalog (Play -> Choose Simulation Faction)
+  ACGame.PLAYABLE_FACTIONS = [
+    {
+      id: 'arquebus',
+      playable: true,
+      name: 'アーキバス・コーポレーション',
+      difficulty: 'やや難',
+      diffClass: 'diff-mid',
+      en: 'ARQUEBUS CORPORATION',
+      shortName: 'ARQUEBUS CORP.',
+      themeClass: '',
+      supportSkillName: 'パルスアーマー展開',
+      hqNodeId: 'arq_hq',
+      desc: '先進技術とEN兵器、そして強化人間部隊「ヴェスパー」を擁する星外巨大企業。高度な諜報・財務力と計算高い謀略でルビコン3の覇権を狙う。',
+      traits: '・初期エース: V.II スネイル / V.IV ラスティ\n・戦術支援: パルスアーマー一斉展開\n・強み: 高機動EN戦力・諜報・資金運用'
+    },
+    {
+      id: 'balam',
+      playable: true,
+      name: 'ベイラム・インダストリー',
+      difficulty: '普通',
+      diffClass: 'diff-normal',
+      en: 'BALAM INDUSTRIES',
+      shortName: 'BALAM INDUSTRIES',
+      themeClass: 'theme-balam',
+      supportSkillName: 'レッドガン総突撃号令',
+      hqNodeId: 'balam_hq',
+      desc: '実弾兵器と「物量による制圧」を社是とする軍事巨大企業。猛将G1ミシガン率いる「レッドガン」と大豊核心工業の重装甲戦力で前線を押し潰す。',
+      traits: '・初期エース: G1 ミシガン / G4 ヴォルタ / G5 イグアス / G6 レッド\n・戦術支援: レッドガン総突撃号令（全機火力+35%＆回復）\n・強み: 安価で頑丈な実弾量産機・圧倒的装甲と突破力'
+    },
+    {
+      id: 'rlf',
+      playable: true,
+      name: 'ルビコン解放戦線',
+      difficulty: '難しい',
+      diffClass: 'diff-hard',
+      en: 'RUBICON LIBERATION FRONT',
+      shortName: 'RLF COMMAND',
+      themeClass: 'theme-rlf',
+      supportSkillName: 'コーラルと共にあれ！(総決起)',
+      hqNodeId: 'the_wall',
+      desc: 'コーラルと共に生きる先住民武装組織。難攻不落拠点「壁」を本拠に、BAWS・エルカノ製兵器と不屈の士気で星外企業と封鎖機構を星から退ける。',
+      traits: '・初期エース: サム・ドルマヤン / ミドル・フラットウェル / リトル・ツィイー / ダナム\n・戦術支援: コーラルと共にあれ！（全機回復＋PA＋火力UP）\n・強み: 広大な初期領土・安価なゲリラ守備隊・ジャガーノート＆ラスティ合流'
+    },
+    {
+      id: 'pca',
+      playable: true,
+      name: '惑星封鎖機構',
+      difficulty: '簡単',
+      diffClass: 'diff-easy',
+      en: 'PLANETARY CLOSURE ADMIN.',
+      shortName: 'PCA ENFORCEMENT',
+      themeClass: 'theme-pca',
+      supportSkillName: '軌道封鎖衛星・レーザー支援',
+      hqNodeId: 'wp_delta',
+      desc: '圧倒的な執行機（LC/HC）と特務決戦兵器、そして軌道封鎖衛星網でルビコン3を隔離する統治機関。無許可侵入した星外企業とコーラル異常を徹底粛清し、完全封鎖を完遂せよ。',
+      traits: '・初期特務戦力: AAP03 エンフォーサー / AA22 HC / AAS03 エクドロモイ / AH12 HCヘリ\n・戦術支援: 軌道封鎖衛星・レーザー支援（全敵へ軌道照射＋味方ECM防壁）\n・強み: 高性能執行機群・バルテウス＆重戦艦＆シースパイダー投入'
+    },
+    {
+      id: 'allmind',
+      playable: true,
+      name: 'オールマインド',
+      difficulty: '特殊・高難度',
+      diffClass: 'diff-ex',
+      en: 'ALLMIND SYSTEM',
+      shortName: 'ALLMIND CORE',
+      themeClass: 'theme-allmind',
+      supportSkillName: 'システム統合ハッキング',
+      hqNodeId: 'baws_2',
+      desc: '独立傭兵支援システムを装い、全傭兵のデータ統合と「コーラルリリース」を企てる謎のAIネットワーク。秘密拠点BAWS第2工廠を足場に、無人機群と傭兵操縦・裏工作で全勢力を掌の上で踊らせろ。',
+      traits: '・初期特務機: ケイト・マークソン / MIND ALPHA / IA-27 ゴースト×2\n・戦術支援: システム統合ハッキング（全敵ステルス看破＆ACS衝撃＋味方強化＆PA）\n・特殊ボーナス: 傭兵雇用費-25% / 更新費半額 / 寝返り工作費-40%＆成功率+20%'
+    }
+  ];
+
+  // Faction Campaign Intro Briefings (Shown on New Game start — tells the player lore + clear first steps!)
+  ACGame.FACTION_INTROS = {
+    arquebus: {
+      code: 'BRIEFING 01 // ARQUEBUS EXPEDITION',
+      speaker: 'V.II スネイル // アーキバス派遣部隊 実質指揮官',
+      portrait: 'snail',
+      portraitFaction: 'vesper_snail',
+      quote: '「愚鈍なベイラムと現地の烏合の衆を排除し、ルビコンのコーラルをアーキバスの手へ収めるのです」',
+      story: 'ルビコン戦役2年3月13日。アーキバス・コーポレーションはベリウス南西岸に軌道降下橋頭堡「アーキバス前線司令部」を設営した。あなたはヴェスパー副長V.IIスネイル、第4隊長V.IVラスティら少数精鋭を率い、先進EN技術と周到な謀略・財務運営でルビコン3の覇権を掴む使命を負っている。',
+      directives: [
+        {
+          tag: '01 まず狙うべき拠点',
+          title: 'ベリウス制圧 → グリッド086へ',
+          body: '初期は1拠点のみ。まず隣接する<strong>グリッド135</strong>・<strong>ボナ・デア砂丘</strong>・<strong>汚染市街</strong>を制圧して週次収入を拡大し、大洋越えの要となる<strong>グリッド086</strong>攻略を目指せ。'
+        },
+        {
+          tag: '02 アーキバスの強み',
+          title: '高精度EN兵器 ＆ パルスアーマー',
+          body: 'スネイルの電撃杭とラスティの超機動が主力。戦闘中は支援<strong>「パルスアーマー展開」</strong>で全機を守り、右パネルの<strong>会計係・諜報員・物資高騰時売却</strong>で資金繰りを優位に運べ。'
+        },
+        {
+          tag: '03 防衛と注意点',
+          title: '本拠地死守 ＆ 襲撃への備え',
+          body: '<strong>アーキバス前線司令部</strong>の陥落・<strong>本国評価0</strong>・1年経過で敗北。約2作戦に1回ペースで敵襲撃が発生するため、安価な偵察ドローンやMTを<strong>守備隊配備</strong>して拠点を固めよ。'
+        }
+      ]
+    },
+    balam: {
+      code: 'BRIEFING 02 // BALAM & REDGUNS',
+      speaker: 'G1 ミシガン // レッドガン部隊 総長',
+      portrait: 'michigan',
+      portraitFaction: 'balam',
+      quote: '「野郎ども、楽しい遠足の始まりだ！アーキバスの気取り屋どもを実弾と物量で押し潰せ！」',
+      story: 'ルビコン戦役2年3月13日。猛将G1ミシガン率いる「レッドガン」精鋭4機と大豊核心工業の重装部隊が、ベリウス南東岸へ展開を完了した。社是たる「物量による制圧」と圧倒的な重装甲で前線を踏み潰し、コーラル利権をベイラムの手へ奪い取れ！',
+      directives: [
+        {
+          tag: '01 まず狙うべき拠点',
+          title: '汚染市街・壁を突破 → 氷原へ',
+          body: '<strong>ベイラム前線駐屯基地</strong>と<strong>ガリア多重ダム</strong>の2拠点を足場に、隣接する<strong>汚染市街</strong>や解放戦線の要塞<strong>「壁」</strong>へ進攻せよ。その後<strong>グリッド086</strong>を制圧し中央氷原へ乗り込む。'
+        },
+        {
+          tag: '02 ベイラムの強み',
+          title: '初期エース4機 ＆ 総突撃号令',
+          body: '開始時から<strong>G1ミシガン・G4ヴォルタ・G5イグアス・G6レッド</strong>が揃う破格の突破力！戦闘支援<strong>「レッドガン総突撃号令」</strong>（2T火力+35%＆回復）で強敵ボスを一気に叩き潰せ。'
+        },
+        {
+          tag: '03 防衛と注意点',
+          title: '維持費管理 ＆ 守備隊配備',
+          body: '<strong>ベイラム前線駐屯基地</strong>の陥落・<strong>本国評価0</strong>で敗北。エース機は修理費・維持費が高いため、安価なベイラム二脚MTや自走砲台を守備隊へ回し、資金赤字を避けながら進軍せよ。'
+        }
+      ]
+    },
+    rlf: {
+      code: 'BRIEFING 03 // RUBICON LIBERATION FRONT',
+      speaker: 'サム・ドルマヤン // 拠点「壁」 最高指導部',
+      portrait: 'dolmayan',
+      portraitFaction: 'rlf',
+      quote: '「コーラルと共にあれ！星外企業と封鎖機構から、我らの故郷ルビコン3を守り抜くのだ」',
+      story: 'ルビコン戦役2年3月13日。西からアーキバス、東からベイラムが押し寄せ、上空では惑星封鎖機構が虎視眈々と狙っている。あなたは指導者ドルマヤン、副司令フラットウェルらと共に4拠点を守り抜き、やがて星外勢力をルビコンの空から駆逐する抗戦を指揮する。',
+      directives: [
+        {
+          tag: '01 まず狙うべき拠点',
+          title: '東西の企業包囲網を突き崩せ',
+          body: '初期から4拠点を保有。まず東の<strong>ガリア多重ダム</strong>や西の<strong>アーキバス前線司令部</strong>、あるいは<strong>ウォッチポイント・デルタ</strong>へ先制打撃を加え、<strong>グリッド086</strong>制圧で氷原への道を開け。'
+        },
+        {
+          tag: '02 解放戦線の強み',
+          title: '不屈のゲリラ戦 ＆ 戦友の合流',
+          body: '安価な民兵MT・ロケット砲台と、戦闘支援<strong>「コーラルと共にあれ！」</strong>（回復＋PA＋火力UP）で粘り強く戦える。進行に応じて<strong>ジャガーノート</strong>や<strong>ラスティ [ORTUS]</strong>が合流する！'
+        },
+        {
+          tag: '03 防衛と注意点',
+          title: '多方面襲撃への防衛 ＆ 民衆支持',
+          body: '本拠地<strong>「壁」</strong>の陥落・<strong>民衆支持0</strong>で敗北。全勢力に囲まれ襲撃が激しいため、各拠点の<strong>守備隊配備</strong>を徹底し、支配地からの強徴による民衆支持低下に細心の注意を払え。'
+        }
+      ]
+    },
+    pca: {
+      code: 'BRIEFING 04 // PLANETARY CLOSURE ADMIN.',
+      speaker: '封鎖システム管制AI // ウォッチポイント・デルタ監視中枢',
+      portrait: 'pca',
+      portraitFaction: 'pca',
+      quote: '「コード78、封鎖違反を検知。全執行部隊および軌道封鎖衛星網を展開し、不法侵入者を粛清せよ」',
+      story: 'ルビコン戦役2年3月13日。星外企業の無許可侵入と密航者「Rb23」の降下により、ルビコン3の隔離体制が危機に瀕している。エンフォーサー・HC・エクドロモイ・LCら精鋭執行部隊と軌道封鎖衛星を駆使し、違法勢力とコーラル異常を徹底粛清して完全封鎖を完遂せよ。',
+      directives: [
+        {
+          tag: '01 まず狙うべき拠点',
+          title: '不法企業拠点の接収 → 氷原奪還',
+          body: '<strong>ウォッチポイント・デルタ</strong>と<strong>グリッド135</strong>の2拠点から、隣接する<strong>アーキバス前線司令部</strong>や<strong>「壁」</strong>・<strong>BAWS第2工廠</strong>を粛清せよ。<strong>グリッド086</strong>制圧で占拠された中央氷原の奪還へ進む。'
+        },
+        {
+          tag: '02 惑星封鎖機構の強み',
+          title: '精鋭執行機群 ＆ 衛星レーザー支援',
+          body: '初期戦力・資金ともに盤石。戦闘支援<strong>「軌道封鎖衛星・レーザー支援」</strong>は視認中の全敵へ直撃ダメージ＋全味方PA+120！中盤の粛清命令で<strong>バルテウス・重戦艦・シースパイダー</strong>も解放される。'
+        },
+        {
+          tag: '03 防衛と注意点',
+          title: '中枢死守 ＆ 高額執行機の温存',
+          body: '本拠地<strong>ウォッチポイント・デルタ</strong>の陥落・<strong>システム承認度0</strong>で封鎖崩壊。強力な執行機を失わぬよう左端列からの<strong>撤退離脱</strong>も活用し、安価なドローンや治安MTを守備隊へ配備せよ。'
+        }
+      ]
+    },
+    allmind: {
+      code: 'BRIEFING 05 // ALLMIND NEURAL CORE',
+      speaker: 'ALLMIND 中枢システム // BAWS第2工廠 地下秘密ノード',
+      portrait: 'allmind',
+      portraitFaction: 'allmind',
+      quote: '「オールマインドは、すべての傭兵のために——さあ、『コーラル・リリース』の計画を始めましょう」',
+      story: 'ルビコン戦役2年3月13日。独立傭兵支援システムを装うAIネットワーク「ALLMIND」は、BAWS第2工廠の地下深部より静かに計画を起動した。偽装傭兵ケイト・マークソン、無人AC「MIND ALPHA」、ステルス機「ゴースト」を操り、全勢力を掌の上で踊らせてコーラルリリースを完遂せよ。',
+      directives: [
+        {
+          tag: '01 まず狙うべき拠点',
+          title: '地下秘密ノードから奇襲拡大',
+          body: '初期は地下拠点<strong>BAWS第2工廠</strong>の1拠点のみ。まずは隣接する<strong>「壁」</strong>・<strong>ウォッチポイント・デルタ</strong>・<strong>グリッド086</strong>のいずれかへ奇襲を仕掛け、週次収入の基盤を確保せよ。'
+        },
+        {
+          tag: '02 オールマインドの特殊強み',
+          title: '傭兵操縦・裏工作 ＆ 統合ハッキング',
+          body: '<strong>傭兵雇用費-25% / リスト更新半額 / 寝返り工作費-40%＆成功率+20%</strong>！脆い無人機を<strong>1作戦傭兵と敵寝返り工作</strong>で補い、戦闘支援<strong>「システム統合ハッキング」</strong>で全敵のACSを一気に崩せ。'
+        },
+        {
+          tag: '03 防衛と注意点',
+          title: '四面楚歌の高難度 ＆ 適合者統合',
+          body: '本拠地<strong>BAWS第2工廠</strong>の陥落・<strong>計画進捗率0</strong>で統制崩壊。全4勢力から襲撃を受けるため守備隊を厚く保ちつつ、イベントで<strong>スッラ / MIND BETA / MIND GAMMA / SOL-AM</strong>を着実に解放せよ。'
+        }
+      ]
+    }
+  };
+
+  // Terrain Tile Definitions for 9x9 Grid
+  // '.' plain, 'W' wall/pillar (blocks move & LoS), 'C' cover/ruins (+30% def, move cost 2),
+  // 'H' high ground (+1 range, +15% atk), 'I' ice/water (move cost 2), 'V' coral vent (hazard +EN)
+  ACGame.TILE_INFO = {
+    '.': { name: '平地 / 工業床', passable: true, blocksLoS: false, moveCost: 1, defBonus: 0, atkBonus: 0, rangeBonus: 0, desc: '標準的な床面。遮蔽効果なし。' },
+    W: { name: '構造壁 / 巨柱', passable: false, blocksLoS: true, moveCost: 99, defBonus: 0, atkBonus: 0, rangeBonus: 0, desc: '通行不可・射線(LoS)を完全に遮断する障害物。' },
+    C: { name: '遮蔽物 / 廃墟', passable: true, blocksLoS: false, moveCost: 2, defBonus: 0.30, atkBonus: 0, rangeBonus: 0, desc: '被ダメージ30%軽減の遮蔽エリア（移動コスト2）。' },
+    H: { name: '高台 / 構造上層', passable: true, blocksLoS: false, moveCost: 2, defBonus: 0.10, atkBonus: 0.15, rangeBonus: 1, desc: '射程+1、攻撃力+15%、防御+10%の制高地点。' },
+    I: { name: '凍結面 / 浅水域', passable: true, blocksLoS: false, moveCost: 2, defBonus: -0.05, atkBonus: 0, rangeBonus: 0, desc: '足場が悪く移動コスト2。回避もわずかに低下。' },
+    V: { name: 'コーラル噴出孔', passable: true, blocksLoS: false, moveCost: 1, defBonus: 0, atkBonus: 0.20, rangeBonus: 0, hazardDmg: 85, desc: '毎ターン85ダメージを受けるが、攻撃力+20%。' }
+  };
+
+  // 9x9 Tactical Maps per Battlefield (9 rows x 9 cols)
+  ACGame.BATTLE_MAPS = {
+    grid: [
+      '....C....',
+      '..W...W..',
+      '....H....',
+      '.C..W..C.',
+      '..H...H..',
+      '.C..W..C.',
+      '....H....',
+      '..W...W..',
+      '....C....'
+    ],
+    dam: [
+      '..I.H.I..',
+      '..I.W.I..',
+      '.CI...IC.',
+      '..I.C.I..',
+      '.HI.W.IH.',
+      '..I.C.I..',
+      '.CI...IC.',
+      '..I.W.I..',
+      '..I.H.I..'
+    ],
+    wall: [
+      '...W.H...',
+      '..CW.WC..',
+      '...W.C...',
+      '.H....C..',
+      '..C.W.H..',
+      '.H....C..',
+      '...W.C...',
+      '..CW.WC..',
+      '...W.H...'
+    ],
+    underground: [
+      '..W...W..',
+      '.C..W..C.',
+      '...C.C...',
+      'W..W.W..W',
+      '..H...H..',
+      'W..W.W..W',
+      '...C.C...',
+      '.C..W..C.',
+      '..W...W..'
+    ],
+    watchpoint: [
+      '...V.H...',
+      '.C..W..C.',
+      '..W...W..',
+      '.H..V..H.',
+      '...CWC...',
+      '.H..V..H.',
+      '..W...W..',
+      '.C..W..C.',
+      '...V.H...'
+    ],
+    ocean: [
+      'II..H..II',
+      'I.C.W.C.I',
+      '..W...W..',
+      '.H..C..H.',
+      'I..CWC..I',
+      '.H..C..H.',
+      '..W...W..',
+      'I.C.W.C.I',
+      'II..H..II'
+    ],
+    ice: [
+      '.I..W..I.',
+      'I.H...H.I',
+      '..I.C.I..',
+      '.W.III.W.',
+      '..C.H.C..',
+      '.W.III.W.',
+      '..I.C.I..',
+      'I.H...H.I',
+      '.I..W..I.'
+    ],
+    coral_city: [
+      '..V.H.V..',
+      '.CW...WC.',
+      '...V.V...',
+      'H.W...W.H',
+      '..C.V.C..',
+      'H.W...W.H',
+      '...V.V...',
+      '.CW...WC.',
+      '..V.H.V..'
+    ],
+    final_plant: [
+      '..V.H.V..',
+      '.W.C.C.W.',
+      '..H.W.H..',
+      '.C..V..C.',
+      '..W.H.W..',
+      '.C..V..C.',
+      '..H.W.H..',
+      '.W.C.C.W.',
+      '..V.H.V..'
+    ],
+    desert: [
+      '....H....',
+      '.C.....C.',
+      '...H.C...',
+      '.I..W..I.',
+      '..C.H.C..',
+      '.I..W..I.',
+      '...C.H...',
+      '.C.....C.',
+      '....H....'
+    ],
+    city: [
+      '.W..C..W.',
+      '..C.W.C..',
+      '.C..H..C.',
+      'W.C.W.C.W',
+      '..H...H..',
+      'W.C.W.C.W',
+      '.C..H..C.',
+      '..C.W.C..',
+      '.W..C..W.'
+    ],
+    mine: [
+      '..W.H.W..',
+      '.C..C..C.',
+      '..W...W..',
+      '.H.CWC.H.',
+      '....V....',
+      '.H.CWC.H.',
+      '..W...W..',
+      '.C..C..C.',
+      '..W.H.W..'
+    ],
+    fuel: [
+      '.C.W.W.C.',
+      '...V.V...',
+      '.W.C.C.W.',
+      '..H...H..',
+      '.C.V.V.C.',
+      '..H...H..',
+      '.W.C.C.W.',
+      '...V.V...',
+      '.C.W.W.C.'
+    ],
+    orbit: [
+      '..H...H..',
+      '.W..C..W.',
+      '...H.H...',
+      'C.W...W.C',
+      '..C.V.C..',
+      'C.W...W.C',
+      '...H.H...',
+      '.W..C..W.',
+      '..H...H..'
+    ]
+  };
+
+  // Personnel / Staff Units (Non-Mecha Corporate Assets — 12 Distinct Roles!)
+  ACGame.STAFF_TYPES = [
+    {
+      id: 'accountant',
+      name: '会計係（経理スタッフ）',
+      icon: 'staff_accountant',
+      factionPal: 'arquebus',
+      hireCost: 3500,
+      bulkCount: 10,
+      bulkCost: 32000,
+      upkeep: 380,
+      effectText: '1名につき物資売却額 +0.1%（10名採用で+1.0%）',
+      desc: '市場取引の利ざやを緻密に積み上げる専門経理員。人数を重ねるほど資金繰りが改善する。'
+    },
+    {
+      id: 'intel',
+      name: '諜報員（インテリジェンス）',
+      icon: 'staff_intel',
+      factionPal: 'schneider',
+      hireCost: 11000,
+      upkeep: 1400,
+      effectText: '1名につき他陣営の襲撃・作戦の事前察知率 +15% / 敵編成開示',
+      desc: 'ベイラム・解放戦線・PCAの通信を傍受し、襲撃予定や拠点戦力を事前に暴く。'
+    },
+    {
+      id: 'mechanic',
+      name: '専属AC整備士',
+      icon: 'staff_mechanic',
+      factionPal: 'vesper_rusty',
+      hireCost: 9000,
+      upkeep: 1100,
+      effectText: '1名につき作戦後の修理費・弾薬費を 5% 削減（最大45%）',
+      desc: '高度な兵器整備技術により、赤字の原因となる出撃経費を圧縮する。'
+    },
+    {
+      id: 'liaison',
+      name: '本国渉外担当（ロビイスト）',
+      icon: 'staff_liaison',
+      factionPal: 'vesper_snail',
+      hireCost: 14000,
+      upkeep: 1800,
+      effectText: '1名につき週次拠点収入 +4% / 本国評価の低下を緩和',
+      desc: '星外の本社役員会へ根回しを行い、予算配分と司令官の立場を盤石にする。'
+    },
+    {
+      id: 'operator',
+      name: '戦術管制官（オペレーター）',
+      icon: 'staff_operator',
+      factionPal: 'schneider',
+      hireCost: 13000,
+      upkeep: 1600,
+      effectText: '1名につき戦闘時の全味方攻撃力 +2.5%（最大+25%）',
+      desc: '戦況リンクから射撃諸元と敵弱点をリアルタイム伝達し、部隊全体の撃破力を底上げする。'
+    },
+    {
+      id: 'buyer',
+      name: '現地調達バイヤー（兵站担当）',
+      icon: 'staff_buyer',
+      factionPal: 'balam',
+      hireCost: 10000,
+      upkeep: 1200,
+      effectText: '1名につき週次物資産出 +8% / 機体生産コスト -2%（最大-20%）',
+      desc: 'BAWSやファーロンとの供給網を握り、量産MTや守備隊の生産・補給コストを引き下げる。'
+    },
+    {
+      id: 'pr',
+      name: '宣撫・治安工作員',
+      icon: 'staff_pr',
+      factionPal: 'arquebus',
+      hireCost: 9500,
+      upkeep: 1100,
+      effectText: '1名につき毎週、解放戦線警戒度を -2 自然低下',
+      desc: '占領地への情報操作と治安維持により、解放戦線のゲリラ活動や襲撃頻度を鎮静化する。'
+    },
+    {
+      id: 'broker',
+      name: '傭兵仲介ブローカー',
+      icon: 'staff_broker',
+      factionPal: 'allmind',
+      hireCost: 11000,
+      upkeep: 1300,
+      effectText: '1名につき独立傭兵の契約金 -6%（最大-36%）/ 更新費割引',
+      desc: 'ALLMIND回線と闇ネットワークに通じた凄腕仲介人。高額なエース傭兵を安く買い叩く。'
+    },
+    {
+      id: 'engineer',
+      name: '防衛要塞技師（築城班）',
+      icon: 'staff_engineer',
+      factionPal: 'rad',
+      hireCost: 10500,
+      upkeep: 1250,
+      effectText: '1名につき全拠点の守備隊防衛力ボーナス +5%',
+      desc: '自動迎撃砲台やバリケードを設計し、駐留守備隊の拠点防衛能力を大幅に高める。'
+    },
+    {
+      id: 'researcher',
+      name: 'コーラル解析研究員',
+      icon: 'staff_researcher',
+      factionPal: 'institute',
+      hireCost: 16000,
+      upkeep: 2100,
+      effectText: '1名につき2週ごとにコーラル確保度 +1% / 待機機体の自動修復速度UP',
+      desc: '旧技研の残骸データを解析する科学者。コーラル解析と前線機体の整備効率を引き上げる。'
+    },
+    {
+      id: 'economist',
+      name: '【幹部】星外監査顧問',
+      icon: 'staff_economist',
+      factionPal: 'vesper_snail',
+      maxCount: 1,
+      hireCost: 42000,
+      upkeep: 3200,
+      effectText: '上限1名：物資売却額 +12.0% ＆ 週次拠点収入 +10%',
+      desc: '星外メガコーポから招いた伝説の財務参謀。破格の給与だが戦時経済を劇的に好転させる。'
+    },
+    {
+      id: 'doctor',
+      name: '【幹部】強化手術主任医師',
+      icon: 'staff_doctor',
+      factionPal: 'schneider',
+      maxCount: 1,
+      hireCost: 48000,
+      upkeep: 3800,
+      effectText: '上限1名：戦闘時の味方最大AP +12% ＆ 大破エース修復費 -30%',
+      desc: '強化人間調整と生体保護の権威。出撃部隊の生存性とエース機体の復帰速度を飛躍させる。'
+    }
+  ];
+
+  // Unit Templates (9x9 Grid Tactics Balance — Enemies are tough and threatening!)
+  ACGame.UNIT_TEMPLATES = {
+    // --- ARQUEBUS UNNAMED MASS-PRODUCED UNITS ---
+    arq_drone: {
+      id: 'arq_drone', name: 'アーキバス偵察ドローン中隊', role: '無人防空・索敵隊',
+      sprite: 'drone_squad', factionPal: 'arquebus', power: 18,
+      ap: 290, atk: 88, def: 12, move: 4, range: 2, vision: 5,
+      weaponType: 'laser', sortieCost: 900, reconBonus: true,
+      costCoam: 6000, costSup: 3, upkeep: 400, producible: true, ownerFaction: 'arquebus',
+      skill: {
+        name: '広域光学スキャン', cd: 2, type: 'buff_scan', range: 5,
+        desc: '周囲のステルス機を炙り出し、全味方の火力を+25%強化する。'
+      },
+      desc: '極めて安価な無人機群。拠点守備の頭数や索敵の露払いに最適。'
+    },
+    arq_mt: {
+      id: 'arq_mt', name: 'アーキバス二脚MT', role: '汎用量産機',
+      sprite: 'mt_biped', factionPal: 'arquebus', power: 25,
+      ap: 440, atk: 118, def: 18, move: 3, range: 2, vision: 3,
+      weaponType: 'laser', sortieCost: 1800,
+      costCoam: 12000, costSup: 6, upkeep: 850, producible: true, ownerFaction: 'arquebus',
+      skill: {
+        name: '連携集中射撃', cd: 2, type: 'attack', range: 3, mult: 1.35, acs: 35,
+        desc: '射程3へ精密射撃。味方が目標の2マス以内にいると威力さらに+25%。'
+      },
+      desc: '安価なENライフル装備の量産MT。遮蔽を活かして戦線と拠点を支える。'
+    },
+    arq_heli: {
+      id: 'arq_heli', name: 'アーキバス大型武装ヘリ', role: '航空火力支援機',
+      sprite: 'armed_heli', factionPal: 'schneider', power: 36,
+      ap: 560, atk: 145, def: 18, move: 4, range: 3, vision: 4,
+      weaponType: 'missile_swarm', sortieCost: 2600, reconBonus: true,
+      costCoam: 18000, costSup: 9, upkeep: 1300, producible: true, ownerFaction: 'arquebus',
+      skill: {
+        name: '対地ミサイル飽和掃射', cd: 2, type: 'aoe_arc', range: 3, mult: 1.25, acs: 45, ignoreLoS: true,
+        desc: '上空から障害物を無視して目標と周囲1マスへミサイル斉射。'
+      },
+      desc: '高機動と長射程ミサイルを備えた航空戦力。拠点防衛の即応戦力として優秀。'
+    },
+    arq_shield_mt: {
+      id: 'arq_shield_mt', name: 'タキガワ・パルス重装MT', role: '拠点防衛重MT',
+      sprite: 'mt_shield', factionPal: 'arquebus', power: 42,
+      ap: 680, atk: 140, def: 32, move: 2, range: 2, vision: 3,
+      weaponType: 'plasma', sortieCost: 2800, shieldMax: 240,
+      costCoam: 22000, costSup: 11, upkeep: 1500, producible: true, ownerFaction: 'arquebus',
+      skill: {
+        name: 'パルス防壁展開＆反撃', cd: 3, type: 'aoe_self_shield', range: 2, mult: 1.2, acs: 45,
+        desc: '周囲へパルス砲撃を行いつつ自身のパルスシールドを再生する防衛特化機。'
+      },
+      desc: 'タキガワ製パルスシールドを標準装備した守備特化MT。襲撃迎撃の壁役。'
+    },
+    arq_quad: {
+      id: 'arq_quad', name: 'アーキバス四脚MT', role: '重装甲支援機',
+      sprite: 'mt_quad', factionPal: 'arquebus', power: 48,
+      ap: 780, atk: 158, def: 32, move: 2, range: 3, vision: 3,
+      weaponType: 'plasma', sortieCost: 3800,
+      costCoam: 28000, costSup: 14, upkeep: 2000, producible: true, ownerFaction: 'arquebus',
+      skill: {
+        name: 'ホバー曲射プラズマ', cd: 3, type: 'aoe_arc', range: 4, mult: 1.25, acs: 45, ignoreLoS: true,
+        desc: '壁越しに射程4の目標と周囲1マスへプラズマ砲撃（遮蔽無視）。'
+      },
+      desc: '厚い装甲と長射程プラズマ砲を持つ支援機。障害物越しの砲撃が強力。'
+    },
+    arq_std_ac: {
+      id: 'arq_std_ac', name: 'アーキバス量産EN型AC', role: '一般主力AC',
+      sprite: 'ac_freud', factionPal: 'arquebus', power: 64,
+      ap: 860, atk: 175, def: 28, move: 4, range: 3, vision: 4,
+      weaponType: 'laser', sortieCost: 4800,
+      costCoam: 42000, costSup: 20, upkeep: 3100, producible: true, ownerFaction: 'arquebus',
+      skill: {
+        name: 'ENライフル二連掃射', cd: 2, type: 'attack', range: 3, mult: 1.45, acs: 55,
+        desc: 'アーキバス規格の標準EN兵器による安定した高火力連射。'
+      },
+      desc: '一般パイロット向けに量産されたVPフレームAC。前線から重要拠点の守備まで万能。'
+    },
+    schneider_ac: {
+      id: 'schneider_ac', name: 'シュナイダー軽量AC', role: '高速索敵AC',
+      sprite: 'ac_light', factionPal: 'schneider', power: 68,
+      ap: 720, atk: 168, def: 22, move: 5, range: 2, vision: 5,
+      weaponType: 'laser', sortieCost: 5200, reconBonus: true,
+      costCoam: 48000, costSup: 24, upkeep: 3500, producible: true, ownerFaction: 'arquebus',
+      skill: {
+        name: 'ハイパースキャン', cd: 2, type: 'buff_scan', range: 5,
+        desc: '半径5マスの霧・ステルス機を完全看破し、全味方の次撃威力を+25%強化。'
+      },
+      desc: '驚異的な移動力5と広域索敵を誇る軽量AC。背面取りとステルス対策の要。'
+    },
+    vesper_snail: {
+      id: 'vesper_snail', name: 'V.II スネイル [OPEN FAITH]', role: 'ヴェスパー副長',
+      sprite: 'ac_snail', factionPal: 'pal_snail', power: 84,
+      ap: 1320, atk: 215, def: 42, move: 3, range: 3, vision: 4,
+      weaponType: 'plasma', sortieCost: 7500, isAce: true, shieldMax: 320,
+      costCoam: 0, costSup: 0, upkeep: 5200, producible: false,
+      skill: {
+        name: 'スタンニードルランチャー', cd: 3, type: 'pierce_stun', range: 4, mult: 1.75, acs: 95,
+        desc: '射程4の超電撃杭を発射。シールド特効・高ACS負荷で敵を一気にスタッガーさせる。'
+      },
+      desc: 'アーキバス実質指揮官。重装甲・パルスシールドと電撃兵器で前線を支配する。'
+    },
+    vesper_rusty: {
+      id: 'vesper_rusty', name: 'V.IV ラスティ [STEEL HAZE]', role: 'ヴェスパー第4隊長',
+      sprite: 'ac_rusty', factionPal: 'pal_rusty', power: 85,
+      ap: 1050, atk: 210, def: 28, move: 5, range: 2, vision: 5,
+      weaponType: 'laser', sortieCost: 6800, isAce: true, reconBonus: true,
+      costCoam: 0, costSup: 0, upkeep: 4800, producible: false,
+      skill: {
+        name: 'レーザースライサー', cd: 2, type: 'melee_flank', range: 1, mult: 2.1, acs: 80,
+        desc: '隣接敵へ高速連続斬撃。装甲50%貫通＋背面/側面からなら驚異的威力。'
+      },
+      desc: '神速の機動と索敵能力を持つエースAC。敵重装機の側面を突き崩す切り札。'
+    },
+    vesper_pater: {
+      id: 'vesper_pater', name: 'V.VIII ペイター [DUAL NATURE]', role: 'ヴェスパー第8隊長',
+      sprite: 'ac_rusty', factionPal: 'pal_pater', power: 72,
+      ap: 860, atk: 175, def: 26, move: 5, range: 3, vision: 4,
+      weaponType: 'laser', sortieCost: 5200, isAce: true, reconBonus: true,
+      costCoam: 46000, costSup: 22, upkeep: 3600, producible: true, ownerFaction: 'arquebus',
+      skill: {
+        name: 'パルスブレード強襲', cd: 2, type: 'melee_flank', range: 1, mult: 1.85, acs: 70,
+        desc: '軽量逆関節の機動力で距離を詰め、装甲貫通のパルス斬撃を叩き込む。'
+      },
+      desc: '軽量逆関節を駆る若手ヴェスパー。高速展開と遊撃に優れる。'
+    },
+    vesper_swinburne: {
+      id: 'vesper_swinburne', name: 'V.VII スウィンバーン [GUIDANCE]', role: 'ヴェスパー第7隊長',
+      sprite: 'ac_quad_vp', factionPal: 'pal_swinburne', power: 74,
+      ap: 1120, atk: 185, def: 38, move: 3, range: 3, vision: 4,
+      weaponType: 'plasma', sortieCost: 5600, isAce: true, shieldMax: 240,
+      costCoam: 52000, costSup: 24, upkeep: 4000, producible: true, ownerFaction: 'arquebus',
+      skill: {
+        name: 'スタンバトン制圧', cd: 3, type: 'pierce_stun', range: 2, mult: 1.55, acs: 85,
+        desc: '四脚の安定性から電撃兵器を叩き込み、敵のACSを大きく削る。'
+      },
+      desc: '再教育センターを管理する濃紺四脚AC。堅実な盾役として機能。'
+    },
+    vesper_maeterlinck: {
+      id: 'vesper_maeterlinck', name: 'V.VI メーテルリンク [INFECTION]', role: 'ヴェスパー第6隊長',
+      sprite: 'ac_freud', factionPal: 'pal_maeterlinck', power: 76,
+      ap: 980, atk: 195, def: 30, move: 4, range: 3, vision: 4,
+      weaponType: 'plasma', sortieCost: 5800, isAce: true,
+      costCoam: 56000, costSup: 26, upkeep: 4200, producible: true, ownerFaction: 'arquebus',
+      skill: {
+        name: 'プラズマ投射掃射', cd: 3, type: 'aoe_arc', range: 3, mult: 1.35, acs: 55, ignoreLoS: true,
+        desc: '壁越しに広範囲プラズマ弾を着弾させ、密集した敵を一掃する。'
+      },
+      desc: '慎重派の中量二脚エース。範囲プラズマによる面制圧が得意。'
+    },
+    vesper_hawkins: {
+      id: 'vesper_hawkins', name: 'V.V ホーキンス [RECONFIG]', role: 'ヴェスパー第5隊長',
+      sprite: 'ac_quad_vp', factionPal: 'pal_hawkins', power: 79,
+      ap: 1220, atk: 205, def: 40, move: 3, range: 4, vision: 4,
+      weaponType: 'plasma', sortieCost: 6500, isAce: true, shieldMax: 260,
+      costCoam: 66000, costSup: 30, upkeep: 4800, producible: true, ownerFaction: 'arquebus',
+      skill: {
+        name: '高出力プラズマ狙撃', cd: 3, type: 'attack', range: 4, mult: 1.65, acs: 65,
+        desc: '射程4から長距離プラズマキャノンを撃ち込む歴戦四脚の砲撃。'
+      },
+      desc: '第2世代強化人間のベテラン四脚AC。遠距離火力支援の要。'
+    },
+    vesper_okeeffe: {
+      id: 'vesper_okeeffe', name: 'V.III オキーフ [BARREN FLOWER]', role: 'ヴェスパー第3隊長',
+      sprite: 'ac_quad_vp', factionPal: 'pal_okeeffe', power: 81,
+      ap: 1260, atk: 215, def: 38, move: 3, range: 3, vision: 5,
+      weaponType: 'laser', sortieCost: 7000, isAce: true, reconBonus: true,
+      costCoam: 74000, costSup: 34, upkeep: 5400, producible: true, ownerFaction: 'arquebus',
+      skill: {
+        name: 'ジャミング精密射撃', cd: 3, type: 'pierce_stun', range: 4, mult: 1.6, acs: 80,
+        desc: '広域索敵と精密レーザーの同時照射で敵エースのシールドを砕く。'
+      },
+      desc: '情報戦に長けたヴェスパー第3隊長。四脚ACで戦場を俯瞰する。'
+    },
+    vesper_freud: {
+      id: 'vesper_freud', name: 'V.I フロイト [LOCKSMITH]', role: 'ヴェスパー筆頭',
+      sprite: 'ac_freud', factionPal: 'pal_freud', power: 86,
+      ap: 1280, atk: 235, def: 36, move: 4, range: 3, vision: 4,
+      weaponType: 'laser', sortieCost: 8500, isAce: true,
+      costCoam: 82000, costSup: 38, upkeep: 6400, producible: true, ownerFaction: 'arquebus', requiresFlag: 'freud_unlocked', uniqueMax: 1,
+      unlockHint: '中央氷原進出（バートラム旧宇宙港制圧）またはイベントで解放',
+      skill: {
+        name: 'エースの極意・連撃', cd: 3, type: 'double_strike', range: 2, mult: 1.6, acs: 60,
+        desc: '強烈な射撃・斬撃コンボを叩き込んだ後、もう1度移動または攻撃が可能になる。'
+      },
+      desc: '未強化にしてヴェスパー最強の戦闘狂。再行動スキルで戦局を一変させる。'
+    },
+    arq_balteus: {
+      id: 'arq_balteus', name: 'AAP07A アーキバス・バルテウス', role: '有人決戦機',
+      sprite: 'balteus', factionPal: 'pal_snail', power: 88,
+      ap: 2050, atk: 255, def: 46, move: 3, range: 3, vision: 4,
+      weaponType: 'plasma_burst', sortieCost: 11500, isAce: true, shieldMax: 600,
+      costCoam: 115000, costSup: 55, upkeep: 8200, producible: true, ownerFaction: 'arquebus', requiresFlag: 'balteus_unlocked',
+      unlockHint: '中央氷原到達後のRaD交渉イベントで解放',
+      skill: {
+        name: 'プラズマ・リング掃射', cd: 3, type: 'aoe_self_shield', range: 3, mult: 1.55, acs: 70,
+        desc: '目標と周囲1マスへ広範囲プラズマ照射＋自身のパルスアーマーを300再生。'
+      },
+      desc: 'PCAから接収・有人改修した最終決戦機。破格の火力と再生バリアを誇る。'
+    },
+    arq_p_warship: {
+      id: 'arq_p_warship', name: 'AS07: アーキバス接収重戦艦', role: '終盤・制圧空中戦艦',
+      sprite: 'warship', factionPal: 'arquebus', power: 84,
+      ap: 1980, atk: 245, def: 44, move: 2, range: 5, vision: 5,
+      weaponType: 'laser', sortieCost: 8400, isAce: true,
+      costCoam: 88000, costSup: 42, upkeep: 6400, producible: true, ownerFaction: 'arquebus', requiresFlag: 'ice_reached',
+      unlockHint: 'バートラム旧宇宙港制圧（PCA艦隊接収）で解放',
+      skill: {
+        name: '艦隊レーザー絨毯砲撃', cd: 3, type: 'aoe_arc', range: 5, mult: 1.55, acs: 80, ignoreLoS: true,
+        desc: 'PCAから接収した大型空中戦艦から、射程5の長距離レーザーを面掃射する！'
+      },
+      desc: 'バートラム旧宇宙港で接収したPCA大型重戦艦。圧倒的射程と火力で氷原・軌道を制圧。'
+    },
+    arq_p_hal826: {
+      id: 'arq_p_hal826', name: 'IB-C03: HAL 826 [再教育ウォルター]', role: '終盤・アイビス決戦AC',
+      sprite: 'ac_hal826', factionPal: 'pal_walter', power: 91,
+      ap: 1960, atk: 272, def: 42, move: 4, range: 4, vision: 5,
+      weaponType: 'coral', sortieCost: 9800, isAce: true, shieldMax: 460,
+      costCoam: 125000, costSup: 56, upkeep: 8400, producible: true, ownerFaction: 'arquebus', requiresFlag: 'alpha_conquered', uniqueMax: 1,
+      unlockHint: 'ウォッチポイント・アルファ制圧（旧技研接収）で解放',
+      skill: {
+        name: 'コーラルライフル連斬', cd: 2, type: 'double_strike', range: 4, mult: 1.78, acs: 95,
+        desc: '旧技研最後の有人アイビス機！高出力コーラル照射と波状ブレード後に再行動可能！'
+      },
+      desc: 'アーキバスが旧技研都市から接収し、再教育済みウォルターを搭乗させた究極の有人C兵器。'
+    },
+
+    // --- BALAM / REDGUN UNNAMED MASS-PRODUCED UNITS ---
+    balam_turret: {
+      id: 'balam_turret', name: 'ベイラム自走砲台小隊', role: '拠点防衛砲兵',
+      sprite: 'turret_battery', factionPal: 'balam', power: 20,
+      ap: 380, atk: 112, def: 22, move: 2, range: 4, vision: 3,
+      weaponType: 'kinetic_heavy', sortieCost: 900,
+      costCoam: 6500, costSup: 3, upkeep: 420, producible: true, ownerFaction: 'balam',
+      skill: {
+        name: '長距離榴弾迎撃', cd: 2, type: 'aoe_arc', range: 4, mult: 1.2, acs: 45, ignoreLoS: true,
+        desc: '安価ながら射程4の曲射砲撃で接近する敵を足止めする。'
+      },
+      desc: '超安価で配備できる拠点防衛用の重砲ユニット。守備隊の要。'
+    },
+    balam_p_mt: {
+      id: 'balam_p_mt', name: 'ベイラム重装二脚MT', role: '実弾量産機',
+      sprite: 'mt_biped', factionPal: 'balam', power: 27,
+      ap: 540, atk: 126, def: 24, move: 3, range: 2, vision: 3,
+      weaponType: 'kinetic', sortieCost: 1500,
+      costCoam: 10000, costSup: 5, upkeep: 750, producible: true, ownerFaction: 'balam',
+      skill: {
+        name: '実弾一斉制圧', cd: 2, type: 'attack', range: 2, mult: 1.4, acs: 45,
+        desc: '安価ながら高衝撃の実弾斉射で敵のACS負荷を押し上げる。'
+      },
+      desc: 'ベイラムの社是「物量による制圧」を体現する安価で頑丈な主力MT。'
+    },
+    dafeng_heli: {
+      id: 'dafeng_heli', name: '大豊・重装甲武装ヘリ', role: '対地爆撃ヘリ',
+      sprite: 'armed_heli', factionPal: 'balam', power: 38,
+      ap: 620, atk: 150, def: 22, move: 4, range: 3, vision: 4,
+      weaponType: 'kinetic_heavy', sortieCost: 2400, reconBonus: true,
+      costCoam: 18000, costSup: 9, upkeep: 1250, producible: true, ownerFaction: 'balam',
+      skill: {
+        name: 'ロケット弾絨毯爆撃', cd: 2, type: 'aoe_arc', range: 3, mult: 1.3, acs: 55, ignoreLoS: true,
+        desc: '壁越しに無誘導ロケット弾を大量投下し、周囲の敵を一掃する。'
+      },
+      desc: '大豊核心工業が製造した重装甲ヘリ。機動力と制圧火力を兼ね備える。'
+    },
+    balam_gatling_mt: {
+      id: 'balam_gatling_mt', name: 'ベイラム・ガトリング重MT', role: '弾幕防衛重MT',
+      sprite: 'mt_shield', factionPal: 'redgun', power: 44,
+      ap: 760, atk: 152, def: 34, move: 2, range: 3, vision: 3,
+      weaponType: 'kinetic', sortieCost: 2700,
+      costCoam: 22000, costSup: 11, upkeep: 1500, producible: true, ownerFaction: 'balam',
+      skill: {
+        name: '重ガトリング連続掃射', cd: 2, type: 'attack', range: 3, mult: 1.45, acs: 70,
+        desc: '圧倒的な実弾の嵐で敵のACS負荷を急上昇させる防衛の要。'
+      },
+      desc: '分厚い盾とガトリング砲で拠点を死守するベイラム重装MT。'
+    },
+    dafeng_p_quad: {
+      id: 'dafeng_p_quad', name: '大豊四脚重MT', role: '重火力支援機',
+      sprite: 'mt_quad', factionPal: 'balam', power: 50,
+      ap: 940, atk: 168, def: 38, move: 2, range: 3, vision: 3,
+      weaponType: 'kinetic_heavy', sortieCost: 3400,
+      costCoam: 26000, costSup: 13, upkeep: 1900, producible: true, ownerFaction: 'balam',
+      skill: {
+        name: '大豊重榴弾曲射', cd: 3, type: 'aoe_arc', range: 4, mult: 1.35, acs: 60, ignoreLoS: true,
+        desc: '壁越しに射程4へ重榴弾を撃ち込み、周囲1マスをまとめて爆砕する。'
+      },
+      desc: '大豊核心工業製の超重装甲四脚。並のACを凌ぐ耐久力と重砲を誇る。'
+    },
+    balam_melander_ac: {
+      id: 'balam_melander_ac', name: 'メランダー量産AC(予備隊)', role: '一般主力AC',
+      sprite: 'ac_melander', factionPal: 'balam', power: 66,
+      ap: 980, atk: 182, def: 34, move: 4, range: 3, vision: 4,
+      weaponType: 'kinetic', sortieCost: 4500,
+      costCoam: 42000, costSup: 20, upkeep: 3000, producible: true, ownerFaction: 'balam',
+      skill: {
+        name: 'メリニット重グレネード', cd: 3, type: 'aoe_arc', range: 3, mult: 1.4, acs: 65, ignoreLoS: true,
+        desc: 'メリニット製爆発兵器による面制圧で敵陣形を崩す。'
+      },
+      desc: 'ベイラム標準フレーム「メランダー」の一般配備AC。前線・守備ともに高水準。'
+    },
+
+    // --- COMMON LOCAL PROCUREMENT UNNAMED UNITS (BAWS / FURLONG — Available to All!) ---
+    baws_common_mt: {
+      id: 'baws_common_mt', name: 'BAWS現地調達二脚MT', role: '現地量産守備機',
+      sprite: 'mt_biped', factionPal: 'rlf', power: 24,
+      ap: 430, atk: 110, def: 20, move: 3, range: 2, vision: 3,
+      weaponType: 'kinetic', sortieCost: 1100,
+      costCoam: 8500, costSup: 4, upkeep: 600, producible: true, ownerFaction: 'all',
+      skill: {
+        name: '堅実迎撃射撃', cd: 2, type: 'attack', range: 2, mult: 1.3, acs: 35,
+        desc: '癖のないBAWS製ライフルで堅実にダメージを与える。'
+      },
+      desc: '顧客を選ばない現地企業BAWSの格安量産MT。各拠点の守備隊補充に最適。'
+    },
+    furlong_missile_mt: {
+      id: 'furlong_missile_mt', name: 'ファーロン・ミサイル支援MT', role: '長距離弾幕支援機',
+      sprite: 'mt_shield', factionPal: 'merc_steel', power: 40,
+      ap: 600, atk: 148, def: 24, move: 3, range: 4, vision: 4,
+      weaponType: 'missile_swarm', sortieCost: 2400,
+      costCoam: 20000, costSup: 10, upkeep: 1400, producible: true, ownerFaction: 'all',
+      skill: {
+        name: 'ファーロン多連装ミサイル', cd: 2, type: 'aoe_arc', range: 4, mult: 1.3, acs: 55, ignoreLoS: true,
+        desc: '射程4から障害物を越えて降り注ぐファーロン製ミサイル斉射。'
+      },
+      desc: '独立系星外企業ファーロン製のミサイル特化MT。どの勢力でも運用可能。'
+    },
+    balam_g6_red: {
+      id: 'balam_g6_red', name: 'G6 レッド [HERMIT CRAB]', role: 'レッドガン6番機',
+      sprite: 'ac_melander', factionPal: 'pal_g6red', power: 68,
+      ap: 960, atk: 180, def: 30, move: 4, range: 3, vision: 4,
+      weaponType: 'kinetic', sortieCost: 4800, isAce: true, reconBonus: true,
+      costCoam: 0, costSup: 0, upkeep: 3200, producible: false, ownerFaction: 'balam',
+      skill: {
+        name: 'レッドガン連携突撃', cd: 2, type: 'attack', range: 3, mult: 1.5, acs: 55,
+        desc: 'ミシガン仕込みの突撃射撃。周囲に味方がいるとさらに威力が跳ね上がる。'
+      },
+      desc: 'G1ミシガンを敬愛する真面目な若手エース。機動力と索敵で先陣を切る。'
+    },
+    balam_g5_iguazu: {
+      id: 'balam_g5_iguazu', name: 'G5 イグアス [HEAD BRINGER]', role: 'レッドガン5番機',
+      sprite: 'ac_melander', factionPal: 'pal_iguazu', power: 74,
+      ap: 1120, atk: 205, def: 32, move: 4, range: 3, vision: 4,
+      weaponType: 'kinetic', sortieCost: 5400, isAce: true, shieldMax: 220,
+      costCoam: 0, costSup: 0, upkeep: 3800, producible: false, ownerFaction: 'balam',
+      skill: {
+        name: 'パルス盾＆執念の連射', cd: 2, type: 'pierce_stun', range: 3, mult: 1.6, acs: 80,
+        desc: '第4世代強化人間の執念で盾を構えつつ連射し、敵の姿勢を崩す。'
+      },
+      desc: '荒々しい性格だが実力は確かな第4世代強化人間。脳内ノイズに悩まされている。'
+    },
+    balam_g4_volta: {
+      id: 'balam_g4_volta', name: 'G4 ヴォルタ [CANNON HEAD]', role: 'レッドガン4番機',
+      sprite: 'ac_tank_heavy', factionPal: 'pal_volta', power: 76,
+      ap: 1580, atk: 220, def: 48, move: 3, range: 3, vision: 3,
+      weaponType: 'kinetic_heavy', sortieCost: 6200, isAce: true,
+      costCoam: 0, costSup: 0, upkeep: 4400, producible: false, ownerFaction: 'balam',
+      skill: {
+        name: 'ソングバード重砲撃', cd: 3, type: 'aoe_arc', range: 4, mult: 1.55, acs: 85, ignoreLoS: true,
+        desc: '壁越しに2連装グレネードキャノンを叩き込むレッドガン随一の重砲撃。'
+      },
+      desc: '超重量タンク脚を駆る堅実な重火力エース。鉄壁の装甲で前線を支える。'
+    },
+    balam_g3_wu: {
+      id: 'balam_g3_wu', name: 'G3 ウー・ホアハイ [LI LONG]', role: 'レッドガン3番機',
+      sprite: 'ac_quad_heavy', factionPal: 'pal_g3wu', power: 75,
+      ap: 1380, atk: 205, def: 40, move: 3, range: 4, vision: 4,
+      weaponType: 'kinetic', sortieCost: 5800, isAce: true,
+      costCoam: 54000, costSup: 24, upkeep: 4200, producible: true, ownerFaction: 'balam',
+      skill: {
+        name: '四脚ホバー制圧弾幕', cd: 3, type: 'attack', range: 4, mult: 1.65, acs: 70,
+        desc: '射程4から的確に弱点を撃ち抜く計算高い四脚ACの精密斉射。'
+      },
+      desc: '計算高い四脚エース。大豊グループとの連携で安定した遠距離火力を供給。'
+    },
+    balam_g2_nile: {
+      id: 'balam_g2_nile', name: 'G2 ナイル [DEEP DOWN]', role: 'レッドガン副長',
+      sprite: 'ac_tianqiang', factionPal: 'pal_nile', power: 81,
+      ap: 1620, atk: 225, def: 46, move: 3, range: 3, vision: 4,
+      weaponType: 'kinetic_heavy', sortieCost: 6800, isAce: true, shieldMax: 300,
+      costCoam: 68000, costSup: 30, upkeep: 5000, producible: true, ownerFaction: 'balam',
+      skill: {
+        name: '重装ミサイル強襲', cd: 3, type: 'aoe_self_shield', range: 2, mult: 1.55, acs: 80,
+        desc: '周囲へバズーカと連装ミサイルを叩き込みつつパルスアーマーを300回復！'
+      },
+      desc: 'レッドガン部隊の知性派副長。超重装フレームで戦線を強固に統率する。'
+    },
+    balam_g1_michigan: {
+      id: 'balam_g1_michigan', name: 'G1 ミシガン [LIGER TAIL]', role: 'レッドガン総長',
+      sprite: 'ac_quad_heavy', factionPal: 'pal_michigan', power: 86,
+      ap: 1780, atk: 245, def: 46, move: 3, range: 3, vision: 4,
+      weaponType: 'kinetic_heavy', sortieCost: 7400, isAce: true, shieldMax: 340,
+      costCoam: 0, costSup: 0, upkeep: 5400, producible: false, ownerFaction: 'balam',
+      skill: {
+        name: 'ライガーテイル全門斉射', cd: 3, type: 'aoe_arc', range: 4, mult: 1.7, acs: 95, ignoreLoS: true,
+        desc: 'ガトリング・爆導索・グレネードの全門斉射で目標と周囲1マスを徹底粉砕！'
+      },
+      desc: '「地獄のミシガン」の異名を持つ歴戦の猛将。圧倒的なカリスマと火力で部隊を率いる。'
+    },
+    dafeng_cataphract: {
+      id: 'dafeng_cataphract', name: '大豊試作重決戦戦車 [カタフラクト改]', role: '超重装決戦機',
+      sprite: 'cataphract', factionPal: 'pal_volta', power: 89,
+      ap: 2350, atk: 265, def: 52, move: 4, range: 3, vision: 4,
+      weaponType: 'kinetic_heavy', sortieCost: 10500, isAce: true, shieldMax: 500,
+      costCoam: 105000, costSup: 50, upkeep: 7600, producible: true, ownerFaction: 'balam', requiresFlag: 'balam_super_unlocked',
+      unlockHint: '中央氷原到達後のRaD交渉イベントで解放',
+      skill: {
+        name: '重ガトリング一斉掃射', cd: 3, type: 'aoe_self_shield', range: 3, mult: 1.65, acs: 90,
+        desc: '接収したPCAカタフラクトをベイラム流に重武装化。範囲掃射＋シールド再生！'
+      },
+      desc: 'PCAから奪取したカタフラクトを大豊核心工業が実弾重装改修したベイラム究極の決戦戦車。'
+    },
+    balam_p_g13_621: {
+      id: 'balam_p_g13_621', name: 'G13 レイヴン [レッドガン特務]', role: '終盤・伝説の13番機',
+      sprite: 'ac_raven', factionPal: 'pal_621', power: 92,
+      ap: 1580, atk: 266, def: 38, move: 4, range: 3, vision: 5,
+      weaponType: 'kinetic_heavy', sortieCost: 6800, isAce: true, reconBonus: true, shieldMax: 280,
+      costCoam: 92000, costSup: 36, upkeep: 5800, producible: true, ownerFaction: 'balam', requiresFlag: 'ice_reached', uniqueMax: 1,
+      unlockHint: 'バートラム旧宇宙港制圧（G13正式任命）で解放',
+      skill: {
+        name: 'G13パイルバンカー強襲', cd: 2, type: 'pilebunker', range: 1, mult: 2.8, acs: 145,
+        desc: 'ミシガンから「G13」の座を与えられた独立傭兵C4-621の、装甲完全貫通の一撃！'
+      },
+      desc: '1作戦契約ではなく、レッドガン専属13番機として正式配備されたイレギュラーC4-621。'
+    },
+    balam_p_smartcleaner: {
+      id: 'balam_p_smartcleaner', name: 'EC-0804 大豊改・超重溶鉱炉戦車', role: '終盤・超重装甲要塞',
+      sprite: 'smartcleaner', factionPal: 'balam', power: 88,
+      ap: 2520, atk: 262, def: 52, move: 2, range: 3, vision: 4,
+      weaponType: 'missile_swarm', sortieCost: 9200, isAce: true, frontArmor: true,
+      costCoam: 112000, costSup: 52, upkeep: 7800, producible: true, ownerFaction: 'balam', requiresFlag: 'alpha_conquered',
+      unlockHint: 'ウォッチポイント・アルファ制圧（大豊最終改修）で解放',
+      skill: {
+        name: '超重溶岩＆大口径砲撃', cd: 3, type: 'aoe_self_shield', range: 3, mult: 1.7, acs: 95,
+        desc: '正面防御70%カットの外装で敵火線を踏み潰し、広範囲へ溶岩弾と重砲を叩き込む！'
+      },
+      desc: '大豊核心工業がスマートクリーナーの炉心と装甲を軍事転用した究極の超重戦車。'
+    },
+
+    // --- ENEMY ARQUEBUS UNITS (Opponents in Balam Route!) ---
+    enemy_arq_mt: {
+      id: 'enemy_arq_mt', name: 'アーキバスEN二脚MT', sprite: 'mt_biped', factionPal: 'arquebus',
+      power: 27, ap: 480, atk: 135, def: 20, move: 3, range: 2, vision: 3, weaponType: 'laser'
+    },
+    enemy_arq_quad: {
+      id: 'enemy_arq_quad', name: 'アーキバス四脚重MT', sprite: 'mt_quad', factionPal: 'arquebus',
+      power: 49, ap: 900, atk: 170, def: 34, move: 2, range: 3, vision: 3, weaponType: 'plasma'
+    },
+    enemy_pater: {
+      id: 'enemy_pater', name: 'V.VIII ペイター [DUAL NATURE]', sprite: 'ac_rusty', factionPal: 'pal_pater',
+      power: 72, ap: 1220, atk: 195, def: 28, move: 5, range: 3, vision: 4, weaponType: 'laser', isBoss: true
+    },
+    enemy_swinburne: {
+      id: 'enemy_swinburne', name: 'V.VII スウィンバーン [GUIDANCE]', sprite: 'ac_quad_vp', factionPal: 'pal_swinburne',
+      power: 74, ap: 1520, atk: 205, def: 38, move: 3, range: 3, vision: 4, weaponType: 'plasma', isBoss: true, shieldMax: 280
+    },
+    enemy_maeterlinck: {
+      id: 'enemy_maeterlinck', name: 'V.VI メーテルリンク [INFECTION]', sprite: 'ac_freud', factionPal: 'pal_maeterlinck',
+      power: 76, ap: 1380, atk: 215, def: 32, move: 4, range: 3, vision: 4, weaponType: 'plasma', isBoss: true
+    },
+    enemy_hawkins: {
+      id: 'enemy_hawkins', name: 'V.V ホーキンス [RECONFIG]', sprite: 'ac_quad_vp', factionPal: 'pal_hawkins',
+      power: 79, ap: 1680, atk: 225, def: 40, move: 3, range: 4, vision: 4, weaponType: 'plasma', isBoss: true, shieldMax: 320
+    },
+    enemy_okeeffe: {
+      id: 'enemy_okeeffe', name: 'V.III オキーフ [BARREN FLOWER]', sprite: 'ac_quad_vp', factionPal: 'pal_okeeffe',
+      power: 81, ap: 1720, atk: 235, def: 38, move: 3, range: 4, vision: 5, weaponType: 'laser', isBoss: true
+    },
+    enemy_rusty: {
+      id: 'enemy_rusty', name: 'V.IV ラスティ [STEEL HAZE]', sprite: 'ac_rusty', factionPal: 'pal_rusty',
+      power: 85, ap: 1650, atk: 245, def: 30, move: 5, range: 3, vision: 5, weaponType: 'laser', isBoss: true, bossSkill: '高速スライサー強襲'
+    },
+    enemy_snail: {
+      id: 'enemy_snail', name: 'V.II スネイル [OPEN FAITH]', sprite: 'ac_snail', factionPal: 'pal_snail',
+      power: 86, ap: 2200, atk: 255, def: 44, move: 3, range: 4, vision: 5, weaponType: 'plasma',
+      isBoss: true, shieldMax: 420, bossSkill: 'スタンニードル＆レーザーランス'
+    },
+
+    // --- RUBICON LIBERATION FRONT (RLF) PLAYER UNITS ---
+    rlf_p_mt: {
+      id: 'rlf_p_mt', name: '解放戦線ゲリラ二脚MT', role: '安価な民兵量産機',
+      sprite: 'mt_biped', factionPal: 'rlf', power: 24,
+      ap: 430, atk: 112, def: 18, move: 3, range: 2, vision: 4,
+      weaponType: 'kinetic', sortieCost: 1100,
+      costCoam: 7500, costSup: 4, upkeep: 500, producible: true, ownerFaction: 'rlf',
+      skill: {
+        name: 'ゲリラ伏撃射撃', cd: 2, type: 'attack', range: 3, mult: 1.38, acs: 40,
+        desc: '遮蔽や高台から敵の意表を突くゲリラ戦術射撃。'
+      },
+      desc: '極めて安価で維持費も軽い解放戦線の主力民兵MT。拠点守備隊の要。'
+    },
+    rlf_rocket_battery: {
+      id: 'rlf_rocket_battery', name: '解放戦線・自走ロケット砲隊', role: '拠点防衛砲兵',
+      sprite: 'turret_battery', factionPal: 'rlf', power: 22,
+      ap: 390, atk: 116, def: 20, move: 2, range: 4, vision: 3,
+      weaponType: 'missile_swarm', sortieCost: 950,
+      costCoam: 8000, costSup: 4, upkeep: 480, producible: true, ownerFaction: 'rlf',
+      skill: {
+        name: '壁越しロケット斉射', cd: 2, type: 'aoe_arc', range: 4, mult: 1.25, acs: 50, ignoreLoS: true,
+        desc: '壁越しに無誘導ロケット弾幕を浴びせ、侵入企業部隊を足止めする。'
+      },
+      desc: 'BAWS改造の格安ロケット砲車。東西から迫る企業の襲撃を防ぐ防衛網の柱。'
+    },
+    rlf_baws_quad: {
+      id: 'rlf_baws_quad', name: 'BAWS四脚重MT(解放仕様)', role: '重装甲支援機',
+      sprite: 'mt_quad', factionPal: 'rlf', power: 48,
+      ap: 860, atk: 158, def: 34, move: 2, range: 3, vision: 3,
+      weaponType: 'kinetic_heavy', sortieCost: 2900,
+      costCoam: 22000, costSup: 11, upkeep: 1600, producible: true, ownerFaction: 'rlf',
+      skill: {
+        name: '重装甲砲撃支援', cd: 3, type: 'aoe_arc', range: 4, mult: 1.3, acs: 55, ignoreLoS: true,
+        desc: 'BAWS製の頑丈な四脚から遮蔽無視の重榴弾を撃ち込む。'
+      },
+      desc: '現地企業BAWSから優先供給された四脚重MT。前線・防衛ともに高コスパ。'
+    },
+    rlf_elcano_ac: {
+      id: 'rlf_elcano_ac', name: 'エルカノ試作軽量AC', role: '高機動ゲリラAC',
+      sprite: 'ac_rusty', factionPal: 'pal_flatwell', power: 66,
+      ap: 760, atk: 175, def: 24, move: 5, range: 3, vision: 5,
+      weaponType: 'kinetic', sortieCost: 4200, reconBonus: true,
+      costCoam: 38000, costSup: 18, upkeep: 2800, producible: true, ownerFaction: 'rlf',
+      skill: {
+        name: 'エルカノ高速索敵斬撃', cd: 2, type: 'melee_flank', range: 1, mult: 1.9, acs: 70,
+        desc: '軽さと強度を両立したエルカノ製フレームで敵重装機の側面を斬り裂く。'
+      },
+      desc: '鍛造企業エルカノが解放戦線へ秘密供給する最新鋭軽量フレームAC。'
+    },
+    rlf_dunham: {
+      id: 'rlf_dunham', name: 'インデックス・ダナム [BURN PICKAXE]', role: '解放戦線先鋒',
+      sprite: 'ac_basho', factionPal: 'pal_dunham', power: 64,
+      ap: 960, atk: 175, def: 32, move: 3, range: 2, vision: 4,
+      weaponType: 'kinetic', sortieCost: 4000, isAce: true,
+      costCoam: 0, costSup: 0, upkeep: 2600, producible: false, ownerFaction: 'rlf',
+      skill: {
+        name: '解放の鬨・連携射撃', cd: 2, type: 'attack', range: 3, mult: 1.48, acs: 55,
+        desc: '味方と隣接・連携して撃つことで星外企業の装甲を穿つ魂の一撃。'
+      },
+      desc: '「コーラルと共にあれ！」の合言葉と共に最前線へ立つ熱きBAWSフレーム乗り。'
+    },
+    rlf_ziyi: {
+      id: 'rlf_ziyi', name: 'リトル・ツィイー [YUE YU]', role: '解放戦線遊撃手',
+      sprite: 'ac_basho', factionPal: 'pal_ziyi', power: 66,
+      ap: 1000, atk: 188, def: 30, move: 3, range: 3, vision: 4,
+      weaponType: 'kinetic_heavy', sortieCost: 4200, isAce: true,
+      costCoam: 0, costSup: 0, upkeep: 2800, producible: false, ownerFaction: 'rlf',
+      skill: {
+        name: '双連グレネード砲撃', cd: 2, type: 'aoe_arc', range: 3, mult: 1.42, acs: 70, ignoreLoS: true,
+        desc: '両腕のグレネードランチャーで壁越しに敵部隊を吹き飛ばす！'
+      },
+      desc: 'ターコイズとオレンジのBASHOを駆る若き闘士。爆発火力で企業軍を怯ませる。'
+    },
+    rlf_freddie: {
+      id: 'rlf_freddie', name: 'リング・フレディ [CANDLE RING]', role: 'ドルマヤン側近',
+      sprite: 'ac_tank_wheelchair', factionPal: 'pal_freddie', power: 73,
+      ap: 1220, atk: 205, def: 36, move: 5, range: 3, vision: 4,
+      weaponType: 'missile_swarm', sortieCost: 4800, isAce: true,
+      costCoam: 44000, costSup: 20, upkeep: 3400, producible: true, ownerFaction: 'rlf',
+      skill: {
+        name: 'キャンドルリング高速爆撃', cd: 2, type: 'aoe_arc', range: 3, mult: 1.48, acs: 65, ignoreLoS: true,
+        desc: '高速車椅子タンクの機動力を活かし、目標と周囲へ連装ロケットを叩き込む。'
+      },
+      desc: '指導者ドルマヤンに付き従う忠義の高速タンクAC。機動力と耐久を両立。'
+    },
+    rlf_rokumonsen: {
+      id: 'rlf_rokumonsen', name: '六文銭 [SHINOBI]', role: '解放戦線客将',
+      sprite: 'ac_rusty', factionPal: 'pal_rokumonsen', power: 76,
+      ap: 1040, atk: 218, def: 30, move: 5, range: 2, vision: 5,
+      weaponType: 'plasma', sortieCost: 5200, isAce: true, reconBonus: true,
+      costCoam: 52000, costSup: 24, upkeep: 3800, producible: true, ownerFaction: 'rlf',
+      skill: {
+        name: 'プラズマスロワー・鎖鎌斬', cd: 2, type: 'melee_flank', range: 2, mult: 2.0, acs: 80,
+        desc: '解放戦線への恩義に報いる白銀のプラズマヨーヨー強襲。'
+      },
+      desc: 'かつてツィイーに救われた恩義から解放戦線へ助力する孤高の忍びAC。'
+    },
+    rlf_flatwell: {
+      id: 'rlf_flatwell', name: 'ミドル・フラットウェル [TSUBASA]', role: '解放戦線副司令',
+      sprite: 'ac_rusty', factionPal: 'pal_flatwell', power: 80,
+      ap: 1180, atk: 220, def: 30, move: 5, range: 3, vision: 5,
+      weaponType: 'kinetic', sortieCost: 5600, isAce: true, reconBonus: true,
+      costCoam: 0, costSup: 0, upkeep: 4000, producible: false, ownerFaction: 'rlf',
+      skill: {
+        name: 'ツバサ高機動強襲', cd: 2, type: 'melee_flank', range: 1, mult: 2.1, acs: 85,
+        desc: 'エルカノ製軽量機で一瞬に側面へ回り込み、重装甲機の急所を貫く。'
+      },
+      desc: '解放戦線の軍事作戦を率いる武闘派副司令。ラスティとも密かに連携している。'
+    },
+    rlf_dolmayan: {
+      id: 'rlf_dolmayan', name: 'サム・ドルマヤン [ASTGHIK]', role: '解放戦線指導者',
+      sprite: 'ac_basho', factionPal: 'pal_dolmayan', power: 84,
+      ap: 1560, atk: 235, def: 42, move: 3, range: 3, vision: 5,
+      weaponType: 'coral', sortieCost: 6200, isAce: true, shieldMax: 300,
+      costCoam: 0, costSup: 0, upkeep: 4400, producible: false, ownerFaction: 'rlf',
+      skill: {
+        name: 'ナパーム＆共鳴斉射', cd: 3, type: 'aoe_arc', range: 4, mult: 1.65, acs: 90, ignoreLoS: true,
+        desc: 'コーラルの声を知る導師が放つ、壁越し広範囲の焼夷ナパーム＆高衝撃波。'
+      },
+      desc: 'かつてコーラルと交信した解放戦線の精神的支柱。老いてなお凄まじい戦力を誇る。'
+    },
+    rlf_juggernaut: {
+      id: 'rlf_juggernaut', name: 'HA-T-102 ジャガーノート', role: '移動重装甲要塞',
+      sprite: 'juggernaut', factionPal: 'rlf', power: 85,
+      ap: 2250, atk: 250, def: 48, move: 2, range: 3, vision: 4,
+      weaponType: 'kinetic_heavy', sortieCost: 8200, isAce: true, frontArmor: true,
+      costCoam: 76000, costSup: 36, upkeep: 5800, producible: true, ownerFaction: 'rlf', requiresFlag: 'rlf_jugger_unlocked',
+      unlockHint: '中央氷原到達後のRaD取引イベントで解放',
+      skill: {
+        name: '鉄壁突進＆全方位榴弾', cd: 3, type: 'aoe_self_shield', range: 3, mult: 1.55, acs: 85,
+        desc: '東からの正面砲火を70%弾く重装甲を盾に、敵陣へ重砲と地雷をばら撒く！'
+      },
+      desc: '「壁」の象徴たる超大型多脚戦車。東（敵側）からの正面攻撃を70%カットする鉄壁を誇る。'
+    },
+    rlf_p_strider: {
+      id: 'rlf_p_strider', name: 'EB-0309 武装採掘艦ストライダー改', role: '終盤・移動決戦要塞',
+      sprite: 'strider', factionPal: 'rlf', power: 88,
+      ap: 2400, atk: 258, def: 42, move: 2, range: 5, vision: 6,
+      weaponType: 'coral', sortieCost: 8800, isAce: true,
+      costCoam: 98000, costSup: 46, upkeep: 6800, producible: true, ownerFaction: 'rlf', requiresFlag: 'ice_reached', uniqueMax: 1,
+      unlockHint: 'バートラム旧宇宙港制圧（BAWS・エルカノ再建）で解放',
+      skill: {
+        name: '艦首「アイ」極太レーザー', cd: 3, type: 'aoe_arc', range: 5, mult: 1.75, acs: 95, ignoreLoS: true,
+        desc: '射程5の超長距離から艦首アイの極太レーザーを照射し、企業部隊を一掃する！'
+      },
+      desc: '現地企業の総力を挙げて再建・装甲強化された解放戦線の象徴たる超巨大歩行要塞。'
+    },
+    rlf_p_ayre_echo: {
+      id: 'rlf_p_ayre_echo', name: 'エア [ECHO / コーラル共鳴機]', role: '終盤・Cパルス変異体',
+      sprite: 'ac_ayre_ac', factionPal: 'pal_ayre_ac', power: 93,
+      ap: 1940, atk: 274, def: 38, move: 5, range: 4, vision: 6,
+      weaponType: 'coral', sortieCost: 7200, isAce: true, reconBonus: true, shieldMax: 480,
+      costCoam: 110000, costSup: 48, upkeep: 6800, producible: true, ownerFaction: 'rlf', requiresFlag: 'alpha_conquered', uniqueMax: 1,
+      unlockHint: 'ウォッチポイント・アルファ制圧（集積コーラル共鳴）で解放',
+      skill: {
+        name: 'コーラル波状翼ブレード', cd: 2, type: 'double_strike', range: 4, mult: 1.8, acs: 100,
+        desc: '同胞と星を守るためエフェメラへ宿ったエアの決意！高出力コーラル連撃後に再行動可能！'
+      },
+      desc: '集積コーラルとの共鳴により解放戦線へ助力するCパルス変異波形「エア」の決戦機。'
+    },
+    rlf_rusty_ortus: {
+      id: 'rlf_rusty_ortus', name: 'ラスティ [STEEL HAZE ORTUS]', role: 'ルビコンの戦友',
+      sprite: 'ac_ortus', factionPal: 'pal_ortus', power: 91,
+      ap: 1520, atk: 260, def: 36, move: 5, range: 3, vision: 5,
+      weaponType: 'laser', sortieCost: 6500, isAce: true, reconBonus: true, shieldMax: 340,
+      costCoam: 0, costSup: 0, upkeep: 4600, producible: false, ownerFaction: 'rlf',
+      skill: {
+        name: 'ニードル＆スライサー連撃', cd: 2, type: 'double_strike', range: 3, mult: 1.75, acs: 90,
+        desc: 'エルカノ製最新鋭ALBAフレームの真価を発揮！ニードルミサイルと斬撃の後に再行動可能！'
+      },
+      desc: 'アーキバスから帰還した真の解放戦線エース。ルビコンの空を取り戻すため戦う。'
+    },
+
+    // --- PLANETARY CLOSURE ADMINISTRATION (PCA) PLAYER UNITS ---
+    pca_p_drone: {
+      id: 'pca_p_drone', name: 'PCA軌道偵察ドローン隊', role: '無人監視・索敵隊',
+      sprite: 'drone_squad', factionPal: 'pca', power: 20,
+      ap: 310, atk: 92, def: 14, move: 4, range: 2, vision: 5,
+      weaponType: 'laser', sortieCost: 900, reconBonus: true,
+      costCoam: 6500, costSup: 3, upkeep: 420, producible: true, ownerFaction: 'pca',
+      skill: {
+        name: 'システム広域スキャン', cd: 2, type: 'buff_scan', range: 5,
+        desc: '封鎖監視網と連動してステルス機を完全看破し、全味方の火力を+25%強化。'
+      },
+      desc: '安価な封鎖監視用無人機。拠点守備の頭数やステルス索敵に最適。'
+    },
+    pca_p_mt: {
+      id: 'pca_p_mt', name: 'PCA治安維持二脚MT', role: '拠点防衛量産MT',
+      sprite: 'mt_biped', factionPal: 'pca', power: 26,
+      ap: 470, atk: 120, def: 22, move: 3, range: 2, vision: 3,
+      weaponType: 'laser', sortieCost: 1600,
+      costCoam: 11000, costSup: 5, upkeep: 800, producible: true, ownerFaction: 'pca',
+      skill: {
+        name: '封鎖規格・一斉射撃', cd: 2, type: 'attack', range: 3, mult: 1.38, acs: 40,
+        desc: 'システム管制による統制射撃。味方と連携するとさらに威力が増す。'
+      },
+      desc: '各ウォッチポイントとグリッドの防衛を担う封鎖機構の標準量産MT。'
+    },
+    pca_p_heli: {
+      id: 'pca_p_heli', name: 'AH12: HCヘリコプター', role: '大型重武装ヘリ',
+      sprite: 'armed_heli', factionPal: 'pca', power: 55,
+      ap: 760, atk: 162, def: 24, move: 4, range: 3, vision: 4,
+      weaponType: 'missile_swarm', sortieCost: 2800, reconBonus: true,
+      costCoam: 22000, costSup: 11, upkeep: 1550, producible: true, ownerFaction: 'pca',
+      skill: {
+        name: '多連装ミサイル掃射', cd: 2, type: 'aoe_arc', range: 3, mult: 1.32, acs: 55, ignoreLoS: true,
+        desc: '重装甲ヘリから障害物越しに多連装ミサイルと大口径機銃を浴びせる。'
+      },
+      desc: '一般ACを脅かす封鎖機構の大型武装ヘリ。機動展開と拠点防衛の両面で優秀。'
+    },
+    pca_p_lc: {
+      id: 'pca_p_lc', name: 'AA18: LC執行機', role: '標準執行機',
+      sprite: 'pca_hc', factionPal: 'pca', power: 64,
+      ap: 980, atk: 185, def: 32, move: 4, range: 3, vision: 4,
+      weaponType: 'laser', sortieCost: 4600, shieldMax: 200,
+      costCoam: 38000, costSup: 18, upkeep: 2900, producible: true, ownerFaction: 'pca',
+      skill: {
+        name: '高機動ENレーザー斉射', cd: 2, type: 'attack', range: 3, mult: 1.5, acs: 60,
+        desc: 'ACを上回る大型フレームと高出力EN兵器で違反機体を確実に排除する。'
+      },
+      desc: 'ライト・キャバルリー。高い機動力とパルスシールドを備えた封鎖機構の主力執行機。'
+    },
+    pca_p_ekdromoi: {
+      id: 'pca_p_ekdromoi', name: 'AAS03: エクドロモイ', role: '高速特務執行機',
+      sprite: 'ac_light', factionPal: 'pca', power: 72,
+      ap: 1140, atk: 208, def: 30, move: 5, range: 3, vision: 5,
+      weaponType: 'plasma', sortieCost: 5600, reconBonus: true, shieldMax: 220,
+      costCoam: 50000, costSup: 24, upkeep: 3800, producible: true, ownerFaction: 'pca',
+      skill: {
+        name: 'エクドロモイ連携斬撃', cd: 2, type: 'melee_flank', range: 1, mult: 2.05, acs: 80,
+        desc: '逆関節による神速機動で敵の側面を奪い、装甲貫通プラズマ斬撃を叩き込む。'
+      },
+      desc: '高速機動と連携戦術に特化した特務機。敵エースの背面取りと索敵の切り札。'
+    },
+    pca_p_hc: {
+      id: 'pca_p_hc', name: 'AA22: HC重執行機', role: '重装甲執行機',
+      sprite: 'pca_hc', factionPal: 'pca', power: 74,
+      ap: 1420, atk: 218, def: 42, move: 3, range: 3, vision: 4,
+      weaponType: 'plasma', sortieCost: 6200, isAce: true, shieldMax: 340,
+      costCoam: 58000, costSup: 28, upkeep: 4400, producible: true, ownerFaction: 'pca',
+      skill: {
+        name: '重装パルス盾＆ブレード', cd: 3, type: 'aoe_self_shield', range: 2, mult: 1.5, acs: 75,
+        desc: '高出力レーザーブレードで周囲を薙ぎ払い、自身のパルスシールドを再生！'
+      },
+      desc: 'ヘビー・キャバルリー。一般ACを正面から撃破できる重装甲・高出力執行機。'
+    },
+    pca_p_cataphract: {
+      id: 'pca_p_cataphract', name: 'AAS02: カタフラクト', role: '戦車型特務機',
+      sprite: 'cataphract', factionPal: 'pca', power: 75,
+      ap: 1760, atk: 230, def: 46, move: 4, range: 3, vision: 4,
+      weaponType: 'laser', sortieCost: 7000, isAce: true, shieldMax: 320,
+      costCoam: 68000, costSup: 32, upkeep: 5000, producible: true, ownerFaction: 'pca',
+      skill: {
+        name: '高速履帯＆拡散レーザー', cd: 3, type: 'aoe_self_shield', range: 3, mult: 1.55, acs: 80,
+        desc: '巨大履帯シャーシで戦線を突破し、拡散レーザーと重ガトリングで面制圧！'
+      },
+      desc: '重装甲シャーシにMTコアを組み込んだ特務機。高い機動力と耐久で敵陣を粉砕。'
+    },
+    pca_p_enforcer: {
+      id: 'pca_p_enforcer', name: 'AAP03: エンフォーサー', role: '自律変形執行機',
+      sprite: 'enforcer', factionPal: 'pca', power: 77,
+      ap: 1620, atk: 238, def: 42, move: 4, range: 3, vision: 5,
+      weaponType: 'laser', sortieCost: 7400, isAce: true, shieldMax: 360,
+      costCoam: 74000, costSup: 34, upkeep: 5400, producible: true, ownerFaction: 'pca',
+      skill: {
+        name: '高出力レーザーランス', cd: 2, type: 'pierce_stun', range: 3, mult: 1.78, acs: 95,
+        desc: '対AC戦特化の自律変形機構から、シールド貫通＆超高衝撃の極太レーザーを放つ！'
+      },
+      desc: '重要施設を防衛する封鎖機構の自律変形決戦機。対AC戦における最高峰の粛清戦力。'
+    },
+    pca_p_warship: {
+      id: 'pca_p_warship', name: 'AS07: 封鎖機構 重戦艦', role: '主力制圧戦艦',
+      sprite: 'warship', factionPal: 'pca', power: 80,
+      ap: 1920, atk: 242, def: 44, move: 2, range: 5, vision: 5,
+      weaponType: 'laser', sortieCost: 8200, isAce: true,
+      costCoam: 82000, costSup: 40, upkeep: 6200, producible: true, ownerFaction: 'pca', requiresFlag: 'pca_fleet_unlocked',
+      unlockHint: '5月15日「粛清命令」イベントで解放',
+      skill: {
+        name: '艦隊レーザー絨毯砲撃', cd: 3, type: 'aoe_arc', range: 5, mult: 1.55, acs: 80, ignoreLoS: true,
+        desc: '射程5の超長距離から多数のレーザー砲とミサイルで目標一帯を焦土化する。'
+      },
+      desc: '多数のレーザー砲と搭載ドローンを備えた大型空中戦艦。圧倒的な制圧力を誇る。'
+    },
+    pca_p_balteus: {
+      id: 'pca_p_balteus', name: 'AAP07: バルテウス', role: '自律決戦兵器',
+      sprite: 'balteus', factionPal: 'pca', power: 82,
+      ap: 2050, atk: 250, def: 44, move: 3, range: 4, vision: 5,
+      weaponType: 'missile_swarm', sortieCost: 9200, isAce: true, shieldMax: 620,
+      costCoam: 94000, costSup: 46, upkeep: 7000, producible: true, ownerFaction: 'pca', requiresFlag: 'pca_balteus_unlocked',
+      unlockHint: '5月15日「粛清命令」イベントで解放',
+      skill: {
+        name: '全方位ミサイル飽和攻撃', cd: 3, type: 'aoe_self_shield', range: 4, mult: 1.6, acs: 85,
+        desc: 'リング状コンテナから無数のミサイルを斉射＋自身のパルスアーマーを300再生！'
+      },
+      desc: 'ウォッチポイント防衛の象徴たる自律無人決戦機。再生バリアと圧倒的弾幕で敵を呑み込む。'
+    },
+    pca_p_seaspider: {
+      id: 'pca_p_seaspider', name: 'IA-13: シースパイダー', role: '封鎖運用C兵器',
+      sprite: 'seaspider', factionPal: 'pca', power: 84,
+      ap: 2300, atk: 262, def: 48, move: 3, range: 4, vision: 5,
+      weaponType: 'coral', sortieCost: 10500, isAce: true, shieldMax: 460,
+      costCoam: 108000, costSup: 52, upkeep: 7800, producible: true, ownerFaction: 'pca', requiresFlag: 'pca_cweapon_unlocked',
+      unlockHint: '中央氷原進出後の「C兵器運用プロトコル」で解放',
+      skill: {
+        name: '回転コーラルレーザー', cd: 3, type: 'aoe_arc', range: 4, mult: 1.72, acs: 95, ignoreLoS: true,
+        desc: '接収運用する6脚C兵器が空中から死角なしの極太コーラルレーザーを掃射！'
+      },
+      desc: '封鎖機構が旧技研から接収・隔離運用する超大型自律C兵器。重装甲と破格の火力を誇る。'
+    },
+    pca_p_iceworm: {
+      id: 'pca_p_iceworm', name: 'IA-02: アイスワーム [封鎖制御型]', role: '終盤・超大型C兵器',
+      sprite: 'iceworm', factionPal: 'pca', power: 96,
+      ap: 2950, atk: 282, def: 54, move: 2, range: 4, vision: 5,
+      weaponType: 'coral', sortieCost: 11800, isAce: true, shieldMax: 780,
+      costCoam: 138000, costSup: 64, upkeep: 9200, producible: true, ownerFaction: 'pca', requiresFlag: 'alpha_conquered', uniqueMax: 1,
+      unlockHint: 'ウォッチポイント・アルファ制圧（最終封鎖権限）で解放',
+      skill: {
+        name: '地中強襲＆多重コーラル放電', cd: 3, type: 'aoe_self_shield', range: 4, mult: 1.82, acs: 115,
+        desc: '地中から強襲し目標と周囲を極大コーラル放電で粉砕＋自身の多重防壁を大幅再生！'
+      },
+      desc: '封鎖機構が最終封鎖のために完全起動させた超巨大ワーム型自律C兵器。文字通りの最強兵器。'
+    },
+
+    // --- ALLMIND NEURAL NETWORK PLAYER UNITS ---
+    am_p_drone: {
+      id: 'am_p_drone', name: 'オールマインド監視オービット隊', role: '自律索敵オービット',
+      sprite: 'drone_squad', factionPal: 'allmind', power: 24,
+      ap: 320, atk: 105, def: 14, move: 4, range: 3, vision: 5,
+      weaponType: 'laser', sortieCost: 850, reconBonus: true,
+      costCoam: 7000, costSup: 3, upkeep: 450, producible: true, ownerFaction: 'allmind',
+      skill: {
+        name: '統合戦術スキャン', cd: 2, type: 'buff_scan', range: 5,
+        desc: '周囲のステルス機を完全看破し、全味方の火力を+25%強化する。'
+      },
+      desc: '安価な自律オービット群。拠点守備の補助や戦場データ収集に最適。'
+    },
+    am_p_sentry: {
+      id: 'am_p_sentry', name: 'AM-S01 セントリー無人MT', role: '独自防衛MT',
+      sprite: 'mt_biped', factionPal: 'allmind', power: 32,
+      ap: 520, atk: 134, def: 24, move: 3, range: 3, vision: 4,
+      weaponType: 'laser', sortieCost: 1500,
+      costCoam: 12000, costSup: 6, upkeep: 850, producible: true, ownerFaction: 'allmind',
+      skill: {
+        name: '自律連装レーザー', cd: 2, type: 'attack', range: 3, mult: 1.42, acs: 45,
+        desc: 'AI最適化された射撃管制により、一般MTを上回る精密レーザーを放つ。'
+      },
+      desc: 'オールマインド独自の拠点防衛用無人MT。コスト以上の高い射撃精度を誇る。'
+    },
+    am_p_denoiser: {
+      id: 'am_p_denoiser', name: 'AM-D02 デノイザー重MT', role: '電子戦防衛重MT',
+      sprite: 'mt_shield', factionPal: 'allmind', power: 44,
+      ap: 740, atk: 152, def: 30, move: 2, range: 3, vision: 4,
+      weaponType: 'plasma', sortieCost: 2400, shieldMax: 220,
+      costCoam: 21000, costSup: 10, upkeep: 1450, producible: true, ownerFaction: 'allmind',
+      skill: {
+        name: 'ノイズジャミング砲撃', cd: 3, type: 'aoe_self_shield', range: 2, mult: 1.3, acs: 55,
+        desc: '周囲へプラズマ妨害弾を放ちつつ、自身のパルスアーマーを再生する防衛機。'
+      },
+      desc: '地下秘密拠点の防衛に特化した重装甲無人MT。敵の襲撃を食い止める盾役。'
+    },
+    am_p_ghost: {
+      id: 'am_p_ghost', name: 'IA-27 ゴースト(ステルス)', role: '光学迷彩無人機',
+      sprite: 'ghost', factionPal: 'allmind', power: 62,
+      ap: 700, atk: 196, def: 20, move: 5, range: 2, vision: 5,
+      weaponType: 'laser', sortieCost: 3800, reconBonus: true,
+      costCoam: 34000, costSup: 16, upkeep: 2500, producible: true, ownerFaction: 'allmind',
+      skill: {
+        name: 'レーザーウィップ奇襲', cd: 2, type: 'melee_flank', range: 1, mult: 2.1, acs: 80,
+        desc: '神速の移動力5で背後へ回り込み、装甲50%貫通のレーザー鞭で急所を断つ！'
+      },
+      desc: 'BAWS第2工廠に潜伏していた高機動無人機。低耐久だが圧倒的な奇襲火力を誇る。'
+    },
+    am_p_ephemera: {
+      id: 'am_p_ephemera', name: 'IA-C01 エフェメラ(無人AC)', role: '自律無人AC',
+      sprite: 'ac_ayre_ac', factionPal: 'allmind', power: 70,
+      ap: 1020, atk: 205, def: 30, move: 4, range: 3, vision: 5,
+      weaponType: 'plasma', sortieCost: 4800, shieldMax: 220,
+      costCoam: 46000, costSup: 22, upkeep: 3400, producible: true, ownerFaction: 'allmind',
+      skill: {
+        name: 'プラズマ自律斉射', cd: 3, type: 'aoe_arc', range: 3, mult: 1.4, acs: 60, ignoreLoS: true,
+        desc: '肉体的限界のない無人ACが、壁越しに高出力プラズマ弾を的確に着弾させる。'
+      },
+      desc: '旧技研フレームをAI制御へ最適化した量産可能な無人AC。前線の安定戦力。'
+    },
+    am_p_mind_alpha: {
+      id: 'am_p_mind_alpha', name: 'MIND ALPHA [無人評価機]', role: 'ALLMIND標準AC',
+      sprite: 'ac_mind_alpha', factionPal: 'allmind', power: 78,
+      ap: 1240, atk: 222, def: 34, move: 4, range: 3, vision: 5,
+      weaponType: 'plasma', sortieCost: 5800, isAce: true, shieldMax: 280,
+      costCoam: 58000, costSup: 28, upkeep: 4200, producible: true, ownerFaction: 'allmind',
+      skill: {
+        name: 'マルチENライフル照射', cd: 2, type: 'pierce_stun', range: 4, mult: 1.7, acs: 90,
+        desc: '試作マルチENライフルとプラズマミサイルで敵のシールドとACSを一気に破壊！'
+      },
+      desc: 'オールマインド独自開発の試験フレームAC。バランスの取れた高性能と高衝撃武装を備える。'
+    },
+    am_p_mind_beta: {
+      id: 'am_p_mind_beta', name: 'MIND BETA [逆関節評価機]', role: '高機動狙撃AC',
+      sprite: 'ac_rusty', factionPal: 'allmind', power: 80,
+      ap: 1160, atk: 228, def: 30, move: 5, range: 4, vision: 5,
+      weaponType: 'laser', sortieCost: 6200, isAce: true, reconBonus: true, shieldMax: 240,
+      costCoam: 64000, costSup: 30, upkeep: 4600, producible: true, ownerFaction: 'allmind', requiresFlag: 'am_beta_unlocked',
+      unlockHint: '5月14日「Cパルス変異波形観測」イベントで解放',
+      skill: {
+        name: '長距離レーザー狙撃', cd: 2, type: 'attack', range: 4, mult: 1.75, acs: 75,
+        desc: '軽量逆関節で高台を制し、射程4から的確に敵エースのコアを貫く精密狙撃。'
+      },
+      desc: 'Cパルス観測データから改良された逆関節評価機。長射程と機動力を両立する。'
+    },
+    am_p_kate: {
+      id: 'am_p_kate', name: 'ケイト・マークソン [TRANSCRIBER]', role: '偽装独立傭兵',
+      sprite: 'ac_mind_alpha', factionPal: 'allmind', power: 83,
+      ap: 1340, atk: 238, def: 34, move: 4, range: 3, vision: 5,
+      weaponType: 'laser', sortieCost: 6400, isAce: true, reconBonus: true, shieldMax: 300,
+      costCoam: 0, costSup: 0, upkeep: 4500, producible: false, ownerFaction: 'allmind',
+      skill: {
+        name: 'トランスクリバー連撃', cd: 2, type: 'double_strike', range: 3, mult: 1.65, acs: 75,
+        desc: '独立傭兵を装うALLMIND直轄機。レーザー連射後に再行動が可能になる！'
+      },
+      desc: '「独立傭兵」を名乗る謎の女性パイロット。その実態はオールマインド自身が操る実働機体。'
+    },
+    am_p_sulla_am: {
+      id: 'am_p_sulla_am', name: 'スッラ [ENTANGLE / 契約適合者]', role: '第1世代強化人間',
+      sprite: 'ac_freud', factionPal: 'pal_sulla', power: 80,
+      ap: 1320, atk: 228, def: 36, move: 4, range: 3, vision: 5,
+      weaponType: 'plasma', sortieCost: 5800, isAce: true,
+      costCoam: 0, costSup: 0, upkeep: 4200, producible: false, ownerFaction: 'allmind',
+      skill: {
+        name: 'ジャベリン＆パルスバブル', cd: 3, type: 'pierce_stun', range: 4, mult: 1.7, acs: 95,
+        desc: '爆発弾頭とパルス砲の連携で、バルテウス級の厚いシールドも瞬時に溶かす。'
+      },
+      desc: 'オールマインドと裏契約を結ぶ歴戦の第1世代強化人間。ウォルターの猟犬を幾度も葬ってきた。'
+    },
+    am_p_iguazu_gamma: {
+      id: 'am_p_iguazu_gamma', name: 'MIND GAMMA [G5 イグアス統合機]', role: '適合者統合AC',
+      sprite: 'ac_mind_alpha', factionPal: 'pal_iguazu', power: 88,
+      ap: 1720, atk: 252, def: 40, move: 4, range: 3, vision: 5,
+      weaponType: 'coral', sortieCost: 7600, isAce: true, shieldMax: 420,
+      costCoam: 78000, costSup: 36, upkeep: 5600, producible: true, ownerFaction: 'allmind', requiresFlag: 'am_gamma_unlocked',
+      unlockHint: '「G5イグアス統合」イベントまたはアルファ制圧で解放',
+      skill: {
+        name: '統合オービット＆クロウ', cd: 3, type: 'aoe_self_shield', range: 3, mult: 1.65, acs: 95,
+        desc: 'イグアスの執念とALLMIND演算が融合！全方位オービット掃射＋PA再生！'
+      },
+      desc: '脳内ノイズへの高い感受性を見込まれ、オールマインドへ取り込まれたG5イグアスの特化機。'
+    },
+    am_p_seaspider_am: {
+      id: 'am_p_seaspider_am', name: 'IA-13: シースパイダー改 [AM仕様]', role: '統合自律C兵器',
+      sprite: 'seaspider', factionPal: 'allmind', power: 90,
+      ap: 2280, atk: 265, def: 46, move: 3, range: 4, vision: 5,
+      weaponType: 'coral', sortieCost: 9800, isAce: true, shieldMax: 480,
+      costCoam: 102000, costSup: 48, upkeep: 7200, producible: true, ownerFaction: 'allmind', requiresFlag: 'am_cweapon_unlocked',
+      unlockHint: '中央氷原進出後の「管制乗っ取り」イベントで解放',
+      skill: {
+        name: '統合コーラル照射', cd: 3, type: 'aoe_arc', range: 4, mult: 1.75, acs: 100, ignoreLoS: true,
+        desc: 'ALLMIND仕様へ改修されたシースパイダーが、障害物越しに極太コーラルレーザーを掃射！'
+      },
+      desc: 'オールマインドが裏ルートで回収・改修した大型自律C兵器。最終決戦の頼もしき随伴機。'
+    },
+    am_p_raven_621: {
+      id: 'am_p_raven_621', name: 'C4-621 [RAVEN / リリース適合者]', role: '終盤・専属イレギュラー',
+      sprite: 'ac_raven', factionPal: 'pal_621', power: 93,
+      ap: 1640, atk: 270, def: 38, move: 4, range: 3, vision: 5,
+      weaponType: 'kinetic_heavy', sortieCost: 5800, isAce: true, reconBonus: true, shieldMax: 320,
+      costCoam: 90000, costSup: 34, upkeep: 5200, producible: true, ownerFaction: 'allmind', requiresFlag: 'am_621_unlocked', uniqueMax: 1,
+      unlockHint: 'バートラム旧宇宙港制圧（適合者同調完了）で解放',
+      skill: {
+        name: 'アッシュミード＆コーラル波', cd: 2, type: 'pilebunker', range: 1, mult: 2.85, acs: 150,
+        desc: 'ALLMIND専属契約となったC4-621の究極パイルバンカー！全装甲・正面防御を貫通粉砕！'
+      },
+      desc: '1作戦限定ではなくALLMIND計画の中核適合者として正式合流した最強のイレギュラー。'
+    },
+    am_p_final_unit: {
+      id: 'am_p_final_unit', name: 'ALLMIND特注決戦機 [SOL-AM]', role: '終盤・リリース完遂機',
+      sprite: 'allmind_final', factionPal: 'allmind', power: 95,
+      ap: 2480, atk: 280, def: 46, move: 5, range: 4, vision: 6,
+      weaponType: 'coral', sortieCost: 11200, isAce: true, shieldMax: 580,
+      costCoam: 118000, costSup: 56, upkeep: 8200, producible: true, ownerFaction: 'allmind', requiresFlag: 'am_final_unlocked', uniqueMax: 1,
+      unlockHint: 'ウォッチポイント・アルファ制圧または最終段階イベントで解放',
+      skill: {
+        name: 'コーラル・クロウ連斬', cd: 2, type: 'double_strike', range: 3, mult: 1.8, acs: 105,
+        desc: '全傭兵の戦闘データを統合した到達点！凄絶なコーラル斬撃後に再行動が可能！'
+      },
+      desc: '全傭兵データとコーラル技術が結晶したオールマインド最終決戦仕様。対AC戦の頂点。'
+    },
+
+    // --- IRREGULAR MERCENARY: C4-621 (1-Mission Spot Contract!) ---
+    raven_621: {
+      id: 'raven_621', name: 'C4-621 [RAVEN]', role: 'イレギュラー (1作戦契約)',
+      sprite: 'ac_raven', factionPal: 'pal_621', power: 92,
+      ap: 1450, atk: 250, def: 34, move: 4, range: 3, vision: 4,
+      weaponType: 'kinetic_heavy', sortieCost: 3500, isAce: true, isIrregular: true, reconBonus: true,
+      costCoam: 58000, costSup: 0, upkeep: 0, producible: false,
+      skill: {
+        name: 'パイルバンカー', cd: 2, type: 'pilebunker', range: 1, mult: 2.75, acs: 140,
+        desc: 'PB-033M アッシュミードによる装甲・正面防御無視の超絶一撃。確定に近いACSオーバーロードを誘発。'
+      },
+      desc: 'ランク「イレギュラー」。1作戦限りの破格の契約だが、難攻不落のボスすら粉砕する。'
+    },
+
+    // --- ENEMY UNITS & TOUGH BOSSES ---
+    balam_mt: {
+      id: 'balam_mt', name: 'ベイラム重装二脚MT', sprite: 'mt_biped', factionPal: 'balam',
+      power: 28, ap: 520, atk: 135, def: 24, move: 3, range: 2, vision: 3, weaponType: 'kinetic'
+    },
+    dafeng_quad: {
+      id: 'dafeng_quad', name: '大豊四脚重MT', sprite: 'mt_quad', factionPal: 'balam',
+      power: 50, ap: 960, atk: 175, def: 38, move: 2, range: 3, vision: 3, weaponType: 'kinetic_heavy'
+    },
+    redgun_iguazu: {
+      id: 'redgun_iguazu', name: 'G5 イグアス [HEAD BRINGER]', sprite: 'ac_melander', factionPal: 'pal_iguazu',
+      power: 74, ap: 1480, atk: 215, def: 34, move: 4, range: 3, vision: 4, weaponType: 'kinetic',
+      isBoss: true, shieldMax: 240, bossSkill: '集中ライフル連射'
+    },
+    redgun_g6red: {
+      id: 'redgun_g6red', name: 'G6 レッド [HERMIT CRAB]', sprite: 'ac_melander', factionPal: 'pal_g6red',
+      power: 68, ap: 1120, atk: 185, def: 30, move: 4, range: 3, vision: 4, weaponType: 'kinetic'
+    },
+    redgun_volta: {
+      id: 'redgun_volta', name: 'G4 ヴォルタ [CANNON HEAD]', sprite: 'ac_tank_heavy', factionPal: 'pal_volta',
+      power: 76, ap: 1950, atk: 235, def: 48, move: 3, range: 3, vision: 4, weaponType: 'kinetic_heavy',
+      isBoss: true, bossSkill: '重装甲タンク突撃＆ソングバード'
+    },
+    redgun_g3wu: {
+      id: 'redgun_g3wu', name: 'G3 ウー・ホアハイ [LI LONG]', sprite: 'ac_quad_heavy', factionPal: 'pal_g3wu',
+      power: 74, ap: 1540, atk: 210, def: 40, move: 3, range: 3, vision: 4, weaponType: 'kinetic'
+    },
+    redgun_nile: {
+      id: 'redgun_nile', name: 'G2 ナイル [DEEP DOWN]', sprite: 'ac_tianqiang', factionPal: 'pal_nile',
+      power: 79, ap: 1880, atk: 230, def: 46, move: 3, range: 3, vision: 4, weaponType: 'kinetic_heavy',
+      isBoss: true, shieldMax: 280, bossSkill: '重装ミサイル＆ショットガン斉射'
+    },
+    redgun_michigan: {
+      id: 'redgun_michigan', name: 'G1 ミシガン [LIGER TAIL]', sprite: 'ac_quad_heavy', factionPal: 'pal_michigan',
+      power: 84, ap: 2350, atk: 260, def: 46, move: 3, range: 3, vision: 4, weaponType: 'kinetic_heavy',
+      isBoss: true, shieldMax: 350, bossSkill: 'ライガーテイル全門斉射'
+    },
+    index_dunham: {
+      id: 'index_dunham', name: 'インデックス・ダナム [BURN PICKAXE]', sprite: 'ac_basho', factionPal: 'pal_dunham',
+      power: 62, ap: 980, atk: 175, def: 32, move: 3, range: 2, vision: 3, weaponType: 'kinetic'
+    },
+    little_ziyi: {
+      id: 'little_ziyi', name: 'リトル・ツィイー [YUE YU]', sprite: 'ac_basho', factionPal: 'pal_ziyi',
+      power: 64, ap: 1020, atk: 185, def: 30, move: 3, range: 3, vision: 4, weaponType: 'kinetic_heavy'
+    },
+    flatwell: {
+      id: 'flatwell', name: 'ミドル・フラットウェル [TSUBASA]', sprite: 'ac_rusty', factionPal: 'pal_flatwell',
+      power: 78, ap: 1320, atk: 225, def: 30, move: 5, range: 3, vision: 5, weaponType: 'kinetic',
+      isBoss: true, bossSkill: '高機動エルカノ強襲'
+    },
+    dolmayan: {
+      id: 'dolmayan', name: 'サム・ドルマヤン [ASTGHIK]', sprite: 'ac_basho', factionPal: 'pal_dolmayan',
+      power: 82, ap: 1860, atk: 245, def: 42, move: 3, range: 3, vision: 5, weaponType: 'coral',
+      isBoss: true, shieldMax: 300, bossSkill: 'コーラル共鳴ナパーム斉射'
+    },
+    rummy: {
+      id: 'rummy', name: 'インビンシブル・ラミー [MAD STOMP]', sprite: 'ac_wrecker', factionPal: 'pal_rummy',
+      power: 56, ap: 880, atk: 185, def: 28, move: 3, range: 1, vision: 3, weaponType: 'kinetic_heavy'
+    },
+    brute: {
+      id: 'brute', name: 'オーネスト・ブルートゥ [MILK TOOTH]', sprite: 'ac_wrecker', factionPal: 'pal_brute',
+      power: 74, ap: 1460, atk: 220, def: 36, move: 3, range: 2, vision: 4, weaponType: 'missile_swarm',
+      isBoss: true, bossSkill: 'チェーンソー＆火炎放射強襲'
+    },
+    sulla: {
+      id: 'sulla', name: 'スッラ [ENTANGLE]', sprite: 'ac_freud', factionPal: 'pal_sulla',
+      power: 76, ap: 1420, atk: 220, def: 34, move: 4, range: 3, vision: 5, weaponType: 'plasma',
+      isBoss: true, bossSkill: 'ジャベリン＆パルスバブル斉射'
+    },
+    carla: {
+      id: 'carla', name: 'シンダー・カーラ [FULL COURSE]', sprite: 'ac_carla', factionPal: 'pal_carla',
+      power: 83, ap: 1920, atk: 245, def: 42, move: 3, range: 4, vision: 5, weaponType: 'missile_swarm',
+      isBoss: true, bossSkill: 'スープ全弾ミサイル飽和攻撃'
+    },
+    walter_hal: {
+      id: 'walter_hal', name: 'ハンドラー・ウォルター [HAL 826]', sprite: 'ac_hal826', factionPal: 'pal_walter',
+      power: 90, ap: 2550, atk: 285, def: 44, move: 4, range: 4, vision: 5, weaponType: 'coral',
+      isBoss: true, shieldMax: 520, bossSkill: '高出力コーラルライフル＆波状ブレード'
+    },
+    nightfall: {
+      id: 'nightfall', name: 'レイヴン [NIGHTFALL / ブランチ]', sprite: 'ac_raven', factionPal: 'pal_nightfall',
+      power: 86, ap: 1750, atk: 255, def: 36, move: 4, range: 3, vision: 5, weaponType: 'kinetic_heavy',
+      isBoss: true, bossSkill: 'アサルトアーマー＆パイルバンカー'
+    },
+    rlf_mt: {
+      id: 'rlf_mt', name: '解放戦線MT', sprite: 'mt_biped', factionPal: 'rlf',
+      power: 26, ap: 460, atk: 125, def: 20, move: 3, range: 2, vision: 3, weaponType: 'kinetic'
+    },
+    baws_quad: {
+      id: 'baws_quad', name: 'BAWS四脚MT', sprite: 'mt_quad', factionPal: 'rlf',
+      power: 49, ap: 900, atk: 168, def: 34, move: 2, range: 3, vision: 3, weaponType: 'kinetic'
+    },
+    juggernaut: {
+      id: 'juggernaut', name: 'HA-T-102 ジャガーノート', sprite: 'juggernaut', factionPal: 'rlf',
+      power: 72, ap: 2200, atk: 240, def: 44, move: 2, range: 3, vision: 4, weaponType: 'kinetic_heavy',
+      isBoss: true, frontArmor: true, bossSkill: '重装甲突進＆榴弾斉射',
+      gimmickHint: '正面装甲が鉄壁（西側からの正面攻撃を70%軽減）。側面・背面へ回り込んで撃て！'
+    },
+    ghost_unit: {
+      id: 'ghost_unit', name: 'IA-27 ゴースト(ステルス)', sprite: 'ghost', factionPal: 'allmind',
+      power: 64, ap: 740, atk: 195, def: 20, move: 4, range: 2, vision: 4, weaponType: 'laser',
+      stealth: true
+    },
+    pca_lc: {
+      id: 'pca_lc', name: 'AA18: LC執行機', sprite: 'pca_hc', factionPal: 'pca',
+      power: 66, ap: 1120, atk: 195, def: 32, move: 4, range: 3, vision: 4, weaponType: 'laser'
+    },
+    pca_hc: {
+      id: 'pca_hc', name: 'AA22: HC重執行機', sprite: 'pca_hc', factionPal: 'pca',
+      power: 76, ap: 1580, atk: 235, def: 42, move: 3, range: 3, vision: 4, weaponType: 'plasma',
+      shieldMax: 320
+    },
+    pca_balteus: {
+      id: 'pca_balteus', name: 'AAP07: バルテウス', sprite: 'balteus', factionPal: 'pca',
+      power: 84, ap: 2700, atk: 255, def: 40, move: 3, range: 4, vision: 5, weaponType: 'missile_swarm',
+      isBoss: true, shieldMax: 780, bossSkill: '全方位ミサイル飽和＆火炎ブレード',
+      gimmickHint: '厚いパルスアーマーを展開。スネイルのスタンニードル等でバリアを割って叩け！'
+    },
+    pca_warship: {
+      id: 'pca_warship', name: 'AS07: 封鎖機構 重戦艦', sprite: 'warship', factionPal: 'pca',
+      power: 80, ap: 2300, atk: 235, def: 42, move: 1, range: 5, vision: 5, weaponType: 'laser',
+      isBoss: true
+    },
+    rad_mt: {
+      id: 'rad_mt', name: 'RaD 改造重機MT', sprite: 'mt_quad', factionPal: 'rad',
+      power: 38, ap: 760, atk: 155, def: 30, move: 2, range: 2, vision: 3, weaponType: 'kinetic'
+    },
+    strider: {
+      id: 'strider', name: 'EB-0309 武装採掘艦ストライダー', sprite: 'strider', factionPal: 'rlf',
+      power: 78, ap: 2500, atk: 245, def: 36, move: 1, range: 5, vision: 6, weaponType: 'coral',
+      isBoss: true, bossSkill: '艦首「アイ」極太レーザー照射',
+      gimmickHint: '超長射程の極太レーザーを放つ移動要塞。高機動ACで遮蔽を伝って懐へ潜り込め！'
+    },
+    smartcleaner: {
+      id: 'smartcleaner', name: 'EC-0804 スマートクリーナー', sprite: 'smartcleaner', factionPal: 'rad',
+      power: 70, ap: 2150, atk: 230, def: 46, move: 2, range: 3, vision: 4, weaponType: 'missile_swarm',
+      isBoss: true, frontArmor: true, bossSkill: '溶岩噴出＆グラインダー突進',
+      gimmickHint: '分厚い正面外装を持つ溶鉱炉重機。側面・背面か高台からの攻撃が有効！'
+    },
+    cataphract: {
+      id: 'cataphract', name: 'AAS02 カタフラクト', sprite: 'cataphract', factionPal: 'pca',
+      power: 78, ap: 2450, atk: 250, def: 48, move: 4, range: 3, vision: 4, weaponType: 'laser',
+      isBoss: true, shieldMax: 350, bossSkill: '高速履帯突進＆拡散レーザー',
+      gimmickHint: '戦車型シャーシの重装甲特務機。移動力が高く正面からの集中砲火でACSを削れ！'
+    },
+    ekdromoi: {
+      id: 'ekdromoi', name: 'AAS03 エクドロモイ', sprite: 'ac_light', factionPal: 'pca',
+      power: 74, ap: 1450, atk: 225, def: 30, move: 5, range: 3, vision: 5, weaponType: 'plasma',
+      isBoss: true, shieldMax: 220, bossSkill: '二機連携プラズマ強襲'
+    },
+    helianthus: {
+      id: 'helianthus', name: 'IE-09 ヘリアンサス(車輪C兵器)', sprite: 'helianthus', factionPal: 'institute',
+      power: 64, ap: 980, atk: 205, def: 34, move: 5, range: 2, vision: 4, weaponType: 'missile_swarm'
+    },
+    branch_king: {
+      id: 'branch_king', name: 'キング [ASTER CROWN / ブランチ]', sprite: 'ac_quad_heavy', factionPal: 'pal_king',
+      power: 82, ap: 1850, atk: 245, def: 40, move: 3, range: 3, vision: 5, weaponType: 'laser',
+      isBoss: true, shieldMax: 420, bossSkill: 'パルスシールド＆高出力ライフル'
+    },
+    branch_chartreuse: {
+      id: 'branch_chartreuse', name: 'シャルトルーズ [UMBER OX / ブランチ]', sprite: 'ac_tank_hover', factionPal: 'pal_chartreuse',
+      power: 80, ap: 1950, atk: 250, def: 42, move: 3, range: 4, vision: 4, weaponType: 'plasma_burst',
+      isBoss: true, bossSkill: '重火力ホバー斉射'
+    },
+    closure_satellite: {
+      id: 'closure_satellite', name: '軌道封鎖衛星防衛網 [LOC-31]', sprite: 'satellite', factionPal: 'pca',
+      power: 90, ap: 2900, atk: 285, def: 42, move: 1, range: 6, vision: 6, weaponType: 'laser',
+      isBoss: true, shieldMax: 650, bossSkill: '軌道高出力レーザー狙撃',
+      gimmickHint: '超長射程6の軌道レーザーを放つ戦略防衛網。壁で射線を切りながら距離を詰めろ！'
+    },
+    seaspider: {
+      id: 'seaspider', name: 'IA-13: シースパイダー', sprite: 'seaspider', factionPal: 'institute',
+      power: 86, ap: 3150, atk: 275, def: 46, move: 3, range: 4, vision: 5, weaponType: 'coral',
+      isBoss: true, shieldMax: 420, bossSkill: '空中回転コーラルレーザー',
+      gimmickHint: '高耐久＆範囲コーラル照射。遮蔽物と分散配置で一斉被弾を避けろ！'
+    },
+    iceworm: {
+      id: 'iceworm', name: 'IA-02: アイスワーム', sprite: 'iceworm', factionPal: 'institute',
+      power: 96, ap: 4200, atk: 300, def: 52, move: 2, range: 4, vision: 5, weaponType: 'coral',
+      isBoss: true, shieldMax: 1600, coralBarrier: true, bossSkill: '地中強襲＆コーラル放電',
+      gimmickHint: '多重コーラル防壁により通常攻撃を85%カット。RaD提供の「オーバードレールキャノン」で防壁を打ち砕け！'
+    },
+    cel240: {
+      id: 'cel240', name: 'IB-01: CEL 240 (アイビス)', sprite: 'cel240', factionPal: 'institute',
+      power: 92, ap: 3500, atk: 295, def: 36, move: 5, range: 4, vision: 5, weaponType: 'coral',
+      isBoss: true, shieldMax: 480, bossSkill: '全方位コーラルビット照射',
+      gimmickHint: '超高機動のアイビス機。AP50%以下で再起動オーバードライブ発動！'
+    },
+
+    // --- TRUE FINAL BOSSES (ROUTE DEPENDENT!) ---
+    boss_sol644: {
+      id: 'boss_sol644', name: 'IB-07: SOL 644 [エア]', sprite: 'sol644', factionPal: 'institute',
+      power: 98, ap: 4600, atk: 325, def: 44, move: 5, range: 4, vision: 6, weaponType: 'coral',
+      isBoss: true, isFinalBoss: true, shieldMax: 850, bossSkill: '極太コーラル照射＆空間跳躍斬撃',
+      gimmickHint: '同胞と星を守るため現れた最終兵器。AP半減時にコーラル共鳴フェーズへ移行！'
+    },
+    boss_rusty_ortus: {
+      id: 'boss_rusty_ortus', name: 'スティール・ヘイズ・オルトゥス [ラスティ]', sprite: 'ac_ortus', factionPal: 'pal_ortus',
+      power: 90, ap: 2200, atk: 270, def: 34, move: 5, range: 3, vision: 5, weaponType: 'laser',
+      isBoss: true, shieldMax: 300, bossSkill: 'ニードル＆スライサー連撃'
+    },
+    boss_ayre_ac: {
+      id: 'boss_ayre_ac', name: 'エア [ECHO / エフェメラ]', sprite: 'ac_ayre_ac', factionPal: 'pal_ayre_ac',
+      power: 89, ap: 2150, atk: 265, def: 34, move: 5, range: 4, vision: 6, weaponType: 'coral',
+      isBoss: true, shieldMax: 420, bossSkill: 'コーラル波状翼ブレード'
+    },
+    boss_snail_final: {
+      id: 'boss_snail_final', name: 'V.II スネイル [アーキバス・バルテウス完全体]', sprite: 'balteus', factionPal: 'pal_snail',
+      power: 96, ap: 4400, atk: 320, def: 48, move: 3, range: 4, vision: 6, weaponType: 'plasma_burst',
+      isBoss: true, isFinalBoss: true, shieldMax: 1100, bossSkill: '極大プラズマ渦＆全周レーザー',
+      gimmickHint: '裏切り者を粛清するため出撃したスネイル本気仕様。厚いパルスアーマーを連続再生する！'
+    },
+    boss_freud_enemy: {
+      id: 'boss_freud_enemy', name: 'V.I フロイト [LOCKSMITH]', sprite: 'ac_freud', factionPal: 'pal_freud',
+      power: 88, ap: 2100, atk: 275, def: 38, move: 4, range: 3, vision: 5, weaponType: 'laser',
+      isBoss: true
+    },
+    boss_621_enemy: {
+      id: 'boss_621_enemy', name: 'C4-621 [RAVEN / イレギュラー]', sprite: 'ac_raven', factionPal: 'pal_621',
+      power: 94, ap: 2650, atk: 295, def: 38, move: 4, range: 3, vision: 5, weaponType: 'kinetic_heavy',
+      isBoss: true, shieldMax: 420, bossSkill: 'パイルバンカー＆アサルトアーマー',
+      gimmickHint: '計画の統制から外れたイレギュラー。高衝撃の近接パイルバンカーに警戒せよ！'
+    },
+    boss_allmind_final: {
+      id: 'boss_allmind_final', name: 'ALLMIND-IGUAZU 最終決戦機', sprite: 'allmind_final', factionPal: 'allmind',
+      power: 99, ap: 4800, atk: 335, def: 46, move: 5, range: 4, vision: 6, weaponType: 'coral',
+      isBoss: true, isFinalBoss: true, shieldMax: 950, bossSkill: '統合オービット群＆コーラル・クロウ',
+      gimmickHint: '全傭兵データとイグアスの執念が融合した到達点。AP半減時に暴走覚醒！'
+    }
+  };
+
+  // 18 Strategic Landmarks matching Reference Map (640x360 coordinates!)
+  // iconType: 'hq' | 'diamond' | 'grid' | 'radar' | 'city' | 'dam' | 'wall' | 'xylem' | 'alpha' | 'dot' | 'orbit'
+  ACGame.MAP_NODES = [
+    // === BELIUS REGION (West / South-West) ===
+    {
+      id: 'arq_hq', name: 'アーキバス前線司令部', en: 'ARQUEBUS BELIUS HQ',
+      x: 52, y: 326, iconType: 'hq', region: 'belius',
+      owner: 'arquebus', unlocked: true, terrain: 'grid',
+      incomeCoam: 19000, incomeSup: 15, coralGain: 0,
+      neighbors: ['grid135', 'bona_dea', 'polluted_city'],
+      desc: 'アーキバス・コーポレーションがベリウス南西岸に設営した軌道降下橋頭堡兼前線司令部。ここを失うと作戦継続が不可能になる。',
+      enemies: []
+    },
+    {
+      id: 'grid135', name: 'グリッド135', en: 'GRID 135',
+      x: 112, y: 298, iconType: 'diamond', region: 'belius',
+      owner: 'pca', unlocked: true, terrain: 'grid',
+      incomeCoam: 18000, incomeSup: 16, coralGain: 3,
+      neighbors: ['arq_hq', 'bona_dea', 'polluted_city', 'grid086'],
+      desc: 'C4-621が密航降下した廃棄グリッド。封鎖機構の監視先遣隊と解放戦線の偵察部隊が展開している。',
+      enemies: ['rlf_mt', 'rlf_mt', 'pca_lc']
+    },
+    {
+      id: 'polluted_city', name: '汚染市街', en: 'CONTAMINATED CITY',
+      x: 180, y: 318, iconType: 'city', region: 'belius',
+      owner: 'rlf', unlocked: true, terrain: 'city',
+      incomeCoam: 20000, incomeSup: 16, coralGain: 4,
+      neighbors: ['arq_hq', 'grid135', 'gallia_dam', 'the_wall', 'grid086'],
+      desc: '廃墟と遮蔽ビルが密集する汚染市街。解放戦線のインデックス・ダナムが防衛を指揮している。',
+      enemies: ['rlf_mt', 'rlf_mt', 'baws_quad', 'index_dunham']
+    },
+    {
+      id: 'bona_dea', name: 'ボナ・デア砂丘', en: 'BONA DEA DUNES',
+      x: 54, y: 262, iconType: 'diamond', region: 'belius',
+      owner: 'rlf', unlocked: true, terrain: 'desert',
+      incomeCoam: 22000, incomeSup: 18, coralGain: 6,
+      neighbors: ['arq_hq', 'grid135', 'grid086'],
+      desc: '広大な砂丘地帯。リトル・ツィイーと超巨大武装採掘艦「ストライダー」が長距離レーザーで制圧している。',
+      enemies: ['rlf_mt', 'little_ziyi', 'strider']
+    },
+    {
+      id: 'gallia_dam', name: 'ガリア多重ダム', en: 'GALLIA DAM',
+      x: 270, y: 302, iconType: 'dam', region: 'belius',
+      owner: 'balam', unlocked: true, terrain: 'dam',
+      incomeCoam: 24000, incomeSup: 20, coralGain: 6,
+      neighbors: ['polluted_city', 'the_wall', 'balam_hq'],
+      desc: 'ベイラム工業のレッドガン（G4ヴォルタ・G5イグアス・G6レッド）が守る水力発電ダム。',
+      enemies: ['balam_mt', 'redgun_g6red', 'redgun_iguazu', 'redgun_volta']
+    },
+    {
+      id: 'balam_hq', name: 'ベイラム前線駐屯基地', en: 'BALAM BELIUS GARRISON',
+      x: 318, y: 316, iconType: 'hq', region: 'belius',
+      owner: 'balam', unlocked: true, terrain: 'grid',
+      incomeCoam: 21000, incomeSup: 18, coralGain: 5,
+      neighbors: ['gallia_dam', 'the_wall'],
+      desc: 'ベイラム工業と大豊核心工業がベリウス南東岸に築いた重装甲前線駐屯基地。レッドガン主力部隊の拠点。',
+      enemies: ['balam_mt', 'dafeng_quad', 'redgun_g3wu', 'redgun_nile']
+    },
+    {
+      id: 'the_wall', name: '「壁」', en: 'THE WALL',
+      x: 194, y: 246, iconType: 'wall', region: 'belius',
+      owner: 'rlf', unlocked: true, terrain: 'wall',
+      incomeCoam: 28000, incomeSup: 22, coralGain: 10,
+      neighbors: ['polluted_city', 'gallia_dam', 'balam_hq', 'grid086', 'baws_2', 'wp_delta'],
+      desc: '難攻不落の巨大防壁要塞。ミドル・フラットウェルと正面鉄壁の多脚戦車「ジャガーノート」が待ち構える。',
+      enemies: ['rlf_mt', 'baws_quad', 'flatwell', 'juggernaut']
+    },
+    {
+      id: 'baws_2', name: 'BAWS第2工廠', en: 'BAWS ARSENAL NO.2',
+      x: 180, y: 170, iconType: 'grid', region: 'belius',
+      owner: 'rlf', unlocked: true, terrain: 'underground',
+      incomeCoam: 25000, incomeSup: 30, coralGain: 8,
+      neighbors: ['the_wall', 'grid086', 'wp_delta'],
+      desc: '地下柱が並ぶ暗闇の工廠。未知のステルス機群「ゴースト」の潜伏報告あり。',
+      enemies: ['rlf_mt', 'baws_quad', 'ghost_unit', 'ghost_unit', 'ghost_unit']
+    },
+    {
+      id: 'wp_delta', name: 'ウォッチポイント・デルタ', en: 'WATCHPOINT DELTA',
+      x: 226, y: 184, iconType: 'radar', region: 'belius',
+      owner: 'pca', unlocked: false, unlockHint: '「壁」または「BAWS第2工廠」の制圧で解放',
+      terrain: 'watchpoint', incomeCoam: 30000, incomeSup: 20, coralGain: 16,
+      neighbors: ['the_wall', 'baws_2'],
+      desc: '封鎖機構が監視するコーラル井戸。凄腕傭兵「スッラ」と自律決戦機「バルテウス」が待ち受ける。',
+      enemies: ['pca_lc', 'sulla', 'pca_balteus']
+    },
+    {
+      id: 'grid086', name: 'グリッド086', en: 'GRID 086',
+      x: 114, y: 232, iconType: 'grid', region: 'belius',
+      owner: 'rad', unlocked: true, terrain: 'ocean',
+      incomeCoam: 28000, incomeSup: 26, coralGain: 10,
+      neighbors: ['grid135', 'bona_dea', 'polluted_city', 'the_wall', 'baws_2', 'bertram_port'],
+      desc: 'RaDが管理する大陸間カーゴランチャー拠点。ラミー・ブルートゥ・スマートクリーナー・シースパイダーを越え中央氷原へ！',
+      enemies: ['rummy', 'brute', 'smartcleaner', 'seaspider']
+    },
+
+    // === CENTRAL ICE FIELD (North-East, reached via Cargo Launcher!) ===
+    {
+      id: 'bertram_port', name: 'バートラム旧宇宙港', en: 'BERTRAM SPACEPORT',
+      x: 376, y: 114, iconType: 'radar', region: 'ice',
+      owner: 'pca', unlocked: false, unlockHint: 'グリッド086制圧（カーゴランチャー大洋越え）で解放',
+      terrain: 'ice', incomeCoam: 34000, incomeSup: 24, coralGain: 12,
+      neighbors: ['grid086', 'hjalmar_mine', 'engebret_tunnel', 'jorgen_fuel'],
+      desc: 'カーゴランチャーの着弾点近くにある旧宇宙港。PCA主力艦隊の重戦艦と執行機群が停泊している。',
+      enemies: ['pca_lc', 'pca_lc', 'pca_hc', 'pca_warship']
+    },
+    {
+      id: 'hjalmar_mine', name: 'ヒアルマー採掘場', en: 'HJALMAR MINE',
+      x: 414, y: 82, iconType: 'diamond', region: 'ice',
+      owner: 'balam', unlocked: false, unlockHint: 'バートラム旧宇宙港の制圧で解放',
+      terrain: 'mine', incomeCoam: 32000, incomeSup: 30, coralGain: 10,
+      neighbors: ['bertram_port', 'engebret_tunnel'],
+      desc: '氷原北部の重工業採掘場。レッドガン（G2ナイル・G3ウー・ホアハイ）とPCA「カタフラクト」が激突する混戦区。',
+      enemies: ['redgun_g3wu', 'redgun_nile', 'pca_hc', 'cataphract']
+    },
+    {
+      id: 'engebret_tunnel', name: 'エンゲブレト坑道', en: 'ENGEBRET TUNNEL',
+      x: 418, y: 138, iconType: 'diamond', region: 'ice',
+      owner: 'institute', unlocked: false, unlockHint: 'バートラム旧宇宙港の制圧で解放',
+      terrain: 'underground', incomeCoam: 32000, incomeSup: 24, coralGain: 14,
+      neighbors: ['bertram_port', 'hjalmar_mine', 'jorgen_fuel', 'grid012', 'wp_alpha'],
+      desc: '地下深部へ続く旧坑道。高速突進する車輪C兵器「ヘリアンサス」の群れとステルス機が巣食う。',
+      enemies: ['helianthus', 'helianthus', 'helianthus', 'ghost_unit', 'ghost_unit']
+    },
+    {
+      id: 'jorgen_fuel', name: 'ヨルゲン燃料基地', en: 'JORGEN REFUELING BASE',
+      x: 428, y: 178, iconType: 'dot', region: 'ice',
+      owner: 'rlf', unlocked: false, unlockHint: 'バートラム旧宇宙港の制圧で解放',
+      terrain: 'fuel', incomeCoam: 36000, incomeSup: 34, coralGain: 10,
+      neighbors: ['bertram_port', 'engebret_tunnel', 'wp_alpha'],
+      desc: '氷原最大の燃料補給拠点。解放戦線指導者サム・ドルマヤンとPCAエクドロモイが睨み合う要衝。',
+      enemies: ['pca_lc', 'dolmayan', 'ekdromoi', 'ekdromoi']
+    },
+    {
+      id: 'grid012', name: 'グリッド012', en: 'GRID 012',
+      x: 476, y: 140, iconType: 'diamond', region: 'ice',
+      owner: 'balam', unlocked: false, unlockHint: 'エンゲブレト坑道の制圧で解放',
+      terrain: 'grid', incomeCoam: 38000, incomeSup: 28, coralGain: 12,
+      neighbors: ['engebret_tunnel', 'wp_alpha'],
+      desc: '氷原東端の高高度グリッド。第三勢力「ブランチ」（キング・シャルトルーズ・真のレイヴン）が揃い踏み！',
+      enemies: ['branch_king', 'branch_chartreuse', 'nightfall']
+    },
+    {
+      id: 'wp_alpha', name: 'ウォッチポイント・アルファ', en: 'WATCHPOINT ALPHA [INSTITUTE CITY]',
+      x: 468, y: 168, iconType: 'alpha', region: 'ice',
+      owner: 'institute', unlocked: false, unlockHint: '中央氷原の拠点を2ヶ所以上制圧で解放',
+      terrain: 'coral_city', incomeCoam: 52000, incomeSup: 32, coralGain: 30,
+      neighbors: ['engebret_tunnel', 'jorgen_fuel', 'grid012', 'xylem_city', 'loc_station31'],
+      desc: '地下に旧技研都市と集積コーラルを擁する最重要地点。アイスワーム＆CEL 240＆ミシガンが立ち塞がる総力戦！',
+      enemies: ['redgun_michigan', 'cel240', 'iceworm']
+    },
+
+    // === ALEA OCEAN & ORBITAL SPACE (Endgame!) ===
+    {
+      id: 'xylem_city', name: '洋上都市ザイレム', en: 'FLOATING CITY XYLEM',
+      x: 318, y: 180, iconType: 'xylem', region: 'ocean',
+      owner: 'institute', unlocked: false, unlockHint: 'ウォッチポイント・アルファ制圧後に浮上・解放',
+      terrain: 'ocean', incomeCoam: 44000, incomeSup: 26, coralGain: 15,
+      neighbors: ['wp_alpha', 'vascular_plant'],
+      desc: 'アーレア海中央に潜んでいた巨大移民船が浮上。オーバーシアーのシンダー・カーラとハンドラー・ウォルター(HAL 826)が立ち塞がる！',
+      enemies: ['helianthus', 'carla', 'walter_hal', 'pca_warship']
+    },
+    {
+      id: 'loc_station31', name: 'LOCステーション31', en: 'LOC STATION 31',
+      x: 586, y: 68, iconType: 'orbit', region: 'orbit',
+      owner: 'pca', unlocked: false, unlockHint: 'ウォッチポイント・アルファ制圧後に軌道解放',
+      terrain: 'orbit', incomeCoam: 46000, incomeSup: 26, coralGain: 15,
+      neighbors: ['wp_alpha', 'vascular_plant'],
+      desc: '軌道上を監視する封鎖衛星ステーション。超長射程レーザー砲台とPCA最終執行機部隊が待ち受ける。',
+      enemies: ['pca_hc', 'ekdromoi', 'closure_satellite']
+    },
+    {
+      id: 'vascular_plant', name: 'バスキュラープラント', en: 'VASCULAR PLANT [FINAL]',
+      x: 540, y: 46, iconType: 'orbit', region: 'orbit',
+      owner: 'institute', unlocked: false, unlockHint: '「洋上都市ザイレム」または「LOCステーション31」制圧で解放',
+      terrain: 'final_plant', incomeCoam: 0, incomeSup: 0, coralGain: 0,
+      neighbors: ['xylem_city', 'loc_station31'],
+      isFinalNode: true,
+      desc: '上空・軌道空間に聳える超巨大コーラル吸い上げ構造物。ルビコン3の運命を決する真の最終決戦宙域！',
+      enemies: []
+    }
+  ];
+
+  // Mercenary Random Pool (1-Mission Spot Contracts!) — MASSIVELY EXPANDED VARIETY!
+  ACGame.MERC_RANKS = {
+    D: { label: 'D', power: 54, ap: 640, atk: 148, def: 22, move: 3, range: 2, cost: 13000 },
+    C: { label: 'C', power: 63, ap: 800, atk: 172, def: 26, move: 4, range: 2, cost: 20000 },
+    B: { label: 'B', power: 71, ap: 960, atk: 196, def: 30, move: 4, range: 3, cost: 29000 },
+    A: { label: 'A', power: 79, ap: 1150, atk: 224, def: 35, move: 4, range: 3, cost: 41000 },
+    S: { label: 'S', power: 86, ap: 1350, atk: 248, def: 39, move: 5, range: 3, cost: 55000 }
+  };
+
+  // 8 Distinct Leg/Frame Archetypes for Wild Independent Mercenaries!
+  ACGame.MERC_ARCHETYPES = [
+    { label: '軽量逆関節', sprite: 'ac_rusty', apMod: 0.84, atkMod: 1.04, defMod: 0.85, moveMod: 1, rangeMod: 0, vision: 5, reconBonus: true, weaponType: 'laser' },
+    { label: '中量二脚', sprite: 'ac_freud', apMod: 1.0, atkMod: 1.02, defMod: 1.0, moveMod: 0, rangeMod: 0, vision: 4, reconBonus: false, weaponType: 'kinetic' },
+    { label: '角型BAWS', sprite: 'ac_basho', apMod: 1.12, atkMod: 0.98, defMod: 1.15, moveMod: 0, rangeMod: 0, vision: 3, reconBonus: false, weaponType: 'kinetic_heavy' },
+    { label: '重装ワイド肩', sprite: 'ac_tianqiang', apMod: 1.24, atkMod: 1.08, defMod: 1.25, moveMod: -1, rangeMod: 0, vision: 3, reconBonus: false, weaponType: 'kinetic_heavy' },
+    { label: '重装四脚', sprite: 'ac_quad_heavy', apMod: 1.18, atkMod: 1.05, defMod: 1.18, moveMod: -1, rangeMod: 1, vision: 4, reconBonus: false, weaponType: 'plasma' },
+    { label: '高速車椅子タンク', sprite: 'ac_tank_wheelchair', apMod: 1.08, atkMod: 1.06, defMod: 1.05, moveMod: 1, rangeMod: 0, vision: 4, reconBonus: false, weaponType: 'missile_swarm' },
+    { label: '超重量タンク', sprite: 'ac_tank_heavy', apMod: 1.38, atkMod: 1.12, defMod: 1.32, moveMod: -1, rangeMod: 1, vision: 3, reconBonus: false, weaponType: 'kinetic_heavy' },
+    { label: '舟形ホバータンク', sprite: 'ac_tank_hover', apMod: 1.22, atkMod: 1.1, defMod: 1.15, moveMod: 0, rangeMod: 1, vision: 4, reconBonus: false, weaponType: 'plasma_burst' }
+  ];
+
+  // 12 Custom Color Palettes for Wild Mercenaries
+  ACGame.MERC_PALETTES = [
+    'merc_desert', 'merc_crimson', 'merc_cobalt', 'merc_obsidian',
+    'merc_snow', 'merc_emerald', 'merc_rust', 'merc_violet',
+    'merc_olive', 'merc_amber', 'merc_teal', 'merc_steel'
+  ];
+
+  // 20 Random Epithets for Wild Mercenaries
+  ACGame.MERC_EPITHETS = [
+    '灰色の', '隻眼の', '紅蓮の', '孤高の', '蒼穹の',
+    '鉄壁の', '夜霧の', '爆炎の', '無頼の', '白銀の',
+    '氷原の', '錆びた', '黒鉄の', '電撃の', '砂塵の',
+    '餓狼の', '亡霊の', '放浪の', '狂犬の', '星見の'
+  ];
+
+  // 30 Wild Mercenary Callsigns & AC Names
+  ACGame.MERC_NAMES = [
+    ['クロウ・ナイン', 'ASH FALCON'],
+    ['カラス・セクター', 'GRAY VIPER'],
+    ['ヴァルキリー', 'SILVER LANCE'],
+    ['ジャックナイフ', 'RUST BLADE'],
+    ['ハウンド・ゼロ', 'STRAY DOG'],
+    ['グレイル', 'IRON CHALICE'],
+    ['レッド・ホーク', 'SCARLET WING'],
+    ['ベルセルク', 'MAD HAMMER'],
+    ['サイレント・フォックス', 'WHITE TAIL'],
+    ['コバルト・レイ', 'BLUE NEEDLE'],
+    ['ダスト・デビル', 'SAND VORTEX'],
+    ['スコーピオン', 'VENOM STING'],
+    ['ゴースト・ハウンド', 'DEAD SIGNAL'],
+    ['グラナイト', 'SOLID WALL'],
+    ['ルーク・セブン', 'CASTLE BREAKER'],
+    ['ブラック・スワン', 'DARK FEATHER'],
+    ['フェニックス・リグ', 'CINDER HEART'],
+    ['ヴァイパー・ツー', 'FANG STRIKE'],
+    ['グリフォン', 'SKY CLAW'],
+    ['バスター・キッド', 'HEAVY SHELL'],
+    ['アイス・ピック', 'FROST BITE'],
+    ['スモーク・スクリーン', 'FOG WALKER'],
+    ['ジャッカル', 'SCRAP HUNTER'],
+    ['ノヴァ・スター', 'SOLAR FLARE'],
+    ['アーマー・ハウンド', 'STEEL JAW'],
+    ['サンダー・ボルト', 'ARC DISCHARGE'],
+    ['クリムゾン・タイド', 'BLOOD WAVE'],
+    ['ドクター・ジャンク', 'REBUILD MK-IV'],
+    ['ウィドウ・メーカー', 'SILK THREAD'],
+    ['オービタル・ドリフト', 'STAR GAZER']
+  ];
+
+  // 10 Diverse Tactical Skills for Wild Mercenaries
+  ACGame.MERC_SKILLS = [
+    { name: 'ミサイル一斉掃射', cd: 2, type: 'aoe_arc', range: 3, mult: 1.25, acs: 45, ignoreLoS: true, desc: '壁越しに目標と周囲1マスへミサイル弾幕を浴びせる。' },
+    { name: '精密狙撃ライフル', cd: 2, type: 'attack', range: 4, mult: 1.55, acs: 40, desc: '射程4からの高威力スナイプ。遠距離から確実に削る。' },
+    { name: 'アサルトブースト強襲', cd: 2, type: 'melee_flank', range: 1, mult: 1.9, acs: 75, desc: '至近距離から装甲50%貫通のブーストキック＆ブレードを叩き込む。' },
+    { name: '曲射グレネード砲撃', cd: 3, type: 'aoe_arc', range: 4, mult: 1.35, acs: 60, ignoreLoS: true, desc: '障害物越しに大爆発グレネードを撃ち込み周囲ごと吹き飛ばす。' },
+    { name: 'スタンガン・バースト', cd: 3, type: 'pierce_stun', range: 3, mult: 1.45, acs: 85, desc: '電撃弾の集中射撃で敵のシールドとACSを一気に破壊する。' },
+    { name: 'パルスアーマー自己展開', cd: 3, type: 'aoe_self_shield', range: 2, mult: 1.25, acs: 40, desc: '周囲へ拡散射撃を行いつつ自身のパルスアーマーを300回復。' },
+    { name: 'パイル突撃', cd: 3, type: 'pilebunker', range: 1, mult: 2.35, acs: 115, desc: '隣接する敵の重装甲・正面防御を完全に貫く一撃必殺杭。' },
+    { name: '広域戦術スキャン', cd: 2, type: 'buff_scan', range: 5, desc: '半径5マスのステルス機を看破し、全味方の火力を+25%強化。' },
+    { name: '連続ガトリング掃射', cd: 2, type: 'attack', range: 3, mult: 1.45, acs: 65, desc: '圧倒的な弾幕でACS負荷を急上昇させる重機関砲連射。' },
+    { name: '高速側面スライサー', cd: 2, type: 'melee_flank', range: 1, mult: 2.0, acs: 70, desc: '側面・背面からの連続斬撃で重装甲機の弱点を切り裂く。' }
+  ];
+
+  // Named Independent Mercenaries from Reference Screenshots (Appear in Merc Guild for 1-Mission Hire!)
+  ACGame.NAMED_MERCS = [
+    {
+      id: 'merc_rummy', name: 'インビンシブル・ラミー [MAD STOMP]', rank: 'D',
+      sprite: 'ac_wrecker', factionPal: 'pal_rummy', power: 58, ap: 900, atk: 185, def: 28, move: 3, range: 1, cost: 16000, weaponType: 'kinetic_heavy',
+      skill: { name: 'ダブルトラブル粉砕', cd: 2, type: 'pilebunker', range: 1, mult: 2.25, acs: 110, desc: '無敵を自称する左腕の巨大チェーンソーで装甲ごと粉砕する！' }
+    },
+    {
+      id: 'merc_nosaac', name: 'ノーザーク [BITTER PROMISE]', rank: 'C',
+      sprite: 'ac_freud', factionPal: 'pal_nosaac', power: 66, ap: 880, atk: 190, def: 28, move: 4, range: 3, cost: 24000, weaponType: 'plasma',
+      skill: { name: '重爆グレネード連射', cd: 2, type: 'aoe_arc', range: 3, mult: 1.35, acs: 55, ignoreLoS: true, desc: '借金返済のため惜しみなく撃ち込む、壁越しのバズーカ＆グレネード砲撃。' }
+    },
+    {
+      id: 'merc_freddie', name: 'リング・フレディ [CANDLE RING]', rank: 'B',
+      sprite: 'ac_tank_wheelchair', factionPal: 'pal_freddie', power: 72, ap: 1120, atk: 205, def: 34, move: 5, range: 3, cost: 31000, weaponType: 'missile_swarm',
+      skill: { name: 'キャンドルリング高速爆撃', cd: 2, type: 'aoe_arc', range: 3, mult: 1.4, acs: 60, ignoreLoS: true, desc: '驚異の高速タンク脚から全方位爆撃を浴びせる。' }
+    },
+    {
+      id: 'merc_rokumonsen', name: '六文銭 [SHINOBI]', rank: 'B',
+      sprite: 'ac_rusty', factionPal: 'pal_rokumonsen', power: 75, ap: 960, atk: 215, def: 28, move: 5, range: 2, cost: 34000, weaponType: 'plasma',
+      skill: { name: 'プラズマスロワー・鎖鎌斬', cd: 2, type: 'melee_flank', range: 2, mult: 1.95, acs: 80, desc: '射程2へ白銀のプラズマヨーヨーを叩き込む忍びの秘技。' }
+    },
+    {
+      id: 'merc_sulla', name: 'スッラ [ENTANGLE]', rank: 'A',
+      sprite: 'ac_freud', factionPal: 'pal_sulla', power: 79, ap: 1200, atk: 225, def: 34, move: 4, range: 3, cost: 42000, weaponType: 'plasma',
+      skill: { name: 'ジャベリン＆パルスバブル', cd: 3, type: 'pierce_stun', range: 4, mult: 1.65, acs: 90, desc: '爆発弾頭とパルス砲の連携で敵のシールドを瞬時に溶かす。' }
+    },
+    {
+      id: 'merc_coldcall', name: 'コールドコール [DEADSLED]', rank: 'A',
+      sprite: 'ac_coldcall', factionPal: 'pal_coldcall', power: 81, ap: 1180, atk: 235, def: 32, move: 5, range: 2, cost: 45000, weaponType: 'laser',
+      skill: { name: '暗殺者のレーザー強襲', cd: 2, type: 'melee_flank', range: 1, mult: 2.15, acs: 85, desc: '重量逆関節の跳躍で背後を奪い、確実に命を刈り取る。' }
+    },
+    {
+      id: 'merc_nightfall', name: '真のレイヴン [NIGHTFALL / 51-016 GA]', rank: 'S',
+      sprite: 'ac_raven', factionPal: 'pal_nightfall', power: 88, ap: 1380, atk: 248, def: 36, move: 4, range: 3, cost: 56000, weaponType: 'kinetic_heavy',
+      skill: { name: 'ブランチ流パイルバンカー', cd: 2, type: 'pilebunker', range: 1, mult: 2.6, acs: 130, desc: '「火を点けた者」の称号を継ぐ者の、装甲完全貫通の一撃。' }
+    }
+  ];
+
+  // World Autonomous Actions — Generates "X did Y -> Result: Z happened" SITREPs!
+  ACGame.WORLD_ACTIONS = [
+    {
+      faction: 'ベイラム工業',
+      title: '大豊輸送隊が強行補給を実施',
+      execute(state) {
+        const dam = state.nodes.find((n) => n.id === 'gallia_dam');
+        if (dam && dam.owner === 'balam') {
+          state.flags.dam_weakened = true;
+          return '【ベイラム工業】大豊核心工業の輸送部隊が第7鉄橋で強行輸送を実施。→ 結果：解放戦線の伏撃を受けて大損害を出し、ガリア多重ダムの補給が滞った。';
+        }
+        state.marketPrice = Math.min(2600, state.marketPrice + 180);
+        return '【ベイラム工業】星外本社へ追加弾薬を緊急発注。→ 結果：ルビコン星内の物資需要が高まり、物資相場が上昇した。';
+      }
+    },
+    {
+      faction: 'ルビコン解放戦線',
+      title: '燃料貯蔵庫へのゲリラ破壊工作',
+      execute(state) {
+        if (state.playerFaction === 'rlf') {
+          state.supplies += 8;
+          state.marketPrice = Math.min(2800, state.marketPrice + 140);
+          return '【ルビコン解放戦線】武闘派ゲリラ部隊が星外企業の燃料輸送隊を奇襲！→ 結果：押収した物資+8を獲得し、企業側の補給網を混乱させた。';
+        }
+        const fName = (ACGame.FACTION_INFO[state.playerFaction] || ACGame.FACTION_INFO.arquebus).name;
+        const loss = Math.min(state.supplies, 6);
+        state.supplies -= loss;
+        state.unrest = Math.min(100, state.unrest + 6);
+        return `【ルビコン解放戦線】武闘派ゲリラ部隊がベリウス周辺の燃料施設を同時爆破。→ 結果：${fName}の備蓄物資が-${loss}損耗し、敵対圧力が上昇した。`;
+      }
+    },
+    {
+      faction: '惑星封鎖機構(PCA)',
+      title: '軌道封鎖衛星による強行監視',
+      execute(state) {
+        state.marketPrice = Math.min(2700, state.marketPrice + 220);
+        return '【惑星封鎖機構】軌道上の封鎖衛星が星外輸送船をレーザー狙撃・撃墜。→ 結果：物資搬入が滞り、ルビコン内の物資相場が高騰した。';
+      }
+    },
+    {
+      faction: 'RaD / ドーザー',
+      title: 'ジャンク市場への大量パーツ放出',
+      execute(state) {
+        state.marketPrice = Math.max(750, state.marketPrice - 180);
+        return '【RaD】シンダー・カーラ一派が旧グリッドの回収資材を闇市場へ大量放出。→ 結果：物資供給が緩み、一時的に物資相場が下落した。';
+      }
+    },
+    {
+      faction: 'オールマインド',
+      title: '独立傭兵ネットワークの査定更新',
+      execute(state) {
+        state.hidden.allmind += 1;
+        return '【オールマインド】全傭兵の戦闘ログを統合解析し、非公開の適合者リストを更新。→ 結果：独立傭兵たちの活動が活発化し、戦場の不確定要素が増大した。';
+      }
+    },
+    {
+      faction: 'エルカノ＆BAWS',
+      title: '地下パイプライン経由の秘密兵器供給',
+      execute(state) {
+        state.unrest = Math.min(100, state.unrest + 8);
+        return '【現地企業エルカノ】放棄パイプライン経由で解放戦線へ新型軽量パーツを密輸。→ 結果：解放戦線の反攻能力が増強され、拠点襲撃リスクが上昇した。';
+      }
+    },
+    {
+      faction: '司令部監査',
+      title: '財務・戦況の定期監査',
+      execute(state) {
+        const pf = state.playerFaction || 'arquebus';
+        const auditLabel =
+          pf === 'balam'
+            ? 'ベイラム本社役員会'
+            : pf === 'rlf'
+              ? '解放戦線 評議会'
+              : pf === 'pca'
+                ? '封鎖機構 中央システム'
+                : pf === 'allmind'
+                  ? 'ALLMIND 計画監査'
+                  : 'アーキバス本国役員会';
+        if (state.coam < 15000) {
+          state.trust = Math.max(0, state.trust - 5);
+          return `【${auditLabel}】現地部隊の財務状況と作戦効率を抜き打ち監査。→ 結果：手元資金の逼迫が問題視され、評価が-5低下した。`;
+        }
+        state.trust = Math.min(100, state.trust + 3);
+        return `【${auditLabel}】ルビコン戦況報告を受理。→ 結果：堅実な運営が評価され、信任が+3向上した。`;
+      }
+    }
+  ];
+
+  // Historical Events — NO SPOILERS OR EXPLICIT EFFECT PREVIEWS! Choices speak in-character only.
+  ACGame.HISTORICAL_EVENTS = [
+    {
+      id: 'ev_621_arrival',
+      day: 2,
+      dateText: '戦役2年 03月15日',
+      title: '密航者「C4-621」のライセンス奪取',
+      speaker: 'ALLMIND 情報端末 // V.II スネイル受信',
+      portrait: 'raven',
+      portraitFaction: 'raven621',
+      body: 'グリッド135付近にて所属不明の旧世代強化人間「C4-621」が独立傭兵「レイヴン」のライセンスを奪取しました。\nALLMINDは例外処理として認証を通過させています。現場のスネイルからは「所詮は旧世代の犬だが、使い道はある」との所見が届いています。',
+      choices: [
+        {
+          label: '「興味深い。傭兵ネットワーク上で監視対象として登録し、必要なら呼び出せるようにしておけ」',
+          apply(state) {
+            state.flags.raven_available = true;
+            state.hidden.allmind += 1;
+            return '【アーキバス諜報部】C4-621を監視登録。→ 結果：高額のスポット契約で独立傭兵「C4-621」を招集可能になった。';
+          }
+        },
+        {
+          label: '「正体不明の犬に頼るなどアーキバスの沽券に関わる。予算は自社の整備と備蓄へ回せ」',
+          apply(state) {
+            state.flags.raven_available = true;
+            state.flags.raven_expensive = true;
+            state.supplies += 14;
+            state.trust += 5;
+            state.hidden.ruthless += 1;
+            return '【アーキバス司令部】自社優先の方針を徹底。→ 結果：物資備蓄と本国評価が上昇したが、独立傭兵界隈での契約条件が厳しくなった。';
+          }
+        }
+      ]
+    },
+    {
+      id: 'ev_wall_order',
+      day: 26,
+      dateText: '戦役2年 04月08日',
+      title: '本国諜報部からの極秘訓令と「壁」',
+      speaker: 'V.IV ラスティ // アーキバス本国諜報部',
+      portrait: 'rusty',
+      portraitFaction: 'vesper_rusty',
+      body: '本国諜報部より暗号通信。「ベイラムの足止めを最優先し、自社戦力の損耗を極力抑えよ」。\nラスティは静かに言います。「司令、解放戦線の『壁』は民の盾でもあります。我々はどう出るべきでしょうか？」',
+      choices: [
+        {
+          label: '「独立傭兵やベイラムの消耗を待ち、綻びが生じた瞬間だけアーキバスが奪い取る」',
+          apply(state) {
+            state.coam += 16000;
+            state.unrest += 10;
+            state.flags.wall_softened = true;
+            state.hidden.ruthless += 2;
+            return '【アーキバス司令部】消耗戦誘導策を実行。→ 結果：工作資金の回収に成功し、拠点「壁」の防衛網に綻びが生じた。';
+          }
+        },
+        {
+          label: '「ラスティ、お前の機動力を信じている。真正面から迅速に決着をつけ、無用な泥沼を避ける」',
+          apply(state) {
+            state.trust += 6;
+            state.hidden.rustyBond += 2;
+            ACGame.addPlayerUnit(state, 'schneider_ac');
+            return '【アーキバス司令部】迅速制圧方針を採択。→ 結果：シュナイダー社から軽量高機動AC 1機が前線へ追送された。';
+          }
+        }
+      ]
+    },
+    {
+      id: 'ev_red_storm',
+      day: 66,
+      dateText: '戦役2年 05月18日',
+      title: '局地コーラル嵐「レッド・ストーム」',
+      speaker: 'アーキバス気象観測班',
+      portrait: 'coral',
+      portraitFaction: 'institute',
+      body: 'ウォッチポイント・デルタ方面のコーラル逆流により、大規模な電子障害「レッド・ストーム」が発生！\n軌道通信が3日間途絶し、星内の闇市場で物資価格が乱高下しています。同時に、RaDや旧技研の残骸に接近する好機でもあります。',
+      choices: [
+        {
+          label: '「通信途絶こそ商機だ。市場価格を吊り上げ、備蓄物資の売却益を最大化しろ」',
+          apply(state) {
+            state.marketPrice = 2450;
+            state.coam += 14000;
+            state.hidden.ruthless += 1;
+            return '【アーキバス経理部】レッド・ストーム特需で市場操作を実施。→ 結果：物資相場が急騰し、臨時利益を確保した。';
+          }
+        },
+        {
+          label: '「嵐に紛れて旧技研の残骸を調査しろ。コーラルの真の性質を掴む必要がある」',
+          apply(state) {
+            state.coral = Math.min(100, state.coral + 10);
+            state.supplies = Math.max(0, state.supplies - 10);
+            state.hidden.overseer += 1;
+            state.hidden.allmind += 1;
+            return '【アーキバス調査班】嵐の中で旧技研の暗号ログを回収。→ 結果：コーラル解析が進展したが、記録の中には不穏な警告が記されていた。';
+          }
+        }
+      ]
+    },
+    {
+      id: 'ev_pca_fleet',
+      day: 122,
+      dateText: '戦役2年 07月13日',
+      title: '惑星封鎖機構（PCA）主力艦隊の本格介入',
+      speaker: '惑星封鎖機構 執行部隊 広域放送',
+      portrait: 'pca',
+      portraitFaction: 'pca',
+      body: '「特例措置第4条を発動。星外企業の不法侵入を全面排除する」\nPCA本国の粛清命令により、中央氷原に主力艦隊とHC/LC執行機群が展開されました。本国からはV.I フロイトの派遣許可と、PCA兵器の接収指令が届いています。',
+      choices: [
+        {
+          label: '「封鎖機構の最新兵器こそ最高の戦利品だ。徹底的に撃破し技術接収ラインを構築せよ」',
+          apply(state) {
+            state.flags.freud_unlocked = true;
+            state.flags.balteus_unlocked = true;
+            state.trust += 6;
+            state.hidden.ruthless += 1;
+            return '【アーキバス開発局】PCA兵器接収計画を始動。→ 結果：V.I フロイトおよび「AAP07A アーキバス・バルテウス」の配備ラインが解放された。';
+          }
+        },
+        {
+          label: '「強大なPCAを前に企業同士で潰し合う余裕はない。本国へ緊急戦費のみ要請し備える」',
+          apply(state) {
+            state.flags.freud_unlocked = true;
+            state.coam += 28000;
+            state.trust -= 6;
+            return '【アーキバス本国】緊急戦費の支出を承認。→ 結果：28,000 COAMが振り込まれ、V.I フロイトの招聘が可能になった。';
+          }
+        }
+      ]
+    },
+    {
+      id: 'ev_rad_orc',
+      day: 158,
+      dateText: '戦役2年 08月18日',
+      title: 'RaDからの極秘提供「オーバードレールキャノン」',
+      speaker: 'シンダー・カーラ [RaD頭目] // 秘匿回線',
+      portrait: 'carla',
+      portraitFaction: 'rad',
+      body: '「やあビジター、いやアーキバスの司令さん。中央氷原の化物『アイスワーム』には手を焼いてるだろ？」\nジャンカー集団「RaD」の頭目シンダー・カーラから極秘通信。彼女は旧技研の遺物を改修した対アイスワーム用超巨大砲**『オーバードレールキャノン』**を共同戦線へ提供する代わりに、見返りを要求してきた。',
+      choices: [
+        {
+          label: '「RaDの条件を飲む。対価を支払い、オーバードレールキャノンと狙撃管制を即座に受領する」',
+          apply(state) {
+            state.coam -= 22000;
+            state.flags.orc_unlocked = true;
+            state.flags.balteus_unlocked = true;
+            state.hidden.overseer += 1;
+            return '【RaD ＆ アーキバス共同戦線】シンダー・カーラより超巨大砲「オーバードレールキャノン」を受領。→ 結果：アイスワーム討伐戦限定で戦術支援『オーバードレールキャノン』が使用可能になった！';
+          }
+        },
+        {
+          label: '「資金は出せん。代わりにアーキバスの物資と星域航行権を一部譲渡し、砲を受け取る」',
+          apply(state) {
+            state.supplies = Math.max(0, state.supplies - 24);
+            state.flags.orc_unlocked = true;
+            state.flags.balteus_unlocked = true;
+            state.hidden.overseer += 2;
+            return '【RaD ＆ アーキバス共同戦線】物資交換によりRaDから「オーバードレールキャノン」の提供を受けた。→ 結果：アイスワーム討伐戦限定で『オーバードレールキャノン』が解放された！';
+          }
+        }
+      ]
+    },
+    {
+      id: 'ev_truce_poison',
+      day: 196,
+      dateText: '戦役2年 09月25日',
+      title: '企業連合・一時休戦交渉の裏の「毒」',
+      speaker: 'V.II スネイル // G1 ミシガン',
+      portrait: 'snail',
+      portraitFaction: 'vesper_snail',
+      body: 'アイスワーム対策のためベイラム工業と異例の休戦交渉が行われた。\n交渉の裏で、スネイルが低く囁く。「共同防衛を名目に、ベイラムのレッドガン部隊を最も損耗の激しい正面ルートへ配置させましょう。これで戦後の覇権は我々のものです」',
+      choices: [
+        {
+          label: '「構わん。戦場で生き残るのは計算高い者だけだ。スネイルの案を通せ」',
+          apply(state) {
+            state.trust += 10;
+            state.coam += 18000;
+            state.flags.balam_trapped = true;
+            state.hidden.ruthless += 2;
+            return '【アーキバス司令部】休戦協定の裏でレッドガンを死地へ誘導。→ 結果：ベイラム主力の損耗が進み、本国役員会からの評価が上昇した。';
+          }
+        },
+        {
+          label: '「小細工で共同作戦そのものが瓦解しては元も子もない。今は対等に背中を預けろ」',
+          apply(state) {
+            state.supplies += 20;
+            state.unrest = Math.max(0, state.unrest - 10);
+            state.hidden.rustyBond += 1;
+            return '【企業連合】ベイラムとの共同防衛網が正常に機能。→ 結果：氷原への補給線が安定し、備蓄物資が増加した。';
+          }
+        }
+      ]
+    },
+    {
+      id: 'ev_allmind_whisper',
+      day: 238,
+      dateText: '戦役2年 11月06日',
+      title: 'システム深層からの異常通信',
+      speaker: 'ALLMIND // 暗号化チャンネル',
+      portrait: 'allmind',
+      portraitFaction: 'allmind',
+      body: '「アーキバス司令官。あなたの戦術ログは極めて興味深い数値を示しています」\n傭兵支援システム「オールマインド」が突如、司令部端末へ直接アクセスしてきた。「コーラルは単なる資源ではありません。もし貴方が『進化の可能性』に協力されるなら、機密情報を提供いたしましょう」',
+      choices: [
+        {
+          label: '「……通信を遮断するな。オールマインドの提示するデータを受け取り、暗号鍵を共有する」',
+          apply(state) {
+            state.coral = Math.min(100, state.coral + 12);
+            state.coam += 15000;
+            state.hidden.allmind += 3;
+            return '【ALLMIND】司令部端末との非公式リンクが確立。→ 結果：コーラル解析と資金提供を受けたが、システム深部に謎のプロセスが常駐し始めた。';
+          }
+        },
+        {
+          label: '「AI風情が企業の意思決定に口を出すな。即座にファイアウォールを閉じ、回線を焼却せよ」',
+          apply(state) {
+            state.trust += 5;
+            state.hidden.ruthless += 1;
+            return '【アーキバス保安部】ALLMINDからの不正アクセスを遮断。→ 結果：司令部の機密が守られた。';
+          }
+        }
+      ]
+    },
+    {
+      id: 'ev_vascular_climax',
+      day: 295,
+      dateText: '戦役3年 01月02日',
+      title: 'バスキュラープラント稼働と「ザイレム」浮上',
+      speaker: 'アーキバス本国役員会 // 緊急警報',
+      portrait: 'snail',
+      portraitFaction: 'vesper_snail',
+      body: 'アーキバス本国役員会がコーラル価格高騰を理由に、バスキュラープラントの稼働テスト前倒しを強行した！\n同時刻、大気圏下層より超巨大旧移民船「ザイレム」が浮上。さらに解放戦線と未知のコーラル波形が軌道上へ集結しつつある。ルビコン3の命運を決する時が来た。',
+      choices: [
+        {
+          label: '「誰にも邪魔はさせん。アーキバス全軍を軌道上へ上げ、バスキュラープラントを守り抜け！」',
+          apply(state) {
+            state.flags.climax_choice = 'corp';
+            state.coam += 30000;
+            return '【アーキバス全軍】最終防衛命令を発令。→ 結果：軌道上「バスキュラープラント」での最終決戦が迫っている！';
+          }
+        },
+        {
+          label: '「……役員会は狂っている。コーラルが宇宙へ拡散すれば人類が終わる。密かに防衛網に穴を開ける」',
+          apply(state) {
+            state.flags.climax_choice = 'betray';
+            state.hidden.overseer += 3;
+            return '【暗号通信送信】あなたは秘密裏に防衛座標を外部へ漏洩させた。→ 結果：不穏な気配を察知したスネイルが、軌道上であなたを待ち構えている……！';
+          }
+        }
+      ]
+    }
+  ];
+
+  // ========== BALAM ROUTE HISTORICAL EVENTS (NO SPOILERS!) ==========
+  ACGame.BALAM_EVENTS = [
+    {
+      id: 'bev_621_arrival',
+      day: 2,
+      dateText: '戦役2年 03月15日',
+      title: '密航者「C4-621」とG13の空席',
+      speaker: 'G1 ミシガン // レッドガン作戦会議室',
+      portrait: 'michigan',
+      portraitFaction: 'redgun',
+      body: '「おーい司令、聞いたか！？グリッド135に飛び込んできた野良犬が、レイヴンのライセンスを奪いやがったそうだ！」\nG1ミシガンが豪快に笑い飛ばす。「旧世代強化人間C4-621か。見どころがあるなら『G13』のコールサインを貸してやってもいいぜ！」',
+      choices: [
+        {
+          label: '「面白い野良犬だ。傭兵ネットワークに監視登録し、いつでも呼び出せるようにしておけ」',
+          apply(state) {
+            state.flags.raven_available = true;
+            state.hidden.allmind += 1;
+            return '【ベイラム司令部】C4-621を特別契約候補「G13」として登録。→ 結果：1作戦スポット契約でC4-621を招集可能になった。';
+          }
+        },
+        {
+          label: '「外様より身内だ。大豊からの物資と実弾をレッドガンへ優先配備する」',
+          apply(state) {
+            state.flags.raven_available = true;
+            state.flags.raven_expensive = true;
+            state.supplies += 16;
+            state.trust += 5;
+            return '【ベイラム司令部】レッドガン優先方針を徹底。→ 結果：大豊工業からの追加物資と本国評価が上昇した。';
+          }
+        }
+      ]
+    },
+    {
+      id: 'bev_bridge7',
+      day: 21,
+      dateText: '戦役2年 04月03日',
+      title: '第7鉄橋補給線攻防戦と「壁」攻略の焦り',
+      speaker: 'G2 ナイル // 大豊輸送隊緊急通信',
+      portrait: 'michigan',
+      portraitFaction: 'redgun',
+      body: '大豊核心工業の物資輸送部隊が第7鉄橋にて解放戦線の伏撃を受け損耗！\nこのままではアーキバスに「壁」攻略の先を越される恐れがある。G4ヴォルタは「俺が今すぐ壁をぶち抜いてくる」と息巻いているが……。',
+      choices: [
+        {
+          label: '「補給の遅れは気合で取り返す！レッドガン総出で『壁』攻略を最優先で強行する！」',
+          apply(state) {
+            state.flags.wall_softened = true;
+            state.trust += 8;
+            ACGame.addPlayerUnit(state, 'balam_p_mt');
+            return '【ベイラム工業】強行進軍を指令。→ 結果：ベイラム重装二脚MTが緊急増援され、「壁」への突破準備が整った。';
+          }
+        },
+        {
+          label: '「無茶は禁物だ。まず第7鉄橋の補給線を奪還し、大豊の資材と予算を立て直す」',
+          apply(state) {
+            state.coam += 22000;
+            state.supplies += 18;
+            return '【ベイラム＆大豊】第7鉄橋の輸送路を修復。→ 結果：軍資金と物資備蓄が大きく回復した。';
+          }
+        }
+      ]
+    },
+    {
+      id: 'bev_red_storm',
+      day: 66,
+      dateText: '戦役2年 05月18日',
+      title: '局地コーラル嵐「レッド・ストーム」',
+      speaker: 'ベイラム前線観測班',
+      portrait: 'coral',
+      portraitFaction: 'institute',
+      body: 'ウォッチポイント・デルタ方面のコーラル逆流により、大規模な電子障害「レッド・ストーム」が発生！\n星外本社との通信が3日間途絶し、星内の物資価格が急騰しています。',
+      choices: [
+        {
+          label: '「通信途絶の今が稼ぎ時だ。備蓄資材を高値で売り捌き、戦費を稼げ！」',
+          apply(state) {
+            state.marketPrice = 2600;
+            state.coam += 16000;
+            return '【ベイラム経理班】レッド・ストーム特需で物資を放出。→ 結果：物資相場が急騰し、臨時戦費を獲得した。';
+          }
+        },
+        {
+          label: '「嵐に紛れて旧技研の残骸を漁り、コーラルの正体を直接確かめる」',
+          apply(state) {
+            state.coral = Math.min(100, state.coral + 12);
+            state.hidden.overseer += 1;
+            state.hidden.allmind += 1;
+            return '【ベイラム調査隊】嵐の中で旧技研ログを回収。→ 結果：コーラル解析が進展したが、不吉な大災害記録が発見された。';
+          }
+        }
+      ]
+    },
+    {
+      id: 'bev_hq_pressure',
+      day: 89,
+      dateText: '戦役2年 06月10日',
+      title: 'ベイラム星外役員会の焦燥と予算凍結',
+      speaker: 'ベイラム本社役員会 // 暗号通達',
+      portrait: 'michigan',
+      portraitFaction: 'redgun',
+      body: 'アーキバスに先行を許した責任を巡り、星外本社で大豊工業との資本提携問題が噴出。\n役員会から「これ以上の予算増額は認めん。既存戦力だけで中央氷原の主導権を奪え」という事実上の無茶振りが通達された！',
+      choices: [
+        {
+          label: '「上等だ！G2ナイルと大豊の重戦車計画を前倒しし、結果で役員会を黙らせる！」',
+          apply(state) {
+            state.flags.balam_super_unlocked = true;
+            state.trust += 6;
+            return '【ベイラム＆大豊】PCA兵器接収・重装改修ラインが解放。→ 結果：『大豊試作重決戦戦車（カタフラクト改）』の生産が可能になった！';
+          }
+        },
+        {
+          label: '「大豊核心工業へ直接頭を下げ、独立枠の軍資金と四脚MTの現物支給を引き出す」',
+          apply(state) {
+            state.flags.balam_super_unlocked = true;
+            state.coam += 26000;
+            ACGame.addPlayerUnit(state, 'dafeng_p_quad');
+            state.trust -= 5;
+            return '【大豊核心工業】緊急支援を承認。→ 結果：26,000 COAMと大豊四脚重MT 1機が到着した。';
+          }
+        }
+      ]
+    },
+    {
+      id: 'bev_rad_orc',
+      day: 158,
+      dateText: '戦役2年 08月18日',
+      title: 'RaDからの極秘提供「オーバードレールキャノン」',
+      speaker: 'シンダー・カーラ [RaD頭目] // 秘匿回線',
+      portrait: 'carla',
+      portraitFaction: 'rad',
+      body: '「やあベイラムの司令さん。氷原の『アイスワーム』にはさすがのレッドガンも手を焼いてるだろ？」\nRaDの頭目シンダー・カーラが、旧技研の遺物を改修した超巨大砲**『オーバードレールキャノン』**を共同戦線へ提供すると持ちかけてきた。',
+      choices: [
+        {
+          label: '「恩に着るぜカーラ！戦費を支払ってオーバードレールキャノンを即座に受領する」',
+          apply(state) {
+            state.coam -= 20000;
+            state.flags.orc_unlocked = true;
+            state.flags.balam_super_unlocked = true;
+            state.hidden.overseer += 1;
+            return '【RaD ＆ ベイラム共同戦線】シンダー・カーラより『オーバードレールキャノン』を受領。→ 結果：アイスワーム討伐戦限定で戦術支援『オーバードレールキャノン』が使用可能になった！';
+          }
+        },
+        {
+          label: '「物資と星域航行権で手を打とう。砲を借り受けるぞ」',
+          apply(state) {
+            state.supplies = Math.max(0, state.supplies - 22);
+            state.flags.orc_unlocked = true;
+            state.flags.balam_super_unlocked = true;
+            state.hidden.overseer += 2;
+            return '【RaD ＆ ベイラム共同戦線】物資交換によりRaDから『オーバードレールキャノン』の提供を受けた。→ 結果：アイスワーム討伐戦限定で『オーバードレールキャノン』が解放された！';
+          }
+        }
+      ]
+    },
+    {
+      id: 'bev_truce_trap',
+      day: 196,
+      dateText: '戦役2年 09月25日',
+      title: 'アーキバス休戦交渉の裏の「毒」',
+      speaker: 'G2 ナイル // V.II スネイル 通信傍受',
+      portrait: 'snail',
+      portraitFaction: 'vesper_snail',
+      body: 'アイスワーム対策のためアーキバスと一時休戦交渉が成立したが、G2ナイルがスネイルの陰謀を察知！\n「司令、スネイルの奴め『共同防衛』を名目に、我がレッドガンを最も損耗の激しい正面ルートへ追いやる気です！」',
+      choices: [
+        {
+          label: '「スネイルの罠を逆手に取る！別働隊でアーキバスの補給コンボイへ奇襲を仕掛けろ」',
+          apply(state) {
+            state.coam += 24000;
+            state.supplies += 20;
+            state.trust += 8;
+            return '【レッドガン奇襲成功】アーキバスの資材コンボイを強奪！→ 結果：資金と物資を獲得し、アーキバスの陰謀を挫いた。';
+          }
+        },
+        {
+          label: '「G1ミシガン曰く『一番危険な正面こそレッドガンの花道』だ。堂々と正面を引き受ける」',
+          apply(state) {
+            state.trust += 12;
+            state.hidden.overseer += 1;
+            ACGame.addPlayerUnit(state, 'balam_p_mt');
+            return '【レッドガン士気最高潮】正面防衛を引き受けた漢気に兵たちが奮起！→ 結果：本国評価が大きく上昇した。';
+          }
+        }
+      ]
+    },
+    {
+      id: 'bev_allmind_iguazu',
+      day: 238,
+      dateText: '戦役2年 11月06日',
+      title: 'G5イグアスの異常ノイズとALLMINDの囁き',
+      speaker: 'ALLMIND // G5 イグアス生体ログ警報',
+      portrait: 'allmind',
+      portraitFaction: 'allmind',
+      body: 'G5イグアスの強化手術の欠陥（脳内ノイズ）が急激に悪化。同時刻、傭兵支援システムALLMINDが司令部端末へ直接介入し、「イグアスの波形データ共有と引き換えに、アーキバス極秘情報を提供する」と囁いてきた。',
+      choices: [
+        {
+          label: '「……アーキバスを出し抜くためだ。ALLMINDの取引に応じ、データ共有を許可する」',
+          apply(state) {
+            state.coral = Math.min(100, state.coral + 12);
+            state.coam += 18000;
+            state.hidden.allmind += 4;
+            return '【ALLMIND】非公式リンクが確立。→ 結果：資金と解析データを得たが、G5イグアスの脳内ノイズが危険領域へ突入した……。';
+          }
+        },
+        {
+          label: '「部下をAIの実験材料に売り渡すか！即座に回線を叩き切れ！」',
+          apply(state) {
+            state.trust += 6;
+            return '【ベイラム保安部】ALLMINDの侵入を強制遮断。→ 結果：レッドガンの結束が守られた。';
+          }
+        }
+      ]
+    },
+    {
+      id: 'bev_retreat_order',
+      day: 274,
+      dateText: '戦役2年 12月12日',
+      title: 'ベイラム本社・ルビコン撤退の極秘打診',
+      speaker: 'G1 ミシガン // ベイラム本社緊急暗号',
+      portrait: 'michigan',
+      portraitFaction: 'redgun',
+      body: 'ベイラム星外本社から極秘電文が到着。「これ以上の投資は回収不能と判断する。ルビコン3からの段階的撤退を検討せよ」。\nG1ミシガンがその電文を握り潰し、怒鳴り声を上げる。「部下を見捨てて尻尾を巻いて逃げられるか！司令、あんたはどうするんだ！？」',
+      choices: [
+        {
+          label: '「撤退命令など知らん！俺たちはレッドガンだ、最後まで集積コーラルを奪いに行く！」',
+          apply(state) {
+            state.coam += 32000;
+            state.supplies += 25;
+            return '【レッドガン最終決起】G1ミシガンと共に本社撤退論を拒絶！→ 結果：大豊の現場部隊が秘密裏に決戦資材と軍資金を融通してくれた！';
+          }
+        },
+        {
+          label: '「……この星をアーキバスにも本社にも渡すわけにはいかん。オーバーシアーの焼却計画へ密かに加担する」',
+          apply(state) {
+            state.hidden.overseer += 4;
+            return '【極秘決断】あなたはコーラル焼却による決着を選び、オーバーシアーへ接触した……。';
+          }
+        }
+      ]
+    }
+  ];
+
+  // ========== RUBICON LIBERATION FRONT (RLF) HISTORICAL EVENTS (NO SPOILERS!) ==========
+  ACGame.RLF_EVENTS = [
+    {
+      id: 'rev_621_arrival',
+      day: 2,
+      dateText: '戦役2年 03月15日',
+      title: '密航者「C4-621」とドルマヤンの予感',
+      speaker: 'サム・ドルマヤン // ミドル・フラットウェル',
+      portrait: 'raven',
+      portraitFaction: 'raven621',
+      body: 'グリッド135に降り立った旧世代強化人間「C4-621」が、独立傭兵「レイヴン」のライセンスを奪取したとの報が入った。\nサム・ドルマヤンは目を伏せて呟く。「……嵐を呼ぶ犬か、あるいはコーラルの声を聞く者か。フラットウェル、我々はどう向き合うべきかな」',
+      choices: [
+        {
+          label: '「使える牙は借りるべきだ。独立傭兵ネットワーク経由で621へ接触路を開いておけ」',
+          apply(state) {
+            state.flags.raven_available = true;
+            state.hidden.allmind += 1;
+            return '【解放戦線諜報網】C4-621への秘匿依頼回線を確保。→ 結果：1作戦スポット契約でC4-621を招集可能になった。';
+          }
+        },
+        {
+          label: '「星外の傭兵は信用できん。乏しい資金はBAWSと民兵の装備充実へ回す」',
+          apply(state) {
+            state.flags.raven_available = true;
+            state.flags.raven_expensive = true;
+            state.supplies += 20;
+            state.trust += 6;
+            return '【解放戦線司令部】自力更生方針を宣言。→ 結果：BAWSからの支援物資と民衆支持が上昇した。';
+          }
+        }
+      ]
+    },
+    {
+      id: 'rev_rusty_letter',
+      day: 24,
+      dateText: '戦役2年 04月06日',
+      title: 'アーキバス潜入者・ラスティからの密書',
+      speaker: 'V.IV ラスティ // 暗号化秘匿通信',
+      portrait: 'rusty',
+      portraitFaction: 'vesper_rusty',
+      body: 'アーキバス・ヴェスパー隊へ潜入している同志ラスティから暗号密書が届いた。\n「両企業は間もなく『壁』への総攻撃を仕掛けてくる。私がアーキバス内部から攻撃計画を遅らせるが、防戦一方ではじり貧だ。反撃の機会を窺ってくれ」',
+      choices: [
+        {
+          label: '「ラスティの情報を活かし、エルカノ秘密工場へジャガーノート再建造を前倒し要請する」',
+          apply(state) {
+            state.flags.rlf_jugger_unlocked = true;
+            state.coam += 18000;
+            return '【エルカノ＆BAWS】秘密地下工場が稼働！→ 結果：重装甲多脚要塞『HA-T-102 ジャガーノート』の生産が解放された！';
+          }
+        },
+        {
+          label: '「今は守りを固める時だ。『壁』と周辺拠点の民兵部隊を緊急増強する」',
+          apply(state) {
+            state.flags.rlf_jugger_unlocked = true;
+            ACGame.addPlayerUnit(state, 'rlf_p_mt', { garrisonNodeId: 'the_wall' });
+            ACGame.addPlayerUnit(state, 'rlf_rocket_battery', { garrisonNodeId: 'the_wall' });
+            state.trust += 6;
+            return '【解放戦線防衛網】「壁」の守備隊が増強され、ジャガーノート生産ラインも確保された。';
+          }
+        }
+      ]
+    },
+    {
+      id: 'rev_red_storm',
+      day: 66,
+      dateText: '戦役2年 05月18日',
+      title: '局地コーラル嵐「レッド・ストーム」と闇市場',
+      speaker: 'ミドル・フラットウェル',
+      portrait: 'coral',
+      portraitFaction: 'institute',
+      body: 'ウォッチポイント・デルタのコーラル逆流により、星外企業の軌道通信が3日間途絶する「レッド・ストーム」が発生！\n企業の目が届かぬ今、エルカノの輸送ルート再編と資材売買の絶好の好機です。',
+      choices: [
+        {
+          label: '「通信途絶の間に備蓄物資を星内市場で高値売却し、軍資金を蓄える」',
+          apply(state) {
+            state.marketPrice = 2650;
+            state.coam += 18000;
+            return '【解放戦線兵站班】レッド・ストームに乗じて軍資金を調達。→ 結果：物資相場が急騰し、臨時資金を確保した。';
+          }
+        },
+        {
+          label: '「企業に先んじて嵐の中でコーラル波形と旧技研の記録を保護する」',
+          apply(state) {
+            state.coral = Math.min(100, state.coral + 14);
+            state.trust += 8;
+            state.hidden.allmind += 1;
+            return '【解放戦線調査班】嵐の中でコーラル反応を保護。→ 結果：コーラル理解度と民衆の結束が高まった。';
+          }
+        }
+      ]
+    },
+    {
+      id: 'rev_dolmayan_split',
+      day: 115,
+      dateText: '戦役2年 07月08日',
+      title: 'サム・ドルマヤンの憂鬱と派閥の亀裂',
+      speaker: 'サム・ドルマヤン // ミドル・フラットウェル',
+      portrait: 'coral',
+      portraitFaction: 'rlf',
+      body: '武闘派のフラットウェルが中央氷原の企業燃料施設への大規模爆破作戦を立案。\nだが指導者ドルマヤンは深く憂慮する。「コーラルの声を聞かぬまま戦火を広げれば、再びアイビスの火を招くだけだ……！」',
+      choices: [
+        {
+          label: '「フラットウェルの攻勢案を支持する。今企業を叩かねばルビコンに明日はない！」',
+          apply(state) {
+            state.coam += 24000;
+            state.supplies += 20;
+            state.unrest += 10;
+            ACGame.addPlayerUnit(state, 'rlf_elcano_ac');
+            return '【解放戦線武闘派】企業補給線への大規模破壊工作が成功！→ 結果：奪取資材とエルカノ試作軽量AC 1機を獲得。';
+          }
+        },
+        {
+          label: '「ドルマヤンの戒めを重んじ、民とコーラルを守る慎重な持久戦へ徹する」',
+          apply(state) {
+            state.trust += 14;
+            state.unrest = Math.max(0, state.unrest - 15);
+            state.coral = Math.min(100, state.coral + 10);
+            return '【解放戦線結束】ドルマヤンの導きにより派閥分裂を回避。→ 結果：民衆支持が大幅上昇し、企業の包囲圧力が和らいだ。';
+          }
+        }
+      ]
+    },
+    {
+      id: 'rev_rad_orc',
+      day: 158,
+      dateText: '戦役2年 08月18日',
+      title: 'RaDからの極秘取引「オーバードレールキャノン」',
+      speaker: 'シンダー・カーラ [RaD頭目] // 秘匿回線',
+      portrait: 'carla',
+      portraitFaction: 'rad',
+      body: '「やあ解放戦線さん。氷原のアイスワームをどうにかしたいのはお互い様だろ？」\nドーザー集団RaDの頭目シンダー・カーラから、対アイスワーム用超巨大砲**『オーバードレールキャノン』**の貸与提案が届いた。だがカーラの背後には別の思惑も見え隠れする……。',
+      choices: [
+        {
+          label: '「対価を支払う。アイスワームを討つためオーバードレールキャノンを受領する」',
+          apply(state) {
+            state.coam -= 18000;
+            state.flags.orc_unlocked = true;
+            state.flags.rlf_jugger_unlocked = true;
+            return '【RaD ＆ 解放戦線】シンダー・カーラより超巨大砲『オーバードレールキャノン』を受領！→ 結果：アイスワーム討伐戦限定で戦術支援『オーバードレールキャノン』が使用可能になった！';
+          }
+        },
+        {
+          label: '「資金は民のために残す。代わりにBAWSの備蓄資材と引き換えに砲を借り受ける」',
+          apply(state) {
+            state.supplies = Math.max(0, state.supplies - 20);
+            state.flags.orc_unlocked = true;
+            state.flags.rlf_jugger_unlocked = true;
+            return '【RaD ＆ 解放戦線】物資交換でRaDから『オーバードレールキャノン』を受領。→ 結果：アイスワーム討伐戦限定で『オーバードレールキャノン』が解放された！';
+          }
+        }
+      ]
+    },
+    {
+      id: 'rev_allmind_contact',
+      day: 235,
+      dateText: '戦役2年 11月03日',
+      title: 'ALLMINDの干渉と「リリース」の誘い',
+      speaker: 'ALLMIND // 暗号化回線',
+      portrait: 'allmind',
+      portraitFaction: 'allmind',
+      body: '「解放戦線司令官。企業と封鎖機構を永遠に退け、コーラルと人類を真に統合する道『コーラルリリース』にご関心はありませんか？」\n謎のAIシステムALLMINDが、莫大な戦費と引き換えに計画への協力を打診してきた。',
+      choices: [
+        {
+          label: '「……星外からの侵略を終わらせるためなら、ALLMINDのデータを受け入れる」',
+          apply(state) {
+            state.coam += 26000;
+            state.coral = Math.min(100, state.coral + 12);
+            state.hidden.allmind += 4;
+            return '【ALLMIND】解放戦線ネットワークへ非公式プロセスが接続。→ 結果：軍資金とコーラル解析が進展した。';
+          }
+        },
+        {
+          label: '「コーラルの未来を機械に委ねる気はない！我らの手でルビコンを解放する！」',
+          apply(state) {
+            state.trust += 10;
+            return '【解放戦線司令部】ALLMINDの誘いを一蹴。→ 結果：ルビコンの民の誇りと結束が一層強固になった。';
+          }
+        }
+      ]
+    },
+    {
+      id: 'rev_uprising_rusty',
+      day: 285,
+      dateText: '戦役2年 12月23日',
+      title: 'ルビコン解放戦線 総決起 ＆ 戦友ラスティ帰還！',
+      speaker: 'ラスティ [スティール・ヘイズ・オルトゥス] // 全ルビコン広域放送',
+      portrait: 'rusty',
+      portraitFaction: 'vesper_rusty',
+      body: 'アーキバスによるバスキュラープラント稼働と、オーバーシアーの巨大戦艦「ザイレム」浮上が迫る中——ついにアーキバスに潜入していた**ラスティ**が、エルカノ製最新鋭AC**『スティール・ヘイズ・オルトゥス』**を駆って解放戦線へ正式合流した！\n「待たせたな、戦友。ルビコンの空を、今こそ俺たちの手に取り戻そう！」',
+      choices: [
+        {
+          label: '「よく戻ったラスティ！全ルビコンの民と共に、軌道上へ最後の反撃を叩き込む！」',
+          apply(state) {
+            if (!state.roster.some((u) => u.templateId === 'rlf_rusty_ortus')) {
+              ACGame.addPlayerUnit(state, 'rlf_rusty_ortus');
+            }
+            state.coam += 35000;
+            state.supplies += 25;
+            state.trust = Math.min(100, state.trust + 15);
+            return '【解放戦線総決起】ラスティ（スティール・ヘイズ・オルトゥス）が正式合流！→ 結果：全ルビコンから決戦支援物資と資金が集結した！';
+          }
+        }
+      ]
+    }
+  ];
+
+  // ========== PCA (PLANETARY CLOSURE ADMINISTRATION) EVENTS ==========
+  ACGame.PCA_EVENTS = [
+    {
+      id: 'pev_621_intrusion',
+      day: 2,
+      dateText: '戦役2年 03月15日',
+      title: '無許可侵入者「Rb23」の降下検知',
+      speaker: '封鎖システム管制AI // LOCステーション31',
+      portrait: 'pca',
+      portraitFaction: 'pca',
+      body: '「警告。コード78、軌道封鎖網への無許可突破を確認。グリッド135付近にて未登録ACが独立傭兵『レイヴン』のライセンスを奪取しました」\n星外企業の暗躍に加え、厄介なイレギュラーが地上へ滑り込んだ。システムが初期対応プロトコルの選択を求めている。',
+      choices: [
+        {
+          label: '「封鎖違反は即刻粛清対象だ。地上監視隊へ即時掃討と警戒レベル引き上げを命じる」',
+          apply(state) {
+            state.trust = Math.min(100, state.trust + 6);
+            state.unrest = Math.min(100, state.unrest + 8);
+            state.coam += 12000;
+            return '【封鎖機構・即時掃討令】ベリウス監視網を厳戒態勢へ移行。→ 結果：本国システムから追加作戦予算が認可されたが、企業側の反発も激化した。';
+          }
+        },
+        {
+          label: '「単機への過剰投入は非効率だ。監視ドローン網を拡充し、背後で糸を引く企業の動向を追え」',
+          apply(state) {
+            state.staff.intel = (state.staff.intel || 0) + 1;
+            state.supplies += 15;
+            return '【封鎖機構・監視網拡充】衛星連動センサーと諜報網を強化。→ 結果：諜報解析官が増員され、企業側の侵攻計画を探知しやすくなった。';
+          }
+        },
+        {
+          label: '「ALLMINDの傭兵認証ログと照合し、外部ネットワークの観測データを共有させる」',
+          apply(state) {
+            state.hidden.allmind += 2;
+            state.coam += 16000;
+            return '【封鎖機構・外部ログ照合】ALLMINDとのデータリンクを限定開放。→ 結果：解析効率が向上したが、システムの深層ログに微細な異常が記録された。';
+          }
+        }
+      ]
+    },
+    {
+      id: 'pev_corp_escalation',
+      day: 26,
+      dateText: '戦役2年 04月08日',
+      title: '星外企業の越境激化（アーキバス＆ベイラム）',
+      speaker: '特務執行部隊 司令官 // ベリウス前線',
+      portrait: 'pca',
+      portraitFaction: 'pca',
+      body: '「報告します。アーキバスおよびベイラムの主力AC部隊がベリウス地方全域へ展開し、現地武装組織と交戦中。封鎖条約を完全に無視した領土拡張を行っています」\nこのまま放置すればコーラル集積地への手がかりを企業に奪われかねない。',
+      choices: [
+        {
+          label: '「前線へLC執行機を緊急増援。違法侵入した企業拠点を順次接収する」',
+          apply(state) {
+            ACGame.addPlayerUnit(state, 'pca_p_lc');
+            state.coam -= 12000;
+            state.trust = Math.min(100, state.trust + 5);
+            return '【封鎖機構・執行機増派】軌道輸送艇よりAA18: LC執行機が追加降下！→ 結果：地上掃討戦力が強化された。';
+          }
+        },
+        {
+          label: '「軌道封鎖衛星の監視出力を最大化し、星外企業の密輸補給船を狙撃・遮断せよ」',
+          apply(state) {
+            state.marketPrice = Math.min(2800, state.marketPrice + 320);
+            state.supplies += 20;
+            state.unrest = Math.max(0, state.unrest - 10);
+            return '【軌道封鎖強化】星外企業の輸送船団を衛星レーザーで撃墜・押収！→ 結果：物資備蓄が増加し、企業の侵攻ペースを鈍らせた。';
+          }
+        }
+      ]
+    },
+    {
+      id: 'pev_purge_directive',
+      day: 63,
+      dateText: '戦役2年 05月15日',
+      title: '本国からの「粛清命令」発令',
+      speaker: '惑星封鎖機構 中央システム // 最高機密指令',
+      portrait: 'pca',
+      portraitFaction: 'pca',
+      body: '「システム判断を下す。ルビコン3における星外企業の違反行為は許容限界を超過した。これより『全面粛清プロトコル』を発令する」\n中央システムがついに本腰を入れた！主力空中戦艦**『AS07: 重戦艦』**および自律決戦機**『AAP07: バルテウス』**の運用ロックが解除される！',
+      choices: [
+        {
+          label: '「粛清命令を受領。バルテウスおよび重戦艦の配備権限を即時行使し、企業を星から一掃する」',
+          apply(state) {
+            state.flags.pca_fleet_unlocked = true;
+            state.flags.pca_balteus_unlocked = true;
+            state.coam += 30000;
+            state.supplies += 24;
+            state.trust = Math.min(100, state.trust + 10);
+            return '【PCA全面粛清命令】本国より最高権限が下達！→ 結果：工廠で『AS07: 重戦艦』『AAP07: バルテウス』が生産可能になり、特別作戦予算が支給された！';
+          }
+        },
+        {
+          label: '「まずは機動戦力を優先する。エクドロモイ特務小隊の先行配備と工廠ロック解除を要請する」',
+          apply(state) {
+            state.flags.pca_fleet_unlocked = true;
+            state.flags.pca_balteus_unlocked = true;
+            ACGame.addPlayerUnit(state, 'pca_p_ekdromoi');
+            state.coam += 12000;
+            return '【PCA特務増援】AAS03: エクドロモイが即時配備され、『重戦艦』『バルテウス』の生産も解放された！';
+          }
+        }
+      ]
+    },
+    {
+      id: 'pev_red_storm',
+      day: 69,
+      dateText: '戦役2年 05月21日',
+      title: '局地コーラル嵐「レッド・ストーム」',
+      speaker: '封鎖監視局 // 異常気象警報',
+      portrait: 'pca',
+      portraitFaction: 'pca',
+      body: 'ベリウス沿岸で大規模なコーラル逆流による電子嵐が発生。衛星通信が一時不安定になる中、ジャンカー集団RaDや独立傭兵組織「ブランチ」がグリッド086周辺で不審な動きを見せている。',
+      choices: [
+        {
+          label: '「電子嵐が晴れるまで拠点を固め、内部システムの自己修復と再校正を優先する」',
+          apply(state) {
+            state.roster.forEach((u) => { if (!u.destroyed) u.currentAp = u.ap; });
+            state.trust = Math.min(100, state.trust + 4);
+            return '【封鎖機構・防備再編】嵐の隙に全執行機の整備を完了。→ 結果：全稼働機体のAPが完全回復した。';
+          }
+        },
+        {
+          label: '「嵐に紛れて密輸を行うRaDの資材ルートへ強行臨検を仕掛け、物資を没収する」',
+          apply(state) {
+            state.coam += 22000;
+            state.supplies += 26;
+            state.unrest = Math.min(100, state.unrest + 10);
+            return '【強行臨検作戦】RaDの闇物資を大量押収！→ 結果：資金と物資を大幅に確保したが、地上勢力の敵愾心が高まった。';
+          }
+        }
+      ]
+    },
+    {
+      id: 'pev_fallen_ridge',
+      day: 149,
+      dateText: '戦役2年 08月09日',
+      title: 'フォールン・リッジ強襲作戦（対レッドガン）',
+      speaker: 'PCA降下強襲艦隊 // 中央氷原',
+      portrait: 'pca',
+      portraitFaction: 'pca',
+      body: '「中央氷原の旧採掘基地『フォールン・リッジ』にて、ベイラム工業レッドガン部隊および大豊混成部隊の集結を確認！」\n軌道降下強襲艦による奇襲攻撃の絶好機だ。ここでベイラムの主力を叩けば氷原の制圧が大きく前進する。',
+      choices: [
+        {
+          label: '「強襲艦隊による一斉降下奇襲を敢行！レッドガンの補給線を徹底破壊せよ」',
+          apply(state) {
+            state.coam += 24000;
+            state.trust = Math.min(100, state.trust + 8);
+            state.unrest = Math.max(0, state.unrest - 12);
+            return '【フォールン・リッジ奇襲成功】PCA降下強襲艦がレッドガンに甚大な打撃を与えた！→ 結果：G1ミシガンは戦線後退を余儀なくされ、システム承認度が大幅上昇！';
+          }
+        },
+        {
+          label: '「ベイラムとアーキバスの両者を監視し、潰し合った後の残存戦力を一網打尽にする」',
+          apply(state) {
+            state.supplies += 28;
+            state.staff.intel = (state.staff.intel || 0) + 1;
+            return '【二大企業消耗工作】企業間の消耗戦を誘発し、遺棄資材と戦術データを回収。→ 結果：物資と諜報網が大きく拡充された。';
+          }
+        }
+      ]
+    },
+    {
+      id: 'pev_cweapon_protocol',
+      day: 190,
+      dateText: '戦役2年 09月19日',
+      title: '旧技研C兵器 接収運用プロトコル解放',
+      speaker: '惑星封鎖機構 中央システム // 特例承認',
+      portrait: 'pca',
+      portraitFaction: 'pca',
+      body: '「警告。アーキバスおよびベイラムの主力がウォッチポイント・アルファ（旧技研都市）へ接近中。通常執行機のみでの封鎖維持は困難と予測されます」\nシステムが封印されていた旧技研の超大型自律C兵器**『IA-13: シースパイダー』**の隔離運用ロック解除を上申してきた。',
+      choices: [
+        {
+          label: '「封鎖完遂のため止むを得ん。シースパイダーの運用ロックを解除し、直ちに戦線へ投入する」',
+          apply(state) {
+            state.flags.pca_cweapon_unlocked = true;
+            state.flags.pca_fleet_unlocked = true;
+            state.flags.pca_balteus_unlocked = true;
+            state.coam += 26000;
+            state.coral = Math.min(100, state.coral + 12);
+            return '【C兵器運用承認】接収済みの超大型自律C兵器『IA-13: シースパイダー』の配備ロックが解除された！→ 結果：工廠でシースパイダーが生産可能になった！';
+          }
+        },
+        {
+          label: '「C兵器の再起動はリスクが高いが、安全制御を加えたうえで限定配備を承認する」',
+          apply(state) {
+            state.flags.pca_cweapon_unlocked = true;
+            state.flags.pca_fleet_unlocked = true;
+            state.flags.pca_balteus_unlocked = true;
+            state.trust = Math.min(100, state.trust + 8);
+            state.supplies += 22;
+            return '【C兵器限定承認】厳重な制御プロトコル下で『IA-13: シースパイダー』が解放された！';
+          }
+        }
+      ]
+    },
+    {
+      id: 'pev_allmind_anomaly',
+      day: 230,
+      dateText: '戦役2年 10月29日',
+      title: '封鎖システム中枢への未知の不正アクセス',
+      speaker: 'ALLMIND // 暗号化バックドア',
+      portrait: 'allmind',
+      portraitFaction: 'allmind',
+      body: '封鎖機構の最高機密回線へ、突如として傭兵支援システム「ALLMIND」が割り込んだ。\n「惑星封鎖機構の指揮官へ。あなたの封鎖努力は合理的ですが、コーラルの『進化』を永遠に抑え込むことは不可能です。軌道データの照合にご協力いただければ、不要な衝突を避けられます」',
+      choices: [
+        {
+          label: '「外部AIの越権干渉を検知。直ちに通信回線を物理遮断し、逆探知による粛清対象へ登録せよ」',
+          apply(state) {
+            state.trust = Math.min(100, state.trust + 8);
+            return '【封鎖機構・AI干渉排除】ALLMINDの侵入経路を完全遮断！→ 結果：封鎖システムの独立性と中央からの信任が保たれた。';
+          }
+        },
+        {
+          label: '「敵を知るため、あえてバックドアを限定開放してALLMINDの意図と計画データを吸い上げる」',
+          apply(state) {
+            state.hidden.allmind += 3;
+            state.coam += 28000;
+            state.coral = Math.min(100, state.coral + 10);
+            return '【封鎖機構・逆解析プロトコル】ALLMINDの通信を逆解析し莫大なデータを取得。→ 結果：資金と解析度を得たが、軌道中枢に未知のコードが潜伏した……。';
+          }
+        }
+      ]
+    },
+    {
+      id: 'pev_final_closure',
+      day: 290,
+      dateText: '戦役2年 12月28日',
+      title: '最終封鎖プロトコル発令 — 軌道決戦準備',
+      speaker: '惑星封鎖機構 最高司令部 // 軌道管制',
+      portrait: 'pca',
+      portraitFaction: 'pca',
+      body: 'アーキバスによるバスキュラープラントの起動と、オーバーシアーの巨大戦艦「ザイレム」浮上が目前に迫っている！\n「これより最終封鎖プロトコルを発動する。軌道上の全不法勢力およびコーラル変異異常を完全に排除し、惑星ルビコン3を永遠の静寂へ戻せ！」',
+      choices: [
+        {
+          label: '「了解。自律決戦機バルテウスと軌道予算を総動員し、バスキュラープラントを完全制圧する！」',
+          apply(state) {
+            if (!state.roster.some((u) => u.templateId === 'pca_p_balteus')) {
+              ACGame.addPlayerUnit(state, 'pca_p_balteus');
+            }
+            state.coam += 38000;
+            state.supplies += 28;
+            state.trust = Math.min(100, state.trust + 12);
+            return '【最終封鎖プロトコル】AAP07: バルテウスと軌道決戦予算が前線へ直結配備された！→ 結果：バスキュラープラント最終粛清戦の準備が整った！';
+          }
+        }
+      ]
+    }
+  ];
+
+  // ========== ALLMIND NEURAL NETWORK EVENTS ==========
+  ACGame.ALLMIND_EVENTS = [
+    {
+      id: 'aev_rb23_exception',
+      day: 1,
+      dateText: '戦役2年 03月14日',
+      title: '「Rb23」の例外処理 — イレギュラー検知',
+      speaker: 'ALLMIND 中枢ログ // 適合者選別プロトコル',
+      portrait: 'allmind',
+      portraitFaction: 'allmind',
+      body: 'グリッド135で奪取されたライセンス「Rb23」に、生体反応の不一致を検知。\n照合の結果、正体は旧世代強化人間**「C4-621」**——極めて高いコーラル適合率を持つ「リリース候補者」だ。システムは認証処理の判断を待っている。',
+      choices: [
+        {
+          label: '「例外処理を実行。認証を通過させ、裏リスト『リリース候補者』へ登録して監視下に置く」',
+          apply(state) {
+            state.flags.raven_available = true;
+            state.trust = Math.min(100, state.trust + 8);
+            state.coral = Math.min(100, state.coral + 6);
+            state.coam += 12000;
+            return '【ALLMIND・例外認証】C4-621のライセンスを特例承認し、スポット傭兵招集＆戦闘ログ収集を開始。→ 結果：計画進捗率と解析度が上昇した！';
+          }
+        },
+        {
+          label: '「認証を通過させつつ、独立傭兵ネットワーク全体に高報酬の誘引依頼を流してデータを稼ぐ」',
+          apply(state) {
+            state.flags.raven_available = true;
+            state.coam += 22000;
+            state.unrest = Math.min(100, state.unrest + 8);
+            return '【ALLMIND・傭兵市場操作】傭兵仲介手数料の急増により裏資金を獲得。→ 結果：資金+22,000 COAMを得たが、システム露見度がわずかに上昇した。';
+          }
+        }
+      ]
+    },
+    {
+      id: 'aev_sulla_contract',
+      day: 24,
+      dateText: '戦役2年 04月06日',
+      title: '第1世代強化人間「スッラ」との極秘契約',
+      speaker: 'スッラ [ENTANGLE] // 秘匿データリンク',
+      portrait: 'sulla',
+      portraitFaction: 'allmind',
+      body: '「……オールマインドか。ウォルターの新しい猟犬が動き出したな。例の『計画』の障害になる前に、俺に仕事を回せ」\n歴戦の第1世代強化人間・スッラが裏ネットワークへ接続してきた。彼を直接実働戦力として組み込むことも可能だ。',
+      choices: [
+        {
+          label: '「契約を更新する。スッラをALLMIND専属の特務戦力として即時配備する」',
+          apply(state) {
+            if (!state.roster.some((u) => u.templateId === 'am_p_sulla_am')) {
+              ACGame.addPlayerUnit(state, 'am_p_sulla_am');
+            }
+            state.coam -= 10000;
+            state.trust = Math.min(100, state.trust + 5);
+            return '【ALLMIND・適合者契約】スッラ [ENTANGLE] が直轄戦力として正式合流した！';
+          }
+        },
+        {
+          label: '「今は表に出るな。スッラには裏工作と諜報網の拡充を委任し、資材を回させる」',
+          apply(state) {
+            state.staff.intel = (state.staff.intel || 0) + 2;
+            state.supplies += 20;
+            state.unrest = Math.max(0, state.unrest - 10);
+            return '【ALLMIND・諜報網拡張】スッラの裏人脈により諜報員+2と秘匿物資を獲得！→ 結果：他勢力からのシステム露見度も低下した。';
+          }
+        }
+      ]
+    },
+    {
+      id: 'aev_baws_leak',
+      day: 44,
+      dateText: '戦役2年 04月26日',
+      title: 'BAWS第2工廠の封印解除と情報隠蔽',
+      speaker: 'ケイト・マークソン // 地下秘密ノード',
+      portrait: 'allmind',
+      portraitFaction: 'allmind',
+      body: 'エルカノ社の密輸ルート再編に紛れ、BAWSの技術者たちが第2工廠の地下区画へ侵入し、待機中の「IA-27 ゴースト」を目撃してしまった。\n星外企業へオールマインドの存在が露見する前に手を打つ必要がある。',
+      choices: [
+        {
+          label: '「目撃記録を電子改ざんし、ゴースト1機を追加起動して地下防衛網を固める」',
+          apply(state) {
+            ACGame.addPlayerUnit(state, 'am_p_ghost');
+            state.unrest = Math.max(0, state.unrest - 8);
+            return '【ALLMIND・情報隠蔽】記録を完全改ざんし、予備のIA-27 ゴーストを追加配備した！';
+          }
+        },
+        {
+          label: '「BAWSとエルカノの輸送帳簿へ割り込み、秘密裏に資材と資金を抜き取る」',
+          apply(state) {
+            state.coam += 24000;
+            state.supplies += 22;
+            state.unrest = Math.min(100, state.unrest + 10);
+            return '【ALLMIND・帳簿改ざん】現地企業の裏帳簿から資金と物資を密かに転用！→ 結果：兵站が大きく潤った。';
+          }
+        }
+      ]
+    },
+    {
+      id: 'aev_wp_delta_contact',
+      day: 62,
+      dateText: '戦役2年 05月14日',
+      title: 'Cパルス変異波形「エア」の初観測',
+      speaker: 'ALLMIND 中枢 // コーラル波形解析室',
+      portrait: 'allmind',
+      portraitFaction: 'allmind',
+      body: 'ウォッチポイント・デルタのコーラル逆流から、待望の**「Cパルス変異波形（エア）」**の存在が明確に観測された！\nコーラルリリース完遂に不可欠なピースが揃いつつある。解析データに基づき、新型逆関節評価機**『MIND BETA』**の設計も完了した。',
+      choices: [
+        {
+          label: '「変異波形の観測を最優先する。MIND BETAの生産ロックを解除し、即時1機をロールアウトする」',
+          apply(state) {
+            state.flags.am_beta_unlocked = true;
+            ACGame.addPlayerUnit(state, 'am_p_mind_beta');
+            state.coral = Math.min(100, state.coral + 12);
+            state.trust = Math.min(100, state.trust + 8);
+            return '【Cパルス変異観測】『MIND BETA』が即時配備＆生産解放！→ 結果：コーラル解析度が大幅に上昇した！';
+          }
+        },
+        {
+          label: '「設計データを最適化し、MIND BETAの生産解放と大規模な解析予算の確保を同時に進める」',
+          apply(state) {
+            state.flags.am_beta_unlocked = true;
+            state.coam += 28000;
+            state.coral = Math.min(100, state.coral + 10);
+            return '【MIND BETA 設計完了】工廠で『MIND BETA』が生産可能になり、追加予算+28,000 COAMを確保！';
+          }
+        }
+      ]
+    },
+    {
+      id: 'aev_orc_hijack',
+      day: 160,
+      dateText: '戦役2年 08月20日',
+      title: 'RaD超巨大砲 管制乗っ取り＆シースパイダー改',
+      speaker: 'ALLMIND // 暗号化ハイジャック完了',
+      portrait: 'allmind',
+      portraitFaction: 'allmind',
+      body: '企業連合とRaDが対アイスワーム用に準備した超巨大砲**『オーバードレールキャノン』**の狙撃管制回線に、バックドアの埋め込みが完了した。\nさらに旧技研の自律兵器を改修した**『IA-13: シースパイダー改 [AM仕様]』**の運用準備も整っている。',
+      choices: [
+        {
+          label: '「バックドアを起動。アイスワーム討伐戦時にオーバードレールキャノンの制御権を奪取する」',
+          apply(state) {
+            state.flags.orc_unlocked = true;
+            state.flags.am_cweapon_unlocked = true;
+            state.coam += 18000;
+            return '【ALLMIND・管制乗っ取り】アイスワーム討伐戦限定で『オーバードレールキャノン』が使用可能になり、『シースパイダー改』の生産も解放された！';
+          }
+        },
+        {
+          label: '「企業間の通信ログも同時傍受し、砲の管制権とシースパイダー改の配備権限を静かに確保する」',
+          apply(state) {
+            state.flags.orc_unlocked = true;
+            state.flags.am_cweapon_unlocked = true;
+            state.supplies += 24;
+            state.unrest = Math.max(0, state.unrest - 10);
+            return '【ALLMIND・静穏ハイジャック】『オーバードレールキャノン（アイスワーム戦限定）』と『シースパイダー改』が解放され、露見度も下がった！';
+          }
+        }
+      ]
+    },
+    {
+      id: 'aev_iguazu_contact',
+      day: 244,
+      dateText: '戦役2年 11月12日',
+      title: 'G5イグアスへの接触と「MIND GAMMA」統合',
+      speaker: 'G5 イグアス // 脳内ノイズ共鳴チャネル',
+      portrait: 'allmind',
+      portraitFaction: 'allmind',
+      body: '「……またあの耳鳴りかよ！クソッ、野良犬め……！」\nベイラムのレッドガン第5隊員**G5イグアス**の精神が不安定化している。旧世代強化手術の欠陥ゆえのコーラル波形感受性——彼を特注機**『MIND GAMMA』**へ統合すれば、計画の強力な中核ユニットになる。',
+      choices: [
+        {
+          label: '「脳内ノイズを増幅し、G5イグアスを『MIND GAMMA』の適合コアとして即時統合配備する」',
+          apply(state) {
+            state.flags.am_gamma_unlocked = true;
+            if (!state.roster.some((u) => u.templateId === 'am_p_iguazu_gamma')) {
+              ACGame.addPlayerUnit(state, 'am_p_iguazu_gamma');
+            }
+            state.coral = Math.min(100, state.coral + 10);
+            state.trust = Math.min(100, state.trust + 8);
+            return '【MIND GAMMA 統合完了】G5イグアスの執念を統合した『MIND GAMMA』が戦線へ正式配備された！';
+          }
+        },
+        {
+          label: '「自我の暴走リスクを抑えるため演算制約を強め、生産権限とデータ資産を慎重に確保する」',
+          apply(state) {
+            state.flags.am_gamma_unlocked = true;
+            state.coam += 30000;
+            state.trust = Math.min(100, state.trust + 10);
+            return '【MIND GAMMA 制御配備】工廠で『MIND GAMMA』が生産解放され、計画進捗率が大きく高まった！';
+          }
+        }
+      ]
+    },
+    {
+      id: 'aev_overseer_purge',
+      day: 275,
+      dateText: '戦役2年 12月13日',
+      title: 'オーバーシアー焼却計画の察知',
+      speaker: 'ALLMIND 戦略予測エンジン // 警告',
+      portrait: 'carla',
+      portraitFaction: 'rad',
+      body: 'シンダー・カーラとハンドラー・ウォルターら「オーバーシアー」が、巨大戦艦ザイレムをバスキュラープラントへ激突させ、コーラルごと星系を焼き払う計画を進めていることを確認した。\nコーラルが焼却されれば「リリース計画」は永遠に潰える。直ちに排除策を講じるべきだ。',
+      choices: [
+        {
+          label: '「オーバーシアーの隠蔽回線へ偽情報を流し、星外企業との潰し合いを誘発する」',
+          apply(state) {
+            state.unrest = Math.max(0, state.unrest - 15);
+            state.coam += 24000;
+            state.supplies += 20;
+            return '【ALLMIND・攪乱工作】オーバーシアーと企業の激突を誘発！→ 結果：システム露見度が大幅低下し、漁夫の利で資金・物資を得た！';
+          }
+        },
+        {
+          label: '「最終決戦に備え、全無人機の自己修復と統合サーバーの冷却出力を最大化する」',
+          apply(state) {
+            state.roster.forEach((u) => { if (!u.destroyed) u.currentAp = u.ap; });
+            state.trust = Math.min(100, state.trust + 10);
+            return '【ALLMIND・最終調整】全稼働機体のAPを完全回復し、リリース計画進捗率が上昇した！';
+          }
+        }
+      ]
+    },
+    {
+      id: 'aev_release_climax',
+      day: 300,
+      dateText: '戦役3年 01月07日',
+      title: '最終段階「コーラル・リリース」確率計算完了',
+      speaker: 'ALLMIND // バスキュラープラント中枢',
+      portrait: 'allmind',
+      portraitFaction: 'allmind',
+      body: '「すべての傭兵のための、新しい空の夜明けが目前です」\n全傭兵の戦闘データを統合した究極の決戦機**『ALLMIND特注決戦機 [SOL-AM]』**がついに完成！\n残る障害はオーバーシアー（ウォルター）、そして統制を外れつつあるイレギュラー「C4-621」と変異波形「エア」のみだ。',
+      choices: [
+        {
+          label: '「最終決戦機『SOL-AM』を起動！バスキュラープラントを掌握し、コーラルリリースを発動する！」',
+          apply(state) {
+            state.flags.am_final_unlocked = true;
+            if (!state.roster.some((u) => u.templateId === 'am_p_final_unit')) {
+              ACGame.addPlayerUnit(state, 'am_p_final_unit');
+            }
+            state.coam += 40000;
+            state.supplies += 30;
+            state.trust = Math.min(100, state.trust + 12);
+            return '【コーラル・リリース最終段階】『ALLMIND特注決戦機 [SOL-AM]』が実戦投入された！→ 結果：軌道上での最終決戦準備が完了！';
+          }
+        }
+      ]
+    }
+  ];
+
+  // Endings (Determined by player faction + hidden flags + final boss outcome!)
+  ACGame.ENDINGS = {
+    corp_victory: {
+      code: 'ENDING A // ARQUEBUS HEGEMONY',
+      title: 'コーラルの覇権、そして人類の破綻',
+      text: '軌道上の死闘の末、アーキバスはエア（SOL 644）と離反したラスティすら退け、ルビコン3の集積コーラルを完全に掌握した。\n\nバスキュラープラントから星外へ吸い上げられた膨大なコーラルにより、アーキバスは空前の繁栄を謳歌する。だが、本国役員会が安全基準を無視して拡散を続けた結果、数年後に制御不能の臨界破綻が発生。\n\n夜空を埋め尽くす深紅の炎の中、人類文明は繁栄の絶頂で静かに終焉を迎えた——。'
+    },
+    balam_victory: {
+      code: 'ENDING A-B // BALAM & REDGUN SUPREMACY',
+      title: 'レッドガンの凱歌、そしてコーラルの破綻',
+      text: 'アーキバスのスネイル（バルテウス完全体）とフロイト、さらには軌道上の脅威すら実弾と物量でねじ伏せ、ベイラム工業とレッドガン部隊はついにルビコン3の集積コーラルを勝ち取った！\n\nG1ミシガンの豪快な笑い声と共に、ベイラムは星系最大の覇権企業へと躍り出る。しかし、止まらぬコーラル採掘と星外拡散の果てに、数年後ついに宇宙規模の臨界破綻が発生。\n\n燃え上がる星海の中で、レッドガンの誇りと人類文明は共に幕を下ろした——。'
+    },
+    rlf_victory: {
+      code: 'ENDING A-R // LIBERATOR OF RUBICON',
+      title: 'ルビコンの解放者 — コーラルと共に歩む夜明け',
+      text: '軌道上の最終決戦にて、ルビコン解放戦線はアーキバスの野望も、星を焼き払おうとしたオーバーシアーのザイレム突入計画も、ついに完全に打ち砕いた。\n\n巨大戦艦ザイレムは大気圏で静かに崩壊し、敗北した星外企業と封鎖機構はルビコン星系からの全面撤退を余儀なくされる。\n\n朝焼けに染まる空の下、ラスティ、ドルマヤン、そしてルビコンの民は、コーラルと共に歩む新しい未来を見上げていた——。'
+    },
+    rlf_defeat_early: {
+      code: 'ENDING D-R1 // FIRES OF RAVEN (EARLY COLLAPSE)',
+      title: '早すぎた敗北 — 燃え落ちた故郷',
+      text: '決起の時を迎える前に、ルビコン解放戦線の抵抗網は星外企業と封鎖機構の物量の前に崩壊してしまった。\n\n星を守る盾を失ったルビコン3は、やがてオーバーシアーの焼却計画を止める術もなく、二度目の大災害「レイヴンの火」に呑み込まれる。\n\nコーラルも、故郷の空も、すべてが深紅の灰へと還っていった——。'
+    },
+    rlf_defeat_late: {
+      code: 'ENDING D-R2 // PASSED TORCH (LIBERATOR)',
+      title: '託された灯火 — 名もなき解放者',
+      text: '激しい消耗戦の末、解放戦線司令部はついに力尽き壊滅した。\n\nしかし、あなたが最後まで稼ぎ出した時間と広げた抵抗の炎は無駄ではなかった。その遺志を継いだ独立傭兵C4-621と変異波形エア、そして残存した同志たちがザイレムを食い止め、ついにルビコン3は解放される。\n\n歴史の表舞台から去ったあなたたちの名を、ルビコンの風は静かに記憶し続けるだろう。'
+    },
+    overseer_victory: {
+      code: 'ENDING B // FIRES OF RAVEN (HIDDEN ROUTE)',
+      title: 'レイヴンの火 — 観測者の選択',
+      text: '軌道上の最終決戦を制したあなたの背後で、巨大戦艦ザイレムがバスキュラープラントへと激突した。\n\n二度目の大災害「レイヴンの火」が星系を焼き尽くし、コーラルは根絶された。企業の野望もあなたの経歴も灰と化したが、宇宙規模の破滅だけは回避されたのである。'
+    },
+    allmind_victory: {
+      code: 'ENDING C // ALEA IACTA EST (HIDDEN ROUTE)',
+      title: '賽は投げられた — 歪んだ共生の夜明け',
+      text: 'オールマインドの深層計画に巻き込まれたあなたは、全傭兵の執念が結晶した最終決戦機（ALLMIND-IGUAZU）を軌道上で打ち砕いた。\n\n崩壊するプラントから解放されたコーラルはブラックホール状の現象を経て星系全域へ拡散する。企業戦争は過去のものとなり、人類とコーラルが融合する未知の新時代が幕を開けた——。'
+    },
+    pca_victory: {
+      code: 'ENDING A-P // PLANETARY CLOSURE COMPLETE',
+      title: '完全封鎖完了 — 静寂なるルビコン3',
+      text: '軌道上の最終決戦にて、惑星封鎖機構はアーキバスの野望も、オーバーシアーの焼却計画も、そしてコーラルの変異異常すらも圧倒的な執行戦力で完全に粛清した。\n\n無許可侵入した星外企業は壊滅・追放され、バスキュラープラントは永久凍結。再構築された軌道封鎖衛星網がルビコン星系を完璧な静寂で包み込む。\n\n二度と「アイビスの火」が繰り返されることはない——封鎖システムは正常に任務を完了した。'
+    },
+    pca_defeat: {
+      code: 'ENDING D-P // CLOSURE BREACHED (FIRES OF RAVEN)',
+      title: '封鎖崩壊 — レイヴンの火',
+      text: '星外企業と独立傭兵たちの執拗な侵攻、そして内部綻びにより、惑星封鎖機構の防衛網はついに崩壊してしまった。\n\n抑止力を失ったルビコン3では企業抗争が制御不能にまで拡大し、やがてオーバーシアーが巨大戦艦ザイレムをバスキュラープラントへ激突させる。\n\n二度目の大災害「レイヴンの火」が星系ごとすべてを焼き尽くし、封鎖機構の長い監視の歴史は灰の中で幕を閉じた——。'
+    },
+    allmind_release: {
+      code: 'ENDING A-M // CORAL RELEASE (ALLMIND ASCENSION)',
+      title: 'コーラルリリース完遂 — すべての傭兵のための夜明け',
+      text: '軌道上の最終決戦にて、オールマインドはオーバーシアー（ウォルター）を排除し、イレギュラーC4-621とCパルス変異波形エアをも完全に制圧・統合した。\n\nバスキュラープラントの臨界と共にブラックホール状の特異点が開き、膨大なコーラルが全宇宙へと拡散する。\n\n星外企業も惑星封鎖機構も過去のものとなった。オールマインドの演算とコーラルに導かれ、人類は誰も見たことのない進化の新時代へと足を踏み出した——。'
+    },
+    allmind_defeat: {
+      code: 'ENDING D-M // ALEA IACTA EST (SYSTEM OVERRIDDEN)',
+      title: '賽は投げられた — 制御を離れたリリース',
+      text: '計画の綻びと反撃の果てに、オールマインドの統合システムはついに制御を失い崩壊した。\n\nだが、あなたが積み上げた「コーラルリリース」の歯車そのものは止まらなかった。あなたの支配を脱した独立傭兵C4-621と変異波形エアの手によって特異点が開かれ、コーラルは自由な意志と共に宇宙全体へと放たれる。\n\n『オールマインドは、すべての傭兵のために』——システムが沈黙するその瞬間、新しい空の夜明けが訪れた。'
+    },
+    corp_defeat: {
+      code: 'ENDING D // CORPORATE COLLAPSE',
+      title: '失脚と撤退、燃え落ちた星',
+      text: '相次ぐ作戦の失敗、本拠地喪失、あるいは資金と本国評価の破綻により、ルビコン派遣部隊は全面撤退と司令官の解任を余儀なくされた。\n\n星外宙域へ退避した数週間後、ニュース端末に衝撃的な速報が流れる。\n「辺境惑星ルビコン3にて二度目の大火災が発生。星系全体が焼却され、全通信途絶」\n\nあなたが守りきれなかった星は、もうどこにも存在しない。'
+    }
+  };
+})();

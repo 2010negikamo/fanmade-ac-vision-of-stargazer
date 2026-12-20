@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="ARMORED CORE VI 非公式ファンメイド（二次創作）ドット絵ストラテジーゲーム。全5勢力対応・9×9コマンド戦術バトル・オリジナルBGM搭載。制作：葱鴨　草餅 (@Negi_kamo1020)" />
+  <meta property="og:title" content="ARMORED CORE: VISION OF STARGAZER (Fan-Made Strategy)" />
+  <meta property="og:description" content="AC6非公式ファンメイド二次創作ストラテジーゲーム（非営利・無料）。全5勢力・9×9戦術バトル・オリジナルシンセBGM搭載。制作：葱鴨　草餅 (@Negi_kamo1020)" />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary" />
+  <title>ARMORED CORE: VISION OF STARGAZER // ver.1.3.2</title>
+  <link rel="icon" href="assets/icon_v5.ico" sizes="any" />
+  <link rel="icon" type="image/png" href="assets/icon.png?v=5" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="crt-overlay" aria-hidden="true"></div>
+
+  <!-- ========== TITLE SCREEN ========== -->
+  <section id="screen-title" class="screen active">
+    <div class="title-bg-wrap">
+      <canvas id="title-canvas" width="640" height="360"></canvas>
+    </div>
+    <div class="title-hud">
+      <div class="title-top-bar">
+        <span id="game-version-top">ALLMIND // TACTICAL SIMULATION — ver.1.3.2</span>
+        <span class="title-live-pill"><span class="live-dot"></span> RUBICON III ORBITAL UPLINK : ACTIVE</span>
+      </div>
+
+      <div class="title-hero-stage">
+        <div class="title-hero-left">
+          <div class="title-kicker">RUBICON III STRATEGIC THEATER // 5-FACTION WAR SIMULATION</div>
+          <h1 class="title-main">ARMORED CORE</h1>
+          <div class="title-sub-row">
+            <span class="title-slash-bar"></span>
+            <h2 class="title-sub">VISION OF STARGAZER</h2>
+          </div>
+
+          <div class="title-creator-bar">
+            <span class="creator-tag">CREATED BY</span>
+            <strong class="creator-name">葱鴨　草餅</strong>
+            <span class="creator-sep">/</span>
+            <span class="creator-handle">X (Twitter) : <strong>@Negi_kamo1020</strong></span>
+          </div>
+
+          <div class="title-faction-strip" aria-label="Playable Factions">
+            <div class="tf-chip"><canvas id="title-emblem" width="28" height="28"></canvas><span>ARQUEBUS</span></div>
+            <div class="tf-chip"><canvas id="title-emblem-balam" width="28" height="28"></canvas><span>BALAM</span></div>
+            <div class="tf-chip"><canvas id="title-emblem-rlf" width="28" height="28"></canvas><span>RLF</span></div>
+            <div class="tf-chip"><canvas id="title-emblem-pca" width="28" height="28"></canvas><span>PCA</span></div>
+            <div class="tf-chip"><canvas id="title-emblem-allmind" width="28" height="28"></canvas><span>ALLMIND</span></div>
+          </div>
+
+          <div class="title-menu">
+            <button id="btn-play" class="ac-btn primary title-play-btn">
+              <span class="btn-tag">01</span>
+              <span class="title-btn-main">PLAY</span>
+              <span class="title-btn-sub">シミュレーション開始 — 勢力選択へ</span>
+            </button>
+            <button id="btn-continue" class="ac-btn title-sec-btn" disabled>
+              <span class="btn-tag">02</span>
+              <span class="title-btn-main">RESUME COMMAND</span>
+              <span class="title-btn-sub">セーブデータから再開</span>
+            </button>
+            <button id="btn-how-to" class="ac-btn cyan-outline title-sec-btn">
+              <span class="btn-tag">03</span>
+              <span class="title-btn-main">TUTORIAL</span>
+              <span class="title-btn-sub">操作・ボタン・システム完全ガイド</span>
+            </button>
+            <button id="btn-lore-archive" class="ac-btn gold-outline title-sec-btn">
+              <span class="btn-tag">04</span>
+              <span class="title-btn-main">ARCHIVE</span>
+              <span class="title-btn-sub">AC6 世界観・各勢力ガイド（未プレイ者向け）</span>
+            </button>
+            <button id="btn-title-settings" class="ac-btn title-sec-btn">
+              <span class="btn-tag">05</span>
+              <span class="title-btn-main">SETTINGS</span>
+              <span class="title-btn-sub">音量調整・フルスクリーン・表示設定</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="title-hero-telemetry">
+          <div class="telem-box">
+            <div class="telem-label">THEATER STATUS</div>
+            <div class="telem-val coral">CORAL SURGE DETECTED</div>
+            <div class="telem-line">SECTOR 04 // BELIUS — ICE FIELD — ORBIT</div>
+            <div class="telem-line">PLAYABLE FACTIONS : 05 / 05 ONLINE</div>
+          </div>
+          <div class="fanmade-callout" id="btn-open-disclaimer" title="クリックで二次創作・免責事項を再表示">
+            <div class="fanmade-badge-title">★ これはファンメイド（二次創作）作品です！</div>
+            <div class="fanmade-badge-sub">非営利・無料公開 / 公式とは一切関係ありません</div>
+            <div class="fanmade-badge-credit">作者：葱鴨　草餅（@Negi_kamo1020）</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="title-footer">
+        <span id="game-version-footer">ARMORED CORE: VISION OF STARGAZER // ver.1.3.2 // 9×9 GRID STRATEGY</span>
+        <span>UNOFFICIAL FAN-MADE STRATEGY // CREATED BY 葱鴨　草餅 (@Negi_kamo1020)</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== FACTION SELECT SCREEN ========== -->
+  <section id="screen-faction-select" class="screen">
+    <div class="faction-select-wrap">
+      <div class="faction-select-header">
+        <div>
+          <div class="title-kicker">ALLMIND // SCENARIO INITIALIZATION</div>
+          <h2 class="faction-select-title">シミュレーションする勢力を選択</h2>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;">
+          <button id="btn-faction-lore" class="ac-btn gold-outline">📖 各勢力・世界観ガイド（AC6未プレイ者向け）</button>
+          <button id="btn-faction-back" class="ac-btn">◀ TITLE へ戻る</button>
+        </div>
+      </div>
+
+      <div id="faction-card-grid" class="faction-card-grid"></div>
+    </div>
+  </section>
+
+  <!-- ========== STRATEGY COMMAND SCREEN ========== -->
+  <section id="screen-strategy" class="screen">
+    <!-- Top Status HUD with Real-Time Speed Controls -->
+    <header class="hud-topbar">
+      <div class="hud-brand">
+        <canvas id="hud-emblem" width="30" height="30"></canvas>
+        <div>
+          <div id="hud-faction-name" class="hud-faction">ARQUEBUS CORP.</div>
+          <div id="hud-faction-sub" class="hud-sub">RUBICON III COMMAND</div>
+        </div>
+      </div>
+
+      <div class="hud-clock-cluster">
+        <div class="hud-date-box">
+          <div id="hud-date" class="hud-date-val">戦役2年 03月13日</div>
+          <div id="hud-phase" class="hud-phase-tag">PHASE 1 : ベルリウス侵攻</div>
+        </div>
+        <div class="speed-controls" title="SPACEで一時停止/再開">
+          <button class="ac-btn mini speed-btn" data-speed="0" id="btn-spd-0">❚❚</button>
+          <button class="ac-btn mini speed-btn active" data-speed="1" id="btn-spd-1">▶</button>
+          <button class="ac-btn mini speed-btn" data-speed="2" id="btn-spd-2">▶▶</button>
+          <button class="ac-btn mini speed-btn" data-speed="4" id="btn-spd-4">▶▶▶</button>
+        </div>
+      </div>
+
+      <div class="hud-resources">
+        <div class="res-item">
+          <span class="res-label">COAM (資金)</span>
+          <span id="res-coam" class="res-val gold">55,000</span>
+        </div>
+        <div class="res-item">
+          <span class="res-label">SUPPLIES (物資)</span>
+          <span id="res-supplies" class="res-val cyan">50</span>
+        </div>
+        <div class="res-item">
+          <span class="res-label">CORAL</span>
+          <span id="res-coral" class="res-val coral">0%</span>
+        </div>
+        <div class="res-item">
+          <span id="label-trust" class="res-label">本国評価</span>
+          <span id="res-trust" class="res-val">60</span>
+        </div>
+        <div class="res-item">
+          <span id="label-unrest" class="res-label">解放戦線警戒</span>
+          <span id="res-unrest" class="res-val warn">20</span>
+        </div>
+      </div>
+
+      <div class="hud-sys-btns">
+        <button id="btn-hud-lore" class="ac-btn mini gold-outline" title="AC6 世界観・勢力ガイド">LORE</button>
+        <button id="btn-hud-tutorial" class="ac-btn mini cyan-outline" title="チュートリアル・操作説明">GUIDE</button>
+        <button id="btn-hud-settings" class="ac-btn mini" title="音量・フルスクリーン・表示設定">SETTINGS</button>
+        <button id="btn-bgm-toggle" class="ac-btn mini">BGM: ON</button>
+        <button id="btn-sound-toggle" class="ac-btn mini">SFX: ON</button>
+        <button id="btn-save" class="ac-btn mini">SAVE</button>
+        <button id="btn-title-back" class="ac-btn mini danger">TITLE</button>
+      </div>
+    </header>
+
+    <!-- Situation Report (SITREP) News Ticker -->
+    <div class="sitrep-bar">
+      <span class="sitrep-tag">SITREP</span>
+      <div id="sitrep-ticker" class="sitrep-text">ルビコン3全土の通信網を監視中……</div>
+    </div>
+
+    <!-- Main 3-Column Strategy Workspace -->
+    <main class="strategy-grid">
+      <!-- Left: Roster & Fleet Summary -->
+      <aside class="ac-panel left-panel">
+        <div class="panel-header">
+          <span>DEPLOYABLE FORCES</span>
+          <span id="roster-count" class="badge">0 UNITS</span>
+        </div>
+        <div class="panel-body scrollable" id="roster-list"></div>
+        <div class="panel-footer">
+          <div class="mini-stat-row">
+            <span>総戦力評価</span>
+            <span id="total-power" class="gold">0</span>
+          </div>
+          <div class="mini-stat-row">
+            <span>週次維持費(部隊+人件費)</span>
+            <span id="weekly-upkeep" class="warn">0 COAM</span>
+          </div>
+          <div class="mini-stat-row">
+            <span>人材ボーナス</span>
+            <span id="staff-summary" class="cyan">売却+0.0% / 諜報0</span>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Center: Pixel Strategic Map of Rubicon 3 -->
+      <section class="ac-panel center-panel">
+        <div class="panel-header">
+          <span>RUBICON III // TACTICAL THEATER MAP</span>
+          <span id="raid-alert-pill" class="badge cyan">SECTOR STABLE</span>
+        </div>
+        <div class="map-stage">
+          <canvas id="strategy-map-canvas" width="640" height="360"></canvas>
+          <div class="map-controls" title="ホイールで拡大縮小 / ドラッグで移動">
+            <button id="btn-map-zoom-in" class="ac-btn mini">＋</button>
+            <span id="map-zoom-label" class="map-zoom-label">1.8x</span>
+            <button id="btn-map-zoom-out" class="ac-btn mini">－</button>
+            <button id="btn-map-reset" class="ac-btn mini">全体/視点</button>
+          </div>
+          <div id="map-tooltip" class="map-tooltip hidden"></div>
+        </div>
+        <div class="map-bottom-bar">
+          <div id="selected-node-info" class="node-info-box">
+            拠点を選択してください。ドラッグで地図移動、ホイールで拡大縮小できます。
+          </div>
+          <div class="map-actions">
+            <button id="btn-deploy-mission" class="ac-btn primary hero-btn" disabled>▶ 作戦開始 [DEPLOY]</button>
+            <button id="btn-garrison-node" class="ac-btn cyan-outline hidden">🛡 守備隊配備 [GARRISON]</button>
+            <button id="btn-defend-raid" class="ac-btn danger hero-btn hidden">⚠ 緊急防衛出撃 [INTERCEPT]</button>
+            <button id="btn-auto-defend" class="ac-btn gold-outline hidden">🛡 守備隊のみで自動迎撃</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: 4 Command Tabs (Logistics / Staff & Intel / Mercs / SITREP Log) -->
+      <aside class="ac-panel right-panel">
+        <div class="tab-bar four">
+          <button class="tab-btn active" data-tab="logistics">補給・生産</button>
+          <button class="tab-btn" data-tab="staff">人材・諜報</button>
+          <button class="tab-btn" data-tab="mercs">傭兵・工作</button>
+          <button class="tab-btn" data-tab="intel">戦況報告</button>
+        </div>
+
+        <!-- Tab 1: Logistics & Economy -->
+        <div id="tab-logistics" class="tab-pane active scrollable">
+          <div class="sub-block">
+            <div class="sub-title">物資取引 / 強徴 [ECONOMY]</div>
+            <div class="market-row">
+              <span>現在物資相場:</span>
+              <span id="market-price" class="gold">1,100 COAM / 10物資</span>
+            </div>
+            <div id="market-bonus-note" class="muted-note">会計係補正: +0.0%</div>
+            <div class="btn-row">
+              <button id="btn-sell-10" class="ac-btn mini">物資10売却</button>
+              <button id="btn-sell-30" class="ac-btn mini">物資30売却</button>
+              <button id="btn-plunder" class="ac-btn mini danger">支配地から強徴</button>
+            </div>
+          </div>
+
+          <div class="sub-block">
+            <div class="sub-title">機体生産・配備 [PRODUCTION]</div>
+            <div id="production-list" class="card-list"></div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Personnel & Espionage -->
+        <div id="tab-staff" class="tab-pane scrollable">
+          <div class="sub-block">
+            <div class="sub-title">人材雇用 [CORPORATE PERSONNEL]</div>
+            <div class="muted-note">機体だけでなく専門人材を雇用できます（週次給与が発生）。</div>
+            <div id="staff-list" class="card-list"></div>
+          </div>
+          <div class="sub-block">
+            <div class="sub-title">他陣営 諜報監視網 [ESPIONAGE]</div>
+            <div id="intel-network-status" class="muted-note"></div>
+            <div id="intercepted-list" class="log-list"></div>
+          </div>
+        </div>
+
+        <!-- Tab 3: Mercenaries (1-Mission Spot Contract) & Covert Ops -->
+        <div id="tab-mercs" class="tab-pane scrollable">
+          <div class="sub-block">
+            <div class="sub-title">ALLMIND 独立傭兵 (1作戦限定契約)</div>
+            <div class="muted-note">契約した傭兵は<strong>1回の作戦のみ</strong>出撃し、終了後に解散します。</div>
+            <div class="btn-row">
+              <button id="btn-refresh-mercs" class="ac-btn mini">リスト更新 (8,000 COAM)</button>
+            </div>
+            <div id="merc-list" class="card-list"></div>
+          </div>
+          <div class="sub-block">
+            <div class="sub-title">裏工作 [COVERT OPERATIONS]</div>
+            <div class="muted-note">選択中の敵拠点へ買収・寝返り工作を仕掛けます（諜報員で成功率上昇）。</div>
+            <button id="btn-bribe-node" class="ac-btn mini gold-outline full" disabled>
+              <span>選択拠点で寝返り工作</span>
+              <span>35,000 COAM</span>
+            </button>
+            <div id="bribe-status" class="muted-note"></div>
+          </div>
+        </div>
+
+        <!-- Tab 4: Situation Reports & World Log -->
+        <div id="tab-intel" class="tab-pane scrollable">
+          <div class="sub-block">
+            <div class="sub-title">作戦目標 [DIRECTIVE]</div>
+            <div id="objective-box" class="objective-box"></div>
+          </div>
+          <div class="sub-block">
+            <div class="sub-title">戦況変化報告 [SITREP LOG]</div>
+            <div id="intel-log" class="log-list"></div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </section>
+
+  <!-- ========== 9x9 GRID TACTICAL COMBAT SCREEN ========== -->
+  <section id="screen-combat" class="screen">
+    <header class="combat-topbar">
+      <div class="combat-title-wrap">
+        <span id="combat-phase-badge" class="badge cyan">PLAYER PHASE</span>
+        <span id="combat-mission-name" class="combat-mission-name">OPERATION</span>
+      </div>
+      <div class="combat-metrics">
+        <span>TURN <strong id="combat-turn" class="gold">1</strong></span>
+        <span>味方残存: <strong id="combat-ally-count" class="cyan">0</strong></span>
+        <span>敵残存: <strong id="combat-enemy-count" class="coral">0</strong></span>
+        <span>推定補給費: <strong id="combat-expense" class="warn">0</strong></span>
+      </div>
+      <div class="combat-speed-controls">
+        <button id="btn-combat-settings" class="ac-btn mini" title="音量・フルスクリーン設定">SETTINGS</button>
+        <button id="btn-combat-tutorial" class="ac-btn mini cyan-outline" title="戦闘コマンド・地形ガイド">GUIDE</button>
+        <button id="btn-combat-abort" class="ac-btn mini danger">作戦中止(撤退)</button>
+      </div>
+    </header>
+
+    <div class="combat-body">
+      <div class="combat-canvas-wrap">
+        <canvas id="combat-canvas" width="486" height="342"></canvas>
+        <div id="combat-banner" class="combat-banner hidden"></div>
+        <div id="boss-hud" class="boss-hud hidden">
+          <div class="boss-hud-top">
+            <span id="boss-name">TARGET</span>
+            <span id="boss-shield-tag" class="badge coral hidden">BARRIER</span>
+          </div>
+          <div class="bar-track boss-ap"><div id="boss-ap-fill" class="bar-fill coral"></div></div>
+          <div class="bar-track boss-acs"><div id="boss-acs-fill" class="bar-fill gold"></div></div>
+        </div>
+        <div id="tile-info-bar" class="tile-info-bar">マスにカーソルを合わせると地形・遮蔽効果を確認できます</div>
+      </div>
+
+      <aside class="ac-panel combat-sidebar">
+        <div class="panel-header">
+          <span>COMMAND TERMINAL</span>
+          <span id="selected-unit-label" class="badge gold">機体未選択</span>
+        </div>
+
+        <div id="unit-detail-box" class="unit-detail-box">
+          左の9×9グリッドから行動させる味方機を選択してください。
+        </div>
+
+        <div class="cmd-grid">
+          <button class="ac-btn cmd-btn" id="cmd-move" data-mode="move" disabled>移動 [MOVE]</button>
+          <button class="ac-btn cmd-btn" id="cmd-attack" data-mode="attack" disabled>攻撃 [ATTACK]</button>
+          <button class="ac-btn cmd-btn gold-outline" id="cmd-skill" data-mode="skill" disabled>固有スキル</button>
+          <button class="ac-btn cmd-btn cyan-outline" id="cmd-scan" data-mode="scan" disabled>索敵 [SCAN]</button>
+          <button class="ac-btn cmd-btn" id="cmd-guard" data-mode="guard" disabled>防御待機</button>
+          <button class="ac-btn cmd-btn danger" id="cmd-retreat" data-mode="retreat" disabled>撤退離脱</button>
+        </div>
+
+        <button id="btn-end-turn" class="ac-btn primary hero-btn-side">▶ ターン終了 [END PHASE]</button>
+
+        <div class="sub-block">
+          <div class="sub-title">戦術支援 [THEATER SUPPORT]</div>
+          <button id="btn-skill-pa" class="ac-btn mini cyan-outline full">
+            <span id="label-skill-pa">パルスアーマー展開</span><span id="cd-pa">READY</span>
+          </button>
+          <button id="btn-skill-orc" class="ac-btn mini gold-outline full" disabled>
+            <span>オーバードレールキャノン(RaD)</span><span id="cd-orc">LOCKED</span>
+          </button>
+        </div>
+
+        <div class="sub-block flex-grow">
+          <div class="sub-title">出撃部隊 (クリックで選択)</div>
+          <div id="combat-unit-list" class="combat-unit-list scrollable"></div>
+        </div>
+
+        <div class="combat-feed" id="combat-feed"></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ========== DEPLOYMENT MODAL ========== -->
+  <div id="modal-deploy" class="modal-backdrop hidden">
+    <div class="ac-modal wide">
+      <div class="modal-header">
+        <span id="deploy-modal-title">SORTIE BRIEFING</span>
+        <button id="btn-close-deploy" class="ac-btn mini">閉じる</button>
+      </div>
+      <div class="modal-body">
+        <div id="deploy-briefing" class="briefing-box"></div>
+        <div class="deploy-columns">
+          <div>
+            <div class="sub-title">出撃部隊を選択 (最大6機)</div>
+            <div class="btn-row">
+              <button id="btn-deploy-auto" class="ac-btn mini cyan-outline">精鋭自動編成</button>
+              <button id="btn-deploy-clear" class="ac-btn mini">選択解除</button>
+            </div>
+            <div id="deploy-roster-picker" class="card-list scrollable tall"></div>
+          </div>
+          <div>
+            <div class="sub-title">敵戦力・諜報偵察情報</div>
+            <div id="deploy-enemy-preview" class="card-list scrollable tall"></div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <span id="deploy-summary" class="gold">選択中: 0 / 6</span>
+        <button id="btn-launch-battle" class="ac-btn primary hero-btn">▶ 作戦決行 [LAUNCH SORTIE]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== GARRISON MODAL ========== -->
+  <div id="modal-garrison" class="modal-backdrop hidden">
+    <div class="ac-modal wide">
+      <div class="modal-header">
+        <span id="garrison-modal-title">GARRISON ASSIGNMENT</span>
+        <button id="btn-close-garrison" class="ac-btn mini">閉じる</button>
+      </div>
+      <div class="modal-body">
+        <div id="garrison-briefing" class="briefing-box"></div>
+        <div class="deploy-columns">
+          <div>
+            <div class="sub-title">この拠点の守備隊 (駐留中)</div>
+            <div id="garrison-assigned-list" class="card-list scrollable tall"></div>
+          </div>
+          <div>
+            <div class="sub-title">配備可能な予備・量産戦力</div>
+            <div id="garrison-available-list" class="card-list scrollable tall"></div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <span id="garrison-power-summary" class="cyan">駐留守備戦力: 0</span>
+        <button id="btn-garrison-done" class="ac-btn primary">配備確定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== FACTION CAMPAIGN INTRO BRIEFING MODAL ========== -->
+  <div id="modal-intro" class="modal-backdrop hidden">
+    <div class="ac-modal xwide intro-modal">
+      <div class="modal-header">
+        <span id="intro-code">BRIEFING // INITIALIZATION</span>
+        <span id="intro-diff-badge" class="diff-badge">難易度</span>
+      </div>
+      <div class="modal-body scrollable">
+        <div class="intro-hero">
+          <div class="intro-visuals">
+            <canvas id="intro-emblem" width="56" height="56"></canvas>
+            <canvas id="intro-portrait" width="56" height="56"></canvas>
+          </div>
+          <div class="intro-hero-text">
+            <div id="intro-faction-name" class="intro-faction-name">FACTION</div>
+            <div id="intro-speaker" class="intro-speaker">SPEAKER</div>
+            <div id="intro-quote" class="intro-quote"></div>
+          </div>
+        </div>
+        <p id="intro-story" class="intro-story"></p>
+        <div class="sub-title" style="margin-bottom:8px;">初期作戦指針 [INITIAL DIRECTIVES — まず何をすべきか]</div>
+        <div id="intro-directives" class="intro-directives"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-intro-guide" class="ac-btn cyan-outline">📖 詳細な操作・ボタンガイドを見る</button>
+        <button id="btn-intro-start" class="ac-btn primary hero-btn">▶ 作戦指揮を開始する [ENGAGE COMMAND]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== HISTORICAL EVENT / RAID MODAL ========== -->
+  <div id="modal-event" class="modal-backdrop hidden">
+    <div class="ac-modal">
+      <div class="modal-header">
+        <span id="event-kicker">INCOMING TRANSMISSION</span>
+        <span id="event-date-tag" class="badge gold">DATE</span>
+      </div>
+      <div class="modal-body">
+        <div class="event-header-row">
+          <canvas id="event-portrait" width="56" height="56"></canvas>
+          <div>
+            <h3 id="event-title" class="event-title">EVENT TITLE</h3>
+            <div id="event-speaker" class="event-speaker">SPEAKER</div>
+          </div>
+        </div>
+        <p id="event-body" class="event-body"></p>
+        <div id="event-choices" class="event-choices"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== BATTLE RESULT MODAL ========== -->
+  <div id="modal-result" class="modal-backdrop hidden">
+    <div class="ac-modal">
+      <div class="modal-header">
+        <span id="result-header">MISSION DEBRIEFING &amp; BALANCE SHEET</span>
+      </div>
+      <div class="modal-body">
+        <h3 id="result-title" class="result-title">MISSION ACCOMPLISHED</h3>
+        <div id="result-details" class="result-details"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-result-ok" class="ac-btn primary">司令室へ帰還</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== TUTORIAL / COMPLETE UI & FEATURE GUIDE MODAL ========== -->
+  <div id="modal-manual" class="modal-backdrop hidden">
+    <div class="ac-modal xwide">
+      <div class="modal-header">
+        <span>TACTICAL TUTORIAL // 全ボタン・機能ガイド</span>
+        <button id="btn-close-manual" class="ac-btn mini">閉じる</button>
+      </div>
+      <div class="tutorial-tab-bar">
+        <button class="tut-tab-btn active" data-tut="overview">1. 基本の流れ</button>
+        <button class="tut-tab-btn" data-tut="strategy">2. 戦略画面・地図</button>
+        <button class="tut-tab-btn" data-tut="panels">3. 部隊・右パネル機能</button>
+        <button class="tut-tab-btn" data-tut="combat">4. 9×9戦闘コマンド</button>
+        <button class="tut-tab-btn" data-tut="terrain">5. 地形・攻略のコツ</button>
+      </div>
+      <div class="modal-body scrollable tut-body">
+
+        <!-- TAB 1: OVERVIEW -->
+        <div id="tut-pane-overview" class="tut-pane active">
+          <div class="manual-section">
+            <h4>■ ゲームの目的（ルビコン戦役 1年間）</h4>
+            <p>タイトルの <strong>PLAY</strong> からシミュレーションする勢力（<strong>アーキバス / ベイラム / ルビコン解放戦線 / 惑星封鎖機構 / オールマインド</strong>）を選び、戦役2年3月13日〜戦役3年3月13日の1年間でルビコン3の覇権・解放・完全封鎖・コーラルリリースを目指します。</p>
+          </div>
+          <div class="manual-section">
+            <h4>■ 戦域の段階的開示（全19拠点）</h4>
+            <div class="guide-grid">
+              <div class="guide-item"><span class="badge cyan">STAGE 1</span><strong>ベリウス地方</strong><br>最初はベリウス地方のみ表示されます。周辺拠点を制圧し、<strong>グリッド086</strong>の攻略を目指しましょう。</div>
+              <div class="guide-item"><span class="badge gold">STAGE 2</span><strong>大洋越え → 中央氷原</strong><br>グリッド086を制圧するとカーゴランチャー軌道が開通し、封鎖ジャミングが晴れて<strong>中央氷原</strong>が出現します。</div>
+              <div class="guide-item"><span class="badge coral">STAGE 3</span><strong>軌道空間 → 真のラスボス戦</strong><br><strong>ウォッチポイント・アルファ</strong>制圧後、洋上都市ザイレムと<strong>上空・軌道空間（バスキュラープラント）</strong>が開示され最終決戦へ突入します。</div>
+            </div>
+          </div>
+          <div class="manual-section">
+            <h4>■ 敗北条件と隠し分岐</h4>
+            <p>・<strong>本拠地（司令部 / 駐屯基地 / 「壁」 / ウォッチポイント・デルタ / BAWS第2工廠）の陥落</strong>、<strong>本国評価（民衆支持 / システム承認度 / 計画進捗率）が0</strong>、または<strong>戦役3年3月13日までに決着がつかない</strong>と敗北エンディングになります。<br>
+            ・史実イベントの選択肢には結果が表示されません。あなたの決断の積み重ねによって、最終決戦の相手とエンディングが静かに分岐します。</p>
+          </div>
+        </div>
+
+        <!-- TAB 2: STRATEGY SCREEN & MAP -->
+        <div id="tut-pane-strategy" class="tut-pane">
+          <div class="manual-section">
+            <h4>■ 上部ステータスバー（HUD）の各ボタン・数値</h4>
+            <div class="guide-table">
+              <div class="guide-row"><span class="guide-key">❚❚ / ▶ / ▶▶ / ▶▶▶</span><span>時間経過の速度切替（<strong>SPACEキー</strong>で一時停止／再開）。時間が進むと収入決算・他陣営の行動・史実イベント・敵の襲撃が発生します。</span></div>
+              <div class="guide-row"><span class="guide-key gold">COAM (資金)</span><span>機体生産・人材採用・傭兵契約・出撃経費に使用。週次決算で「拠点収入 − 維持費/人件費」が精算されます。-20,000以下の赤字が続くと評価が急落します。</span></div>
+              <div class="guide-row"><span class="guide-key cyan">SUPPLIES (物資)</span><span>機体生産やイベント消費に使うほか、市場で売却してCOAMへ換金できます。</span></div>
+              <div class="guide-row"><span class="guide-key coral">CORAL</span><span>コーラル確保度・解析進行度。拠点制圧やイベント・研究員で上昇します。</span></div>
+              <div class="guide-row"><span class="guide-key">本国評価 / 民衆支持</span><span>0になると失脚・壊滅でゲームオーバー。作戦勝利や渉外担当で維持できます。</span></div>
+              <div class="guide-row"><span class="guide-key warn">解放戦線警戒 / 企業包囲圧</span><span>高いほど敵からの拠点襲撃が起きやすくなります。強徴で急上昇し、宣撫工作員で下がります。</span></div>
+              <div class="guide-row"><span class="guide-key">GUIDE / SFX / SAVE / TITLE</span><span>操作ガイドを開く / 効果音ON・OFF / 手動セーブ / タイトルへ戻る。</span></div>
+              <div class="guide-row"><span class="guide-key gold">SITREP バー</span><span>画面上部の速報欄。他陣営が「何をして、どんな結果になったか」がリアルタイムに流れます。</span></div>
+            </div>
+          </div>
+          <div class="manual-section">
+            <h4>■ 戦域マップの操作と下部アクションボタン</h4>
+            <div class="guide-table">
+              <div class="guide-row"><span class="guide-key cyan">ホイール / 左ドラッグ</span><span>地図の<strong>ズームイン・ズームアウト（1.0x〜3.0x）</strong>と<strong>自由移動（パン）</strong>ができます。右上の <code>＋ / － / 全体・視点</code> ボタンでも操作可能です。</span></div>
+              <div class="guide-row"><span class="guide-key">マップ記号</span><span>自軍拠点の右上 <span class="badge cyan">G2</span> は駐留守備隊の機数、赤点滅の <strong class="coral">RAID!</strong> は敵襲撃中、黄点滅枠は侵攻可能な敵拠点を示します。</span></div>
+              <div class="guide-row"><span class="guide-key gold">▶ 作戦開始 [DEPLOY]</span><span>隣接する敵拠点を選んでクリックすると、出撃編成ブリーフィングを経て9×9戦術バトルを開始します。</span></div>
+              <div class="guide-row"><span class="guide-key cyan">🛡 守備隊配備 [GARRISON]</span><span>自軍支配拠点を選択時に出現。予備・量産機を最大6機まで駐留させ、敵の襲撃に備えます（駐留中は通常侵攻へ出撃不可）。</span></div>
+              <div class="guide-row"><span class="guide-key coral">⚠ 緊急防衛出撃 / 🛡 自動迎撃</span><span>敵襲撃発生時に出現。期限内に手動防衛戦（現地守備隊＋主力共闘）で撃退するか、守備隊のみで自動迎撃させます。放置すると拠点が奪われます。</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: LEFT & RIGHT PANELS -->
+        <div id="tut-pane-panels" class="tut-pane">
+          <div class="manual-section">
+            <h4>■ 左パネル：出撃可能部隊（DEPLOYABLE FORCES）</h4>
+            <div class="guide-table">
+              <div class="guide-row"><span class="guide-key">修理 / 修復ボタン</span><span>損傷機体を即時全回復します。ネームドエースは大破しても高額費用で修復復帰できますが、量産機や傭兵は大破すると完全ロストします。</span></div>
+              <div class="guide-row"><span class="guide-key warn">使い捨て囮ボタン</span><span>契約した傭兵のみ指定可能。戦闘中に敵の攻撃を最優先で引きつける「肉壁・囮」として運用できます。</span></div>
+              <div class="guide-row"><span class="guide-key cyan">🛡拠点名バッジ</span><span>その拠点に守備隊として駐留中であることを示します。</span></div>
+            </div>
+          </div>
+          <div class="manual-section">
+            <h4>■ 右パネル：4つの司令部タブ</h4>
+            <div class="guide-table">
+              <div class="guide-row"><span class="guide-key gold">① 補給・生産</span><span>・<strong>物資10/30売却</strong>：変動相場と会計係補正でCOAMへ換金（高騰時が狙い目）。<br>・<strong>支配地から強徴</strong>：即時COAM＆物資を獲得しますが、警戒度上昇＆評価低下。<br>・<strong>機体生産</strong>：勢力固有の量産機・エース機に加え、現地調達（BAWS / ファーロン）も生産可能。</span></div>
+              <div class="guide-row"><span class="guide-key cyan">② 人材・諜報</span><span>全12種の専門スタッフ・幹部人材（会計係・諜報員・整備士・渉外担当・戦術管制官・バイヤー・宣撫工作員・ブローカー・防衛要塞技師・研究員・監査顧問・手術主任）を雇用／解雇できます。下部には<strong>諜報員が事前傍受した敵の襲撃計画</strong>が表示されます。</span></div>
+              <div class="guide-row"><span class="guide-key">③ 傭兵・工作</span><span>・<strong>1作戦契約</strong>：独立傭兵（ランクD〜S / ネームド / イレギュラー C4-621）を<strong>1ミッション限り</strong>で雇用します（作戦終了後に解散）。<br>・<strong>リスト更新</strong>：新しい野良・ネームド傭兵を再抽選します。<br>・<strong>選択拠点で寝返り工作</strong>：資金を投じて敵守備隊を買収し、次の戦闘開始時に味方へ寝返らせます（諜報員で成功率UP）。</span></div>
+              <div class="guide-row"><span class="guide-key">④ 戦況報告</span><span>現在の最優先目標と、これまでの戦況報告・イベント結果の履歴ログを確認できます。</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: 9x9 COMBAT COMMANDS -->
+        <div id="tut-pane-combat" class="tut-pane">
+          <div class="manual-section">
+            <h4>■ 9×9グリッド戦術バトルの操作手順</h4>
+            <p>ターン制のコマンドバトルです。1ターン中に各味方機は<strong>「移動 1回」＋「攻撃 / スキル / 索敵 / 防御のうち 1回」</strong>を実行できます。右クリックでコマンド選択をキャンセルできます。</p>
+            <div class="guide-table">
+              <div class="guide-row"><span class="guide-key cyan">移動 [MOVE]</span><span>青枠の到達可能マスをクリックして移動します（障害物は通行不可、遮蔽・高台・氷は移動コスト2）。</span></div>
+              <div class="guide-row"><span class="guide-key coral">攻撃 [ATTACK]</span><span>赤枠の射程内かつ射線（LoS）が通る敵をクリックして攻撃。カーソルを合わせると<strong>画面下に予測ダメージと補正理由</strong>が表示されます。</span></div>
+              <div class="guide-row"><span class="guide-key gold">固有スキル</span><span>機体ごとの強力な必殺技（曲射・装甲貫通・高ACS衝撃・再行動・シールド再生・スキャン等）。使用後はクールダウンが発生します。</span></div>
+              <div class="guide-row"><span class="guide-key cyan">索敵 [SCAN]</span><span>半径4マスのステルス機（ゴースト等）を完全に炙り出してロックオン状態にします。</span></div>
+              <div class="guide-row"><span class="guide-key">防御待機</span><span>その場で行動を終え、次ターンまで被ダメージ-35%＆APを8%回復します。</span></div>
+              <div class="guide-row"><span class="guide-key warn">撤退離脱</span><span>左端列（青い <code>COL A / EXTRACT</code> 列）にいる味方機を戦場から安全離脱させ、大破ロストを防ぎます。</span></div>
+              <div class="guide-row"><span class="guide-key gold">▶ ターン終了</span><span>敵フェーズ（ENEMY PHASE）へ移行します。なお、味方全機が行動完了すると自動で敵フェーズへ進みます。</span></div>
+              <div class="guide-row"><span class="guide-key coral">作戦中止(撤退)</span><span>生存中の全味方を撤退させて作戦を中断します（拠点制圧は失敗扱い）。</span></div>
+            </div>
+          </div>
+          <div class="manual-section">
+            <h4>■ 戦術支援ボタン（THEATER SUPPORT）</h4>
+            <div class="guide-table">
+              <div class="guide-row"><span class="guide-key cyan">勢力固有支援</span><span>・アーキバス：<strong>パルスアーマー展開</strong>（全味方へPA+240）<br>・ベイラム：<strong>レッドガン総突撃号令</strong>（全味方AP回復＆2T攻撃力+35%）<br>・解放戦線：<strong>コーラルと共にあれ！</strong>（全味方AP回復＆PA+150＆2T攻撃力+25%）<br>・惑星封鎖機構：<strong>軌道封鎖衛星・レーザー支援</strong>（視認中の全敵へ軌道レーザー直撃＋全味方PA+120）<br>・オールマインド：<strong>システム統合ハッキング</strong>（全敵ステルス看破＆ACS衝撃＆電脳ダメ＋全味方PA+160＆2T火力+25%）</span></div>
+              <div class="guide-row"><span class="guide-key gold">オーバードレールキャノン(RaD)</span><span>中盤にRaDから提供される<strong>アイスワーム討伐戦（ウォッチポイント・アルファ）限定兵装</strong>。任意マスと周囲1マスへ絶大なダメージを与え、<strong>アイスワームの多重コーラル防壁を一撃で粉砕</strong>します（他の作戦では使用不可）。</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 5: TERRAIN & TACTICS TIPS -->
+        <div id="tut-pane-terrain" class="tut-pane">
+          <div class="manual-section">
+            <h4>■ 9×9戦場の地形・障害物効果</h4>
+            <div class="guide-table">
+              <div class="guide-row"><span class="guide-key">構造壁 / 巨柱 (WALL)</span><span>通行不可＆<strong>通常射撃の射線（LoS）を完全遮断</strong>。敵ボスの砲火から身を隠したり、曲射スキルで壁越しに一方的に攻撃できます。</span></div>
+              <div class="guide-row"><span class="guide-key cyan">遮蔽物 / 廃墟 (COVER)</span><span>移動コスト2。乗っている間は<strong>被ダメージ-30%</strong>（曲射やパイルバンカーは遮蔽無視）。</span></div>
+              <div class="guide-row"><span class="guide-key gold">高台 (HIGH GROUND)</span><span>移動コスト2。<strong>射程+1・攻撃力+15%・防御+10%</strong>の強力な要衝。</span></div>
+              <div class="guide-row"><span class="guide-key">凍結面 / 浅水域</span><span>移動コスト2・わずかに被ダメ増。高機動機の足止めになりやすい地形です。</span></div>
+              <div class="guide-row"><span class="guide-key coral">コーラル噴出孔</span><span>毎ターン開始時に85ダメージを受けますが、<strong>攻撃力+20%</strong>のハイリスク高火力マス。</span></div>
+            </div>
+          </div>
+          <div class="manual-section">
+            <h4>■ 強敵・ボス攻略＆経営のコツ</h4>
+            <p>・<strong>ACSオーバーロード（スタッガー）</strong>：攻撃を当ててボスの黄色ゲージを溜め切ると行動不能＆<strong>被ダメージ1.85倍</strong>！そこに高火力スキルを叩き込みましょう。<br>
+            ・<strong>ジャガーノート</strong>：正面（敵は西側）からの攻撃を<strong>70%カット</strong>します。高速機で側面・背面へ回り込むかパイルバンカーで撃破してください。<br>
+            ・<strong>ゴースト（ステルス）</strong>：近づくまで視認できません。シュナイダー軽量ACのハイパースキャンや「索敵」コマンドが特効です。<br>
+            ・<strong>赤字対策（AC6収支決算）</strong>：出撃すると弾薬・EN費と被弾修理費が引かれます。<strong>専属AC整備士</strong>で経費を削り、<strong>会計係・バイヤー</strong>と物資高騰時の売却で資金繰りを安定させましょう。</p>
+          </div>
+        </div>
+
+      </div>
+      <div class="modal-footer">
+        <span class="muted-note">※プレイ中も画面右上の「GUIDE」ボタンからいつでも開けます。</span>
+        <button id="btn-manual-ok" class="ac-btn primary">確認完了</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== AC6 WORLD & FACTION ARCHIVE MODAL (FOR NEWCOMERS) ========== -->
+  <div id="modal-lore" class="modal-backdrop hidden">
+    <div class="ac-modal xwide">
+      <div class="modal-header">
+        <span>RUBICON ARCHIVE // AC6 世界観・各勢力ガイド（未プレイ者向け）</span>
+        <button id="btn-close-lore" class="ac-btn mini">閉じる</button>
+      </div>
+      <div class="lore-tab-bar">
+        <button class="lore-tab-btn active" data-lore="world">1. 世界観・基本用語</button>
+        <button class="lore-tab-btn" data-lore="corps">2. 二大星外企業</button>
+        <button class="lore-tab-btn" data-lore="local">3. 現地勢力・封鎖機構</button>
+        <button class="lore-tab-btn" data-lore="other">4. 謎のAI・独立勢力</button>
+      </div>
+      <div class="modal-body scrollable tut-body">
+
+        <!-- LORE TAB 1: WORLD & TERMS -->
+        <div id="lore-pane-world" class="lore-pane active">
+          <div class="manual-section">
+            <h4>■ 30秒でわかる『ARMORED CORE VI』の舞台</h4>
+            <p>舞台は辺境の工業惑星<strong>「ルビコン3」</strong>。ここで発見された謎の新物質<strong>「コーラル」</strong>は人類に飛躍的な発展をもたらすはずでしたが、約半世紀前に星系ごと焼き尽くす大災害<strong>「アイビスの火」</strong>を引き起こしました。<br>
+            以来ルビコン3は封鎖されていましたが、最近になってコーラルの再発見が噂され、巨万の富を狙う<strong>星外企業</strong>、故郷を守る<strong>先住民</strong>、侵入者を排除する<strong>封鎖機構</strong>、そして暗躍する<strong>謎のAI</strong>による壮絶な争奪戦が始まっています。</p>
+          </div>
+          <div class="manual-section">
+            <h4>■ 知っておくと楽しい基本用語</h4>
+            <div class="guide-table">
+              <div class="guide-row"><span class="guide-key coral">コーラル (Coral)</span><span>ルビコン3にのみ存在する赤い有機エネルギー資源。自己増殖し、極めて高度な情報伝達や莫大な出力を生む一方、暴走すると星系規模の大火災を引き起こす危険物質です。</span></div>
+              <div class="guide-row"><span class="guide-key gold">アイビスの火</span><span>半世紀前に起きた大災害。ルビコン3とその周囲の宙域を焼き尽くし、星を封鎖状態へと追いやりました。</span></div>
+              <div class="guide-row"><span class="guide-key cyan">AC と MT の違い</span><span><strong>MT</strong>（マッスル・トレーサー）は一般兵が乗る量産型の作業・戦闘ロボ。<strong>AC</strong>（アーマード・コア）はエースパイロットや独立傭兵が操る、パーツ換装可能な超高性能の人型兵器です。</span></div>
+              <div class="guide-row"><span class="guide-key">強化人間</span><span>ACを自在に操るため、脳や神経に特別な処置を施されたパイロット。旧世代ほど副作用（脳内ノイズ等）が強い一方、コーラルへの感受性が高いとされます。</span></div>
+              <div class="guide-row"><span class="guide-key coral">独立傭兵と C4-621</span><span>どの企業にも属さず依頼料で戦う傭兵たち。物語開始直前に密航してきた旧世代強化人間<strong>「C4-621」</strong>が伝説のコールサイン「レイヴン」を名乗ったことで、戦局は予測不能に動き出します。</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- LORE TAB 2: TWO MEGA-CORPORATIONS -->
+        <div id="lore-pane-corps" class="lore-pane">
+          <div class="lore-card">
+            <canvas id="lore-emblem-arquebus" class="lore-emblem" width="56" height="56"></canvas>
+            <div class="lore-card-body">
+              <div class="lore-card-head">
+                <strong class="cyan">アーキバス・コーポレーション [ARQUEBUS]</strong>
+                <span class="badge cyan">星外巨大企業 / 先進技術・謀略</span>
+              </div>
+              <p>レーザーやプラズマなどの<strong>先進エネルギー（EN）兵器</strong>と流線型の洗練された機体を得意とする星外巨大企業。計算高く冷徹で、敵を出し抜く謀略や情報戦に長けています。<br>
+              専属の強化人間精鋭部隊<strong>「ヴェスパー（V.I〜V.VIII）」</strong>を擁し、副長<strong>V.II スネイル</strong>が現場を仕切り、筆頭<strong>V.I フロイト</strong>や人気エース<strong>V.IV ラスティ</strong>らが所属しています。軽量高機動フレームを作る傘下企業「シュナイダー」も有名です。</p>
+            </div>
+          </div>
+
+          <div class="lore-card">
+            <canvas id="lore-emblem-balam" class="lore-emblem" width="56" height="56"></canvas>
+            <div class="lore-card-body">
+              <div class="lore-card-head">
+                <strong class="green">ベイラム・インダストリー [BALAM]</strong>
+                <span class="badge">星外巨大企業 / 実弾・物量制圧</span>
+              </div>
+              <p>アーキバスと覇権を争うもう一つの星外巨大企業。社是はシンプルに<strong>「物量による制圧」</strong>！頑丈な装甲とガトリング・バズーカ・グレネードなどの<strong>重厚な実弾兵器</strong>で正面から敵を押し潰します。<br>
+              猛将<strong>G1 ミシガン</strong>が率いる武闘派AC部隊<strong>「レッドガン（G1〜G6）」</strong>は荒くれ者揃いながら結束が固く、同盟企業の<strong>「大豊核心工業（ダーフォン）」</strong>と共に力押しで戦線を突破します。</p>
+            </div>
+          </div>
+
+          <div class="manual-section" style="margin-top:12px;">
+            <h4>■ その他の星外独立系メーカー</h4>
+            <p>二大企業以外にも、ミサイル特化の<strong>ファーロン・ダイナミクス</strong>、爆発兵器の<strong>メリニット</strong>、パルスシールド等の<strong>タキガワ・ハーモニクス</strong>、プラズマ兵器の<strong>VCPL</strong>といった独立企業が各陣営へパーツを供給しています。</p>
+          </div>
+        </div>
+
+        <!-- LORE TAB 3: LOCAL & PCA -->
+        <div id="lore-pane-local" class="lore-pane">
+          <div class="lore-card">
+            <canvas id="lore-emblem-rlf" class="lore-emblem" width="56" height="56"></canvas>
+            <div class="lore-card-body">
+              <div class="lore-card-head">
+                <strong class="gold">ルビコン解放戦線 [RLF]</strong>
+                <span class="badge gold">先住民レジスタンス / コーラル共生</span>
+              </div>
+              <p><strong>「コーラルと共にあれ！」</strong>を合言葉に、故郷を食い物にする星外企業と戦うルビコン3の先住民組織。精神的指導者<strong>サム・ドルマヤン</strong>や武闘派の副司令<strong>ミドル・フラットウェル</strong>らが、難攻不落の防壁要塞<strong>「壁」</strong>を拠点に抗戦しています。<br>
+              最新技術では企業に劣るものの、巨大多脚戦車<strong>「ジャガーノート」</strong>や移動採掘要塞<strong>「ストライダー」</strong>、そして現地企業の支えを武器に粘り強く戦います。</p>
+            </div>
+          </div>
+
+          <div class="lore-card">
+            <canvas id="lore-emblem-pca" class="lore-emblem" width="56" height="56"></canvas>
+            <div class="lore-card-body">
+              <div class="lore-card-head">
+                <strong style="color:#8ca0ff;">惑星封鎖機構 [PCA]</strong>
+                <span class="badge cyan">星系統治機関 / 絶対隔離・高火力</span>
+              </div>
+              <p>二度目の「アイビスの火」を防ぐため、ルビコン3を宇宙から完全に隔離・監視している公的統治機関。上空に巨大な<strong>軌道封鎖衛星網</strong>を張り巡らせ、無許可で侵入した星外企業や傭兵を容赦なく排除します。<br>
+              ACを凌ぐ大型執行機<strong>「LC / HC」</strong>や、自律決戦機<strong>「バルテウス」</strong>、大型空中重戦艦など、単体の性能では他勢力を圧倒する桁違いの戦力を保有しています。</p>
+            </div>
+          </div>
+
+          <div class="manual-section" style="margin-top:12px;">
+            <h4>■ ルビコン現地企業（BAWS / エルカノ）</h4>
+            <p>・<strong>BAWS（ボース）</strong>：顧客を選ばず企業にも解放戦線にも安価なMTや角型ACを卸す土着企業。<br>
+            ・<strong>エルカノ</strong>：鍛造製鉄から発展した現地企業。解放戦線へ秘密裏に最新鋭の軽量高強度フレームを供給しています。</p>
+          </div>
+        </div>
+
+        <!-- LORE TAB 4: ALLMIND, RAD, INSTITUTE, BRANCH -->
+        <div id="lore-pane-other" class="lore-pane">
+          <div class="lore-card">
+            <canvas id="lore-emblem-allmind" class="lore-emblem" width="56" height="56"></canvas>
+            <div class="lore-card-body">
+              <div class="lore-card-head">
+                <strong style="color:#38ffc4;">オールマインド [ALLMIND]</strong>
+                <span class="badge">謎のAIネットワーク / 傭兵支援</span>
+              </div>
+              <p><strong>「オールマインドは、すべての傭兵のために」</strong>を掲げ、独立傭兵たちのライセンス管理や訓練プログラムを提供している支援システム。<br>
+              しかしその裏では、全傭兵の戦闘データを極秘裏に統合し、光学迷彩機<strong>「ゴースト」</strong>や独自無人ACを動かして<strong>謎の計画</strong>を推し進めています。</p>
+            </div>
+          </div>
+
+          <div class="lore-card">
+            <canvas id="lore-portrait-carla" class="lore-emblem" width="56" height="56"></canvas>
+            <div class="lore-card-body">
+              <div class="lore-card-head">
+                <strong class="warn">RaD（Reuse and Development）＆ ドーザー</strong>
+                <span class="badge">ジャンク集団 / 武器商人</span>
+              </div>
+              <p>コーラル中毒のならず者「ドーザー」たちをまとめる最大派閥。頭目の<strong>「シンダー・カーラ」</strong>は凄腕のエンジニアで、重機を改造したクセの強い兵器や、大陸間カーゴランチャー、さらには対アイスワーム用超巨大砲<strong>『オーバードレールキャノン』</strong>まで手掛けます。</p>
+            </div>
+          </div>
+
+          <div class="lore-card">
+            <canvas id="lore-portrait-coral" class="lore-emblem" width="56" height="56"></canvas>
+            <div class="lore-card-body">
+              <div class="lore-card-head">
+                <strong class="coral">ルビコン調査技研（旧技研）＆ ブランチ</strong>
+                <span class="badge coral">ロストテクノロジー / 第三勢力</span>
+              </div>
+              <p>・<strong>旧技研</strong>：大災害以前にコーラルを研究していた機関。地下都市に<strong>「シースパイダー」「アイスワーム」「アイビスシリーズ（CEL 240）」</strong>といった規格外の自律兵器（C兵器）を遺しています。<br>
+              ・<strong>ブランチ（BRANCH）</strong>：4人組の謎の独立傭兵グループ。本物の「レイヴン」やキング、シャルトルーズらが属し、独自の目的で戦場へ介入します。</p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+      <div class="modal-footer">
+        <span class="muted-note">※勢力選択画面やプレイ中（右上「LORE」ボタン）からもいつでも閲覧できます。</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== SYSTEM SETTINGS MODAL ========== -->
+  <div id="modal-settings" class="modal-backdrop hidden">
+    <div class="ac-modal settings-modal">
+      <div class="modal-header">
+        <span>SYSTEM SETTINGS // 環境・音量・表示設定</span>
+        <button id="btn-close-settings" class="ac-btn mini">閉じる</button>
+      </div>
+      <div class="modal-body scrollable">
+        <div class="settings-section">
+          <div class="sub-title">サウンド設定 [AUDIO — オリジナルシンセBGM搭載]</div>
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-label">マスター音量</div>
+              <div class="setting-desc">BGMと効果音すべての全体音量を調整します。</div>
+            </div>
+            <div class="setting-control volume-control">
+              <input type="range" id="set-volume-slider" class="ac-range" min="0" max="100" step="5" value="80" />
+              <span id="set-volume-val" class="setting-val gold">80%</span>
+              <button id="set-sfx-test" class="ac-btn mini cyan-outline">テスト再生</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-label">BGM 音量 / ON・OFF</div>
+              <div id="set-bgm-now" class="setting-desc">再生中: ORBITAL ASH (タイトル)</div>
+            </div>
+            <div class="setting-control volume-control">
+              <input type="range" id="set-bgm-slider" class="ac-range" min="0" max="100" step="5" value="65" />
+              <span id="set-bgm-val" class="setting-val cyan">65%</span>
+              <button id="set-bgm-toggle" class="ac-btn mini cyan-outline">ON</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-label">効果音 (SFX) 音量 / ON・OFF</div>
+              <div class="setting-desc">ボタン音・射撃・爆発・警報SEを調整します。</div>
+            </div>
+            <div class="setting-control volume-control">
+              <input type="range" id="set-sfx-slider" class="ac-range" min="0" max="100" step="5" value="85" />
+              <span id="set-sfx-val" class="setting-val cyan">85%</span>
+              <button id="set-sfx-toggle" class="ac-btn mini cyan-outline">ON</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="sub-title">画面・表示設定 [DISPLAY]</div>
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-label">フルスクリーン表示</div>
+              <div id="set-fullscreen-status" class="setting-desc">現在：ウィンドウ表示（ESCキーで解除可能）</div>
+            </div>
+            <div class="setting-control">
+              <button id="set-fullscreen-btn" class="ac-btn mini primary">フルスクリーン化</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-label">CRT 走査線エフェクト</div>
+              <div class="setting-desc">画面全体のレトロモニター風スキャンライン表示を切り替えます。</div>
+            </div>
+            <div class="setting-control">
+              <button id="set-crt-toggle" class="ac-btn mini cyan-outline">ON</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-label">戦闘時の画面振動（シェイク）</div>
+              <div class="setting-desc">爆発・レールキャノン着弾時の画面揺れ演出を切り替えます。</div>
+            </div>
+            <div class="setting-control">
+              <button id="set-shake-toggle" class="ac-btn mini cyan-outline">ON</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="sub-title">データ管理 [SYSTEM DATA]</div>
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-label">設定リセット / セーブ削除</div>
+              <div class="setting-desc">環境設定の初期化、または保存済みキャンペーンデータの削除を行います。</div>
+            </div>
+            <div class="setting-control" style="gap:6px;">
+              <button id="set-reset-defaults" class="ac-btn mini">設定を初期値へ</button>
+              <button id="set-reset-save" class="ac-btn mini danger">セーブ削除</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <span class="muted-note">※設定は自動保存され、次回起動時にも引き継がれます。</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== STARTUP FAN-MADE DISCLAIMER MODAL ========== -->
+  <div id="modal-disclaimer" class="modal-backdrop disclaimer-backdrop">
+    <div class="ac-modal disclaimer-modal">
+      <div class="modal-header">
+        <span>NOTICE // 二次創作・権利表記に関するご注意</span>
+        <span class="badge coral">UNOFFICIAL FAN-MADE</span>
+      </div>
+      <div class="modal-body">
+        <div class="disclaimer-lead">
+          『ARMORED CORE: VISION OF STARGAZER』を起動いただきありがとうございます。<br>
+          プレイ前に以下の事項をご確認ください。
+        </div>
+        <div class="disclaimer-list">
+          <div class="disclaimer-item">
+            <span class="badge gold">01 非公式二次創作</span>
+            <p>本作は、<strong>『ARMORED CORE VI FIRES OF RUBICON』を題材とした個人のファンメイド（二次創作）ゲーム</strong>です。原作の権利者および関連企業様とは一切関係ございません。</p>
+          </div>
+          <div class="disclaimer-item">
+            <span class="badge cyan">02 非営利・無収益</span>
+            <p>本作は完全無料・非営利で制作・公開しており、<strong>販売・広告・課金・投げ銭等を含め一切の収益を生みません</strong>。</p>
+          </div>
+          <div class="disclaimer-item">
+            <span class="badge coral">03 権利者様への対応</span>
+            <p>権利者である<strong>株式会社フロム・ソフトウェア（FromSoftware, Inc.）様より注意・削除要請等のご連絡があった場合は、直ちに公開および配布を停止いたします</strong>。</p>
+          </div>
+        </div>
+        <div class="disclaimer-author-box">
+          <span>制作者：<strong>葱鴨　草餅</strong></span>
+          <span>X (Twitter)：<strong class="cyan">@Negi_kamo1020</strong></span>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <span class="muted-note">※上記に同意のうえ、下のボタンからゲームを開始してください。</span>
+        <button id="btn-disclaimer-accept" class="ac-btn primary hero-btn-compact">▶ 確認してタイトルへ進む [ACCEPT]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== ENDING SCREEN ========== -->
+  <section id="screen-ending" class="screen">
+    <div class="ending-wrap">
+      <canvas id="ending-canvas" width="480" height="200"></canvas>
+      <div class="ending-box">
+        <div id="ending-code" class="badge gold">ENDING</div>
+        <h2 id="ending-title" class="ending-title">ENDING TITLE</h2>
+        <p id="ending-text" class="ending-text"></p>
+        <div id="ending-stats" class="ending-stats"></div>
+        <div class="btn-row center">
+          <button id="btn-ending-restart" class="ac-btn primary">NEW CAMPAIGN</button>
+          <button id="btn-ending-title" class="ac-btn">TITLE SCREEN</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Game Scripts -->
+  <script src="js/audio.js"></script>
+  <script src="js/sprites.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/mapRenderer.js"></script>
+  <script src="js/combat.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>

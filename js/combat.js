@@ -1,0 +1,1632 @@
+/* ============================================================
+ * 9x9 GRID TURN-BASED TACTICAL COMBAT ENGINE (v2)
+ * - Obstacles, Line-of-Sight, Cover, High Ground, Coral Vents
+ * - Move / Attack / Unique Skills / Scan / Guard / Retreat
+ * - Front Armor (Juggernaut), Stealth (Ghost), Overed Rail Cannon (RaD)
+ * - Phase-2 Overdrive Final Bosses & AC6 Ammo/Repair Expense Tracking
+ * ============================================================ */
+(function () {
+  const ACGame = (window.ACGame = window.ACGame || {});
+
+  const GRID_N = 9;
+  const TILE_SIZE = 36;
+  const BOARD_X = 81; // Centered in 486x342 canvas: (486 - 324)/2 = 81
+  const BOARD_Y = 9;  // (342 - 324)/2 = 9
+
+  const TERRAIN_PALETTE = {
+    grid: { base: '#151c2b', alt: '#192233', wall: '#2f3d56', cover: '#273245', high: '#2a3c54' },
+    dam: { base: '#12202b', alt: '#162734', wall: '#2e4659', cover: '#233847', high: '#30546b' },
+    wall: { base: '#1e1918', alt: '#251f1e', wall: '#4a3a35', cover: '#382c29', high: '#4f4038' },
+    underground: { base: '#10121c', alt: '#151826', wall: '#2b3047', cover: '#22263a', high: '#2d344f' },
+    watchpoint: { base: '#1b111d', alt: '#221524', wall: '#45243b', cover: '#331c2e', high: '#4f2842' },
+    ocean: { base: '#101d2b', alt: '#142436', wall: '#2c4157', cover: '#23364a', high: '#35516e' },
+    ice: { base: '#182838', alt: '#1d3042', wall: '#466987', cover: '#314c63', high: '#567fa1' },
+    coral_city: { base: '#1f0e16', alt: '#26121c', wall: '#541e30', cover: '#3d1624', high: '#63253a' },
+    final_plant: { base: '#150d1c', alt: '#1d1226', wall: '#4a284f', cover: '#351e3d', high: '#5c335e' },
+    desert: { base: '#241c14', alt: '#2c2218', wall: '#5c4632', cover: '#473626', high: '#6e553b' },
+    city: { base: '#161a22', alt: '#1c212b', wall: '#3c4554', cover: '#2d3442', high: '#485469' },
+    mine: { base: '#191d26', alt: '#202530', wall: '#434b5c', cover: '#313745', high: '#545f75' },
+    fuel: { base: '#1f1614', alt: '#261b18', wall: '#57362e', cover: '#402721', high: '#694035' },
+    orbit: { base: '#0d1320', alt: '#121b2c', wall: '#324869', cover: '#243550', high: '#415e87' }
+  };
+
+  class TacticalGridCombat {
+    constructor(canvas, callbacks) {
+      this.canvas = canvas;
+      this.ctx = canvas.getContext('2d');
+      this.W = canvas.width;
+      this.H = canvas.height;
+      this.callbacks = callbacks || {};
+
+      this.running = false;
+      this.finished = false;
+      this.phase = 'player'; // 'player' | 'enemy'
+      this.turn = 1;
+      this.tick = 0;
+      this.rafId = null;
+
+      this.grid = [];
+      this.terrainKey = 'grid';
+      this.units = [];
+      this.effects = []; // beams, bursts, floating texts
+      this.selectedUnitId = null;
+      this.actionMode = null; // 'move' | 'attack' | 'skill' | 'orc'
+      this.reachableMap = new Map(); // "x,y" -> cost
+      this.targetTiles = new Set();  // "x,y"
+      this.hoverTile = null;
+
+      this.paCooldown = 0;
+      this.orcCooldown = 0;
+      this.orcUnlocked = false;
+      this.isIceWormBattle = false;
+      this.scanBuffTurns = 0;
+      this.assaultBuffTurns = 0;
+      this.rlfBuffTurns = 0;
+      this.allmindBuffTurns = 0;
+      this.playerFaction = 'arquebus';
+      this.operatorAtkMult = 1.0;
+      this.doctorApMult = 1.0;
+      this.ammoExpense = 0;
+      this.shakeTimer = 0;
+      this.feedMessages = [];
+      this.mission = null;
+      this.busy = false;
+
+      this.bindInput();
+    }
+
+    bindInput() {
+      this.canvas.addEventListener('mousemove', (e) => {
+        if (!this.running) return;
+        const t = this.clientToTile(e.clientX, e.clientY);
+        this.hoverTile = t;
+        this.updateTileInfoBar();
+      });
+
+      this.canvas.addEventListener('mouseleave', () => {
+        this.hoverTile = null;
+      });
+
+      this.canvas.addEventListener('click', (e) => {
+        if (!this.running || this.finished || this.phase !== 'player' || this.busy) return;
+        const t = this.clientToTile(e.clientX, e.clientY);
+        if (!t) return;
+        this.handleTileClick(t.x, t.y);
+      });
+
+      this.canvas.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        if (!this.running || this.phase !== 'player' || this.busy) return;
+        this.actionMode = null;
+        this.reachableMap.clear();
+        this.targetTiles.clear();
+        this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
+      });
+    }
+
+    clientToTile(clientX, clientY) {
+      const rect = this.canvas.getBoundingClientRect();
+      const aspect = this.W / this.H;
+      const rectAspect = rect.width / rect.height;
+      let drawW = rect.width, drawH = rect.height, offX = 0, offY = 0;
+      if (rectAspect > aspect) {
+        drawW = rect.height * aspect;
+        offX = (rect.width - drawW) / 2;
+      } else {
+        drawH = rect.width / aspect;
+        offY = (rect.height - drawH) / 2;
+      }
+      const cx = ((clientX - rect.left - offX) / drawW) * this.W;
+      const cy = ((clientY - rect.top - offY) / drawH) * this.H;
+      const tx = Math.floor((cx - BOARD_X) / TILE_SIZE);
+      const ty = Math.floor((cy - BOARD_Y) / TILE_SIZE);
+      if (tx < 0 || tx >= GRID_N || ty < 0 || ty >= GRID_N) return null;
+      return { x: tx, y: ty };
+    }
+
+    tileCenter(tx, ty) {
+      return {
+        cx: BOARD_X + tx * TILE_SIZE + TILE_SIZE / 2,
+        cy: BOARD_Y + ty * TILE_SIZE + TILE_SIZE / 2
+      };
+    }
+
+    start(missionConfig) {
+      if (this.rafId) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+      this.mission = missionConfig;
+      this.running = true;
+      this.finished = false;
+      this.busy = false;
+      this.phase = 'player';
+      this.turn = 1;
+      this.tick = 0;
+      this.terrainKey = missionConfig.terrain || 'grid';
+      this.selectedUnitId = null;
+      this.actionMode = null;
+      this.reachableMap.clear();
+      this.targetTiles.clear();
+      this.effects = [];
+      this.feedMessages = [];
+      this.paCooldown = 0;
+      this.orcCooldown = 0;
+      this.orcUnlocked = !!missionConfig.orcUnlocked;
+      this.isIceWormBattle = (missionConfig.enemies || []).includes('iceworm');
+      this.scanBuffTurns = 0;
+      this.assaultBuffTurns = 0;
+      this.rlfBuffTurns = 0;
+      this.allmindBuffTurns = 0;
+      this.playerFaction = missionConfig.playerFaction || 'arquebus';
+      this.operatorAtkMult = missionConfig.operatorAtkMult || 1.0;
+      this.doctorApMult = missionConfig.doctorApMult || 1.0;
+      this.ammoExpense = 0;
+
+      // Load 9x9 map grid
+      const rawMap = ACGame.BATTLE_MAPS[this.terrainKey] || ACGame.BATTLE_MAPS.grid;
+      this.grid = rawMap.map((row) => row.split(''));
+
+      this.units = [];
+
+      // Spawn Player Allies on West side (cols 0-1)
+      const allySpots = this.findOpenSpawns(0, 1, 9);
+      (missionConfig.allies || []).forEach((uData, idx) => {
+        const spot = allySpots[idx % allySpots.length] || { x: 0, y: idx % 9 };
+        this.units.push(this.createUnit(uData, 'ally', spot.x, spot.y, idx));
+        this.ammoExpense += uData.sortieCost || 2500;
+      });
+
+      // Handle Bribe Defection
+      const enemyList = (missionConfig.enemies || []).slice();
+      let defectedName = null;
+      if (missionConfig.bribed && enemyList.length >= 2) {
+        const dIdx = enemyList.findIndex((id) => !ACGame.UNIT_TEMPLATES[id].isBoss);
+        if (dIdx >= 0) {
+          const defId = enemyList.splice(dIdx, 1)[0];
+          const tpl = ACGame.UNIT_TEMPLATES[defId];
+          const dSpot = this.findOpenSpawns(2, 3, 1)[0] || { x: 2, y: 4 };
+          this.units.push(
+            this.createUnit(
+              Object.assign({}, tpl, {
+                name: '[寝返り] ' + tpl.name,
+                defector: true,
+                skill: { name: '援護射撃', cd: 2, type: 'attack', range: 2, mult: 1.25, acs: 30, desc: '寝返り部隊の援護射撃。' }
+              }),
+              'ally',
+              dSpot.x,
+              dSpot.y,
+              99
+            )
+          );
+          defectedName = tpl.name;
+        }
+      }
+
+      // Spawn Enemies on East side (cols 6-8)
+      const enemySpots = this.findOpenSpawns(7, 8, 9).concat(this.findOpenSpawns(5, 6, 9));
+      if (enemyList.length === 0) {
+        enemyList.push('rlf_mt', 'rlf_mt', 'baws_quad');
+      }
+      enemyList.forEach((tplId, idx) => {
+        const tpl = ACGame.UNIT_TEMPLATES[tplId];
+        if (!tpl) return;
+        const spot = enemySpots[idx % enemySpots.length] || { x: 8, y: idx % 9 };
+        const clone = Object.assign({}, tpl);
+        if (missionConfig.softened && clone.isBoss) {
+          clone.ap = Math.round(clone.ap * 0.85);
+        }
+        this.units.push(this.createUnit(clone, 'enemy', spot.x, spot.y, idx));
+      });
+
+      this.recomputeVision();
+      this.pushFeed(`作戦開始: ${missionConfig.title}`);
+      if (defectedName) this.pushFeed(`工作成功！敵の ${defectedName} が自軍へ寝返りました！`);
+      if (missionConfig.gimmickNotice) this.pushFeed(`警告: ${missionConfig.gimmickNotice}`);
+
+      // Auto-select first ally
+      const firstAlly = this.units.find((u) => u.side === 'ally' && u.alive);
+      if (firstAlly) {
+        this.selectedUnitId = firstAlly.uid;
+        this.setActionMode('move');
+      }
+
+      this.showBanner(`TURN 1 // PLAYER PHASE`, 1.8);
+      ACGame.audio.confirm();
+
+      this.loop();
+      this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
+    }
+
+    findOpenSpawns(minX, maxX, maxCount) {
+      const spots = [];
+      const orderY = [4, 2, 6, 1, 7, 3, 5, 0, 8];
+      for (let x = minX; x <= maxX; x++) {
+        for (const y of orderY) {
+          if (this.grid[y] && this.grid[y][x] !== 'W') {
+            spots.push({ x, y });
+            if (spots.length >= maxCount) return spots;
+          }
+        }
+      }
+      return spots;
+    }
+
+    createUnit(data, side, x, y, idx) {
+      const apScale = side === 'ally' ? (this.doctorApMult || 1.0) : 1.0;
+      const maxAp = Math.round((data.ap || 500) * apScale);
+      const curAp = data.currentAp !== undefined ? Math.min(maxAp, Math.round(data.currentAp * apScale)) : maxAp;
+      const pos = this.tileCenter(x, y);
+      return {
+        uid: data.uid || `${side}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+        rosterUid: data.rosterUid || null,
+        templateId: data.id || data.templateId,
+        name: data.name,
+        side,
+        sprite: data.sprite || 'mt_biped',
+        factionPal: data.factionPal || (side === 'ally' ? 'arquebus' : 'balam'),
+        x, y,
+        drawX: pos.cx, drawY: pos.cy,
+        ap: curAp, maxAp,
+        atk: data.atk || 120,
+        def: data.def || 20,
+        move: data.move || 3,
+        range: data.range || 2,
+        vision: data.vision || 3,
+        weaponType: data.weaponType || 'kinetic',
+        shield: data.shieldMax || 0,
+        shieldMax: data.shieldMax || 0,
+        coralBarrier: !!data.coralBarrier,
+        frontArmor: !!data.frontArmor,
+        stealth: !!data.stealth,
+        reconBonus: !!data.reconBonus,
+        isBoss: !!data.isBoss,
+        isFinalBoss: !!data.isFinalBoss,
+        phase2Triggered: false,
+        isAce: !!data.isAce,
+        isIrregular: !!data.isIrregular,
+        expendable: !!data.expendable,
+        defector: !!data.defector,
+        skill: data.skill || null,
+        skillCd: 0,
+        acs: 0,
+        acsMax: data.isFinalBoss ? 220 : (data.isBoss ? 170 : 100),
+        staggered: false,
+        guarding: false,
+        moved: false,
+        acted: false,
+        spotted: side === 'ally',
+        scanned: false,
+        alive: true,
+        escaped: false,
+        facingLeft: side === 'enemy',
+        flashTimer: 0
+      };
+    }
+
+    stop() {
+      this.running = false;
+      if (this.rafId) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+    }
+
+    getUnitAt(x, y) {
+      return this.units.find((u) => u.alive && !u.escaped && u.x === x && u.y === y) || null;
+    }
+
+    getSelectedUnit() {
+      return this.units.find((u) => u.uid === this.selectedUnitId && u.alive && !u.escaped) || null;
+    }
+
+    // Line-of-Sight check (Walls 'W' block shooting!)
+    hasLineOfSight(x0, y0, x1, y1) {
+      let dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
+      let sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+      let err = dx - dy;
+      let cx = x0, cy = y0;
+
+      while (cx !== x1 || cy !== y1) {
+        const e2 = 2 * err;
+        if (e2 > -dy) { err -= dy; cx += sx; }
+        if (e2 < dx) { err += dx; cy += sy; }
+        if (cx === x1 && cy === y1) return true;
+        if (this.grid[cy] && this.grid[cy][cx] === 'W') return false;
+      }
+      return true;
+    }
+
+    // Dijkstra reachable movement tiles
+    computeReachable(unit) {
+      const best = new Map();
+      const queue = [{ x: unit.x, y: unit.y, cost: 0 }];
+      best.set(`${unit.x},${unit.y}`, 0);
+
+      while (queue.length > 0) {
+        queue.sort((a, b) => a.cost - b.cost);
+        const cur = queue.shift();
+        const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+        for (const [dx, dy] of dirs) {
+          const nx = cur.x + dx;
+          const ny = cur.y + dy;
+          if (nx < 0 || nx >= GRID_N || ny < 0 || ny >= GRID_N) continue;
+          const tileCh = this.grid[ny][nx];
+          const tInfo = ACGame.TILE_INFO[tileCh];
+          if (!tInfo.passable) continue;
+          const occ = this.getUnitAt(nx, ny);
+          if (occ && occ.side !== unit.side) continue; // Cannot pass through enemies
+          const nextCost = cur.cost + tInfo.moveCost;
+          if (nextCost > unit.move) continue;
+          const key = `${nx},${ny}`;
+          if (!best.has(key) || nextCost < best.get(key)) {
+            best.set(key, nextCost);
+            queue.push({ x: nx, y: ny, cost: nextCost });
+          }
+        }
+      }
+
+      // Remove tiles occupied by allies (can pass through, cannot end on)
+      for (const key of Array.from(best.keys())) {
+        const [tx, ty] = key.split(',').map(Number);
+        const occ = this.getUnitAt(tx, ty);
+        if (occ && occ.uid !== unit.uid) best.delete(key);
+      }
+      best.delete(`${unit.x},${unit.y}`);
+      return best;
+    }
+
+    computeAttackTargets(unit, rangeOverride = null, ignoreLoS = false) {
+      const tInfo = ACGame.TILE_INFO[this.grid[unit.y][unit.x]];
+      const maxRange = (rangeOverride !== null ? rangeOverride : unit.range) + (tInfo.rangeBonus || 0);
+      const set = new Set();
+      for (let y = 0; y < GRID_N; y++) {
+        for (let x = 0; x < GRID_N; x++) {
+          const dist = Math.abs(x - unit.x) + Math.abs(y - unit.y);
+          if (dist < 1 || dist > maxRange) continue;
+          if (!ignoreLoS && !this.hasLineOfSight(unit.x, unit.y, x, y)) continue;
+          set.add(`${x},${y}`);
+        }
+      }
+      return set;
+    }
+
+    recomputeVision() {
+      const allies = this.units.filter((u) => u.side === 'ally' && u.alive && !u.escaped);
+      const enemies = this.units.filter((u) => u.side === 'enemy' && u.alive);
+      enemies.forEach((e) => {
+        if (e.scanned || this.scanBuffTurns > 0) {
+          e.spotted = true;
+          return;
+        }
+        let visible = false;
+        for (const a of allies) {
+          const dist = Math.abs(a.x - e.x) + Math.abs(a.y - e.y);
+          if (e.stealth) {
+            // Stealth units (Ghosts) stay hidden until close or scanned
+            const vis = a.reconBonus ? 3 : 2;
+            if (dist <= vis && this.hasLineOfSight(a.x, a.y, e.x, e.y)) {
+              visible = true;
+              break;
+            }
+          } else {
+            // Standard enemies are visible within long sensor range (or LoS)
+            const vis = Math.max(a.vision + 3, 6);
+            if (dist <= vis || this.hasLineOfSight(a.x, a.y, e.x, e.y)) {
+              visible = true;
+              break;
+            }
+          }
+        }
+        if (e.isBoss && !e.stealth) visible = true;
+        e.spotted = visible;
+      });
+    }
+
+    // Dijkstra real path cost field from a target tile (allows enemies to route around walls!)
+    computeDistanceField(targetX, targetY) {
+      const dist = new Map();
+      const queue = [{ x: targetX, y: targetY, cost: 0 }];
+      dist.set(`${targetX},${targetY}`, 0);
+
+      while (queue.length > 0) {
+        queue.sort((a, b) => a.cost - b.cost);
+        const cur = queue.shift();
+        const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+        for (const [dx, dy] of dirs) {
+          const nx = cur.x + dx;
+          const ny = cur.y + dy;
+          if (nx < 0 || nx >= GRID_N || ny < 0 || ny >= GRID_N) continue;
+          const tInfo = ACGame.TILE_INFO[this.grid[ny][nx]];
+          if (!tInfo.passable) continue;
+          const nextCost = cur.cost + tInfo.moveCost;
+          const key = `${nx},${ny}`;
+          if (!dist.has(key) || nextCost < dist.get(key)) {
+            dist.set(key, nextCost);
+            queue.push({ x: nx, y: ny, cost: nextCost });
+          }
+        }
+      }
+      return dist;
+    }
+
+    selectUnit(uid) {
+      if (this.phase !== 'player' || this.busy) return;
+      const u = this.units.find((x) => x.uid === uid && x.side === 'ally' && x.alive && !x.escaped);
+      if (!u) return;
+      this.selectedUnitId = u.uid;
+      this.actionMode = null;
+      this.reachableMap.clear();
+      this.targetTiles.clear();
+      ACGame.audio.click();
+      if (!u.moved) this.setActionMode('move');
+      else if (!u.acted) this.setActionMode('attack');
+      else this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
+    }
+
+    setActionMode(mode) {
+      if (this.phase !== 'player' || this.busy) return;
+      const u = this.getSelectedUnit();
+
+      if (mode === 'orc') {
+        if (!this.orcUnlocked || !this.isIceWormBattle || this.orcCooldown > 0) return;
+        this.actionMode = 'orc';
+        this.reachableMap.clear();
+        this.targetTiles.clear();
+        for (let y = 0; y < GRID_N; y++) {
+          for (let x = 0; x < GRID_N; x++) this.targetTiles.add(`${x},${y}`);
+        }
+        this.pushFeed('オーバードレールキャノン(RaD) 照準起動：照射するマスをクリック！');
+        ACGame.audio.click();
+        this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
+        return;
+      }
+
+      if (!u || u.side !== 'ally') return;
+      this.reachableMap.clear();
+      this.targetTiles.clear();
+
+      if (mode === 'move') {
+        if (u.moved || u.staggered) return;
+        this.actionMode = 'move';
+        this.reachableMap = this.computeReachable(u);
+      } else if (mode === 'attack') {
+        if (u.acted || u.staggered) return;
+        this.actionMode = 'attack';
+        this.targetTiles = this.computeAttackTargets(u, null, false);
+      } else if (mode === 'skill') {
+        if (u.acted || u.staggered || !u.skill || u.skillCd > 0) return;
+        if (u.skill.type === 'buff_scan') {
+          this.executeScanSkill(u);
+          return;
+        }
+        this.actionMode = 'skill';
+        this.targetTiles = this.computeAttackTargets(u, u.skill.range, !!u.skill.ignoreLoS);
+      } else if (mode === 'scan') {
+        if (u.acted || u.staggered) return;
+        this.executeScan(u);
+        return;
+      } else if (mode === 'guard') {
+        if (u.acted) return;
+        u.guarding = true;
+        u.acted = true;
+        u.moved = true;
+        u.ap = Math.min(u.maxAp, u.ap + Math.round(u.maxAp * 0.08));
+        this.addFloatText(u.x, u.y, 'GUARD', '#48e5ff');
+        this.pushFeed(`${u.name}: 防御待機（被ダメ-35% / AP小回復）。`);
+        ACGame.audio.click();
+        this.actionMode = null;
+        this.autoSelectNextReady();
+      } else if (mode === 'retreat') {
+        if (u.x !== 0) {
+          this.pushFeed('撤退するには左端列（青色の離脱エリア x=1）へ移動してから選択してください。');
+          ACGame.audio.alert();
+          return;
+        }
+        u.escaped = true;
+        this.addFloatText(u.x, u.y, 'EXTRACTED', '#48e5ff');
+        this.pushFeed(`${u.name} が戦線から無事離脱（機体温存）。`);
+        ACGame.audio.confirm();
+        this.actionMode = null;
+        if (!this.checkBattleEnd()) {
+          this.autoSelectNextReady();
+        }
+      }
+
+      this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
+    }
+
+    handleTileClick(tx, ty) {
+      const key = `${tx},${ty}`;
+
+      // Overed Rail Cannon Strike
+      if (this.actionMode === 'orc') {
+        this.executeOveredRailCannon(tx, ty);
+        return;
+      }
+
+      const clickedUnit = this.getUnitAt(tx, ty);
+
+      // Move Execution
+      if (this.actionMode === 'move' && this.reachableMap.has(key)) {
+        const u = this.getSelectedUnit();
+        if (u) {
+          u.facingLeft = tx < u.x;
+          u.x = tx;
+          u.y = ty;
+          u.moved = true;
+          this.recomputeVision();
+          ACGame.audio.click();
+          this.actionMode = null;
+          this.reachableMap.clear();
+          // Automatically switch to attack mode if an enemy is in range
+          const atkTiles = this.computeAttackTargets(u, null, false);
+          const hasEnemyInRange = this.units.some((e) => e.side === 'enemy' && e.alive && e.spotted && atkTiles.has(`${e.x},${e.y}`));
+          if (hasEnemyInRange && !u.acted) {
+            this.setActionMode('attack');
+          } else {
+            this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
+          }
+          return;
+        }
+      }
+
+      // Attack / Skill Execution
+      if ((this.actionMode === 'attack' || this.actionMode === 'skill') && this.targetTiles.has(key)) {
+        const u = this.getSelectedUnit();
+        if (u) {
+          const isSkill = this.actionMode === 'skill';
+          const isAoE = isSkill && (u.skill.type === 'aoe_arc' || u.skill.type === 'aoe_self_shield');
+          if (isAoE || (clickedUnit && clickedUnit.side === 'enemy' && clickedUnit.spotted)) {
+            this.executePlayerAttack(u, tx, ty, isSkill);
+            return;
+          }
+        }
+      }
+
+      // Click another ally to select them
+      if (clickedUnit && clickedUnit.side === 'ally') {
+        this.selectUnit(clickedUnit.uid);
+      }
+    }
+
+    computeDamagePreview(attacker, defender, isSkill = false) {
+      const aTile = ACGame.TILE_INFO[this.grid[attacker.y][attacker.x]];
+      const dTile = ACGame.TILE_INFO[this.grid[defender.y][defender.x]];
+      const sk = isSkill ? attacker.skill : null;
+
+      let atk = attacker.atk * (1 + (aTile.atkBonus || 0));
+      if (attacker.side === 'ally') atk *= (this.operatorAtkMult || 1.0);
+      if (attacker.side === 'ally' && this.scanBuffTurns > 0) atk *= 1.25;
+      if (attacker.side === 'ally' && this.assaultBuffTurns > 0) atk *= 1.35;
+      if (attacker.side === 'ally' && this.rlfBuffTurns > 0) atk *= 1.25;
+      if (attacker.side === 'ally' && this.allmindBuffTurns > 0) atk *= 1.25;
+      if (sk && sk.mult) atk *= sk.mult;
+
+      // Linked Fire bonus for Arquebus MT / G6 Red / Index Dunham
+      if (sk && (sk.name === '連携集中射撃' || sk.name === 'レッドガン連携突撃' || sk.name === '解放の鬨・連携射撃')) {
+        const nearAlly = this.units.some(
+          (a) => a.side === attacker.side && a.alive && a.uid !== attacker.uid && Math.abs(a.x - defender.x) + Math.abs(a.y - defender.y) <= 2
+        );
+        if (nearAlly) atk *= 1.25;
+      }
+
+      let defMit = defender.def;
+      if (sk && (sk.type === 'melee_flank' || sk.type === 'pilebunker')) {
+        defMit = sk.type === 'pilebunker' ? 0 : defMit * 0.5;
+      }
+
+      let dmg = Math.max(25, atk - defMit * 0.85);
+      const notes = [];
+
+      // Cover defense bonus (ignored by arc AoE / pilebunker)
+      if (dTile.defBonus > 0 && !(sk && (sk.ignoreLoS || sk.type === 'pilebunker'))) {
+        dmg *= (1 - dTile.defBonus);
+        notes.push(`遮蔽-${Math.round(dTile.defBonus * 100)}%`);
+      }
+
+      // Guarding bonus
+      if (defender.guarding) {
+        dmg *= 0.65;
+        notes.push('防御-35%');
+      }
+
+      // Juggernaut Front Armor gimmick (Enemy faces West, Ally Juggernaut faces East!)
+      if (defender.frontArmor && !(sk && sk.type === 'pilebunker')) {
+        const isFront = defender.side === 'ally'
+          ? (attacker.x > defender.x && Math.abs(attacker.y - defender.y) <= 1)
+          : (attacker.x < defender.x && Math.abs(attacker.y - defender.y) <= 1);
+        if (isFront) {
+          dmg *= 0.30;
+          notes.push('正面鉄壁-70%!');
+        } else {
+          dmg *= 1.25;
+          notes.push('側面/背面弱点+25%!');
+        }
+      } else if (sk && sk.type === 'melee_flank' && attacker.x >= defender.x) {
+        dmg *= 1.25;
+        notes.push('背面強襲+25%');
+      }
+
+      // Ice Worm Coral Barrier
+      if (defender.coralBarrier) {
+        dmg *= 0.15;
+        notes.push('コーラル防壁-85%!');
+      }
+
+      // ACS Stagger doubles damage!
+      if (defender.staggered) {
+        dmg *= 1.85;
+        notes.push('スタッガー×1.85!');
+      }
+
+      return { dmg: Math.round(dmg), notes };
+    }
+
+    executePlayerAttack(attacker, tx, ty, isSkill) {
+      const sk = isSkill ? attacker.skill : null;
+      const targets = [];
+      if (sk && (sk.type === 'aoe_arc' || sk.type === 'aoe_self_shield')) {
+        this.units.forEach((e) => {
+          if (e.side === 'enemy' && e.alive && e.spotted && Math.abs(e.x - tx) + Math.abs(e.y - ty) <= 1) {
+            targets.push(e);
+          }
+        });
+      } else {
+        const direct = this.getUnitAt(tx, ty);
+        if (direct && direct.side === 'enemy' && direct.spotted) targets.push(direct);
+      }
+
+      if (targets.length === 0) {
+        this.pushFeed('指定範囲内に視認中の敵がいません。敵のいるマス（または隣接マス）を選択してください。');
+        ACGame.audio.alert();
+        this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
+        return;
+      }
+
+      attacker.facingLeft = tx < attacker.x;
+      this.ammoExpense += isSkill ? 2800 : 1200;
+
+      if (sk && sk.type === 'aoe_self_shield') {
+        attacker.shieldMax = Math.max(attacker.shieldMax, 300);
+        attacker.shield = Math.min(attacker.shieldMax, attacker.shield + 300);
+        this.addFloatText(attacker.x, attacker.y, 'PA +300', '#48e5ff');
+      }
+
+      const from = this.tileCenter(attacker.x, attacker.y);
+      const to = this.tileCenter(tx, ty);
+      const beamCol = isSkill ? '#f0c24b' : (attacker.weaponType === 'laser' ? '#48e5ff' : '#ffaa44');
+      this.effects.push({ type: 'beam', x1: from.cx, y1: from.cy, x2: to.cx, y2: to.cy, color: beamCol, life: 16 });
+      if (attacker.weaponType === 'laser' || attacker.weaponType === 'plasma') ACGame.audio.laser();
+      else ACGame.audio.kinetic();
+
+      targets.forEach((def) => {
+        const { dmg } = this.computeDamagePreview(attacker, def, isSkill);
+        const acsGain = isSkill ? (sk.acs || 55) : 28;
+        const shieldMult = (sk && sk.type === 'pierce_stun') ? 1.8 : 1.0;
+        this.applyDamage(def, dmg, acsGain, shieldMult);
+      });
+
+      this.pushFeed(`${attacker.name}: ${isSkill ? `固有スキル【${sk.name}】` : '通常攻撃'} を実行！`);
+
+      if (isSkill) attacker.skillCd = sk.cd;
+
+      // Double Action skill (Freud / Ortus / Kate / HAL 826 / ECHO / SOL-AM)!
+      if (isSkill && sk.type === 'double_strike') {
+        attacker.moved = false;
+        attacker.acted = false;
+        this.addFloatText(attacker.x, attacker.y, '再行動!', '#f0c24b');
+        this.pushFeed(`${attacker.name} は【${sk.name}】により再行動可能！`);
+      } else {
+        attacker.acted = true;
+      }
+
+      this.actionMode = null;
+      this.reachableMap.clear();
+      this.targetTiles.clear();
+      this.recomputeVision();
+      if (!this.checkBattleEnd()) {
+        if (attacker.acted) this.autoSelectNextReady();
+        else this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
+      }
+    }
+
+    executeScan(u) {
+      let found = 0;
+      this.units.forEach((e) => {
+        if (e.side === 'enemy' && e.alive && Math.abs(e.x - u.x) + Math.abs(e.y - u.y) <= 4) {
+          e.scanned = true;
+          e.spotted = true;
+          found++;
+        }
+      });
+      u.acted = true;
+      this.addFloatText(u.x, u.y, 'SCAN', '#48e5ff');
+      this.pushFeed(`${u.name} が周囲を索敵。${found}機の敵反応をロックオン！`);
+      ACGame.audio.confirm();
+      this.actionMode = null;
+      this.autoSelectNextReady();
+    }
+
+    executeScanSkill(u) {
+      this.units.forEach((e) => {
+        if (e.side === 'enemy' && e.alive && Math.abs(e.x - u.x) + Math.abs(e.y - u.y) <= 5) {
+          e.scanned = true;
+          e.spotted = true;
+        }
+      });
+      this.scanBuffTurns = 2;
+      u.skillCd = u.skill.cd;
+      u.acted = true;
+      this.addFloatText(u.x, u.y, 'SCAN BUFF!', '#48e5ff');
+      this.pushFeed(`${u.name}: 【${u.skill.name}】発動！ステルス看破＆全味方の威力+25%！`);
+      ACGame.audio.pulseArmor();
+      this.actionMode = null;
+      this.autoSelectNextReady();
+    }
+
+    activatePulseArmor() {
+      if (this.phase !== 'player' || this.busy || this.paCooldown > 0) return;
+      if (this.playerFaction === 'allmind') {
+        // ALLMIND System Integration Hack: Reveal all stealth, +65 ACS & 140 cyber dmg to all enemies, +160 PA & +25% ATK 2T to all allies!
+        this.allmindBuffTurns = 2;
+        this.shakeTimer = 14;
+        let hitCount = 0;
+        this.units.forEach((e) => {
+          if (e.side === 'enemy' && e.alive) {
+            e.stealth = false;
+            e.spotted = true;
+            const c = this.tileCenter(e.x, e.y);
+            this.effects.push({
+              type: 'hack_pulse',
+              x: c.cx, y: c.cy,
+              life: 24
+            });
+            this.applyDamage(e, 140, 65, 1.4);
+            hitCount++;
+          }
+        });
+        this.units.forEach((u) => {
+          if (u.side === 'ally' && u.alive && !u.escaped) {
+            u.shieldMax = Math.max(u.shieldMax, 160);
+            u.shield = Math.min(u.shieldMax, u.shield + 160);
+            this.addFloatText(u.x, u.y, 'LINK +25%', '#38ffc4');
+          }
+        });
+        this.paCooldown = 3;
+        this.ammoExpense += 3200;
+        ACGame.audio.pulseArmor();
+        this.showBanner('ALLMIND // システム統合ハッキング実行', 1.8);
+        this.pushFeed(`戦術支援: 全敵(${hitCount}体)のFCSへ強制介入（ステルス看破＆ACS衝撃）＋全味方PA+160＆2T火力+25%！`);
+        this.checkBattleEnd();
+      } else if (this.playerFaction === 'pca') {
+        // PCA Orbital Closure Satellite Laser Support: Strike all spotted enemies + PA +120 to all allies!
+        this.shakeTimer = 18;
+        let hitCount = 0;
+        this.units.forEach((e) => {
+          if (e.side === 'enemy' && e.alive && e.spotted) {
+            const c = this.tileCenter(e.x, e.y);
+            this.effects.push({
+              type: 'sat_beam',
+              x1: c.cx, y1: 0,
+              x2: c.cx, y2: c.cy,
+              life: 24
+            });
+            this.applyDamage(e, 230, 55, 1.5);
+            hitCount++;
+          }
+        });
+        this.units.forEach((u) => {
+          if (u.side === 'ally' && u.alive && !u.escaped) {
+            u.shieldMax = Math.max(u.shieldMax, 120);
+            u.shield = Math.min(u.shieldMax, u.shield + 120);
+            this.addFloatText(u.x, u.y, 'PA +120', '#7d92ff');
+          }
+        });
+        this.paCooldown = 3;
+        this.ammoExpense += 4500;
+        ACGame.audio.orbitalCannon();
+        this.showBanner('ORBITAL CLOSURE SATELLITE // 衛星レーザー粛清', 1.8);
+        this.pushFeed(`戦術支援: 軌道封鎖衛星よりレーザー照射（敵${hitCount}体へ直撃）＆全味方へPA+120！`);
+        this.checkBattleEnd();
+      } else if (this.playerFaction === 'rlf') {
+        // RLF Coral Rally: +220 AP, +150 PA, +25% ATK for 2 turns!
+        this.rlfBuffTurns = 2;
+        this.units.forEach((u) => {
+          if (u.side === 'ally' && u.alive && !u.escaped) {
+            u.ap = Math.min(u.maxAp, u.ap + 220);
+            u.shieldMax = Math.max(u.shieldMax, 150);
+            u.shield = Math.min(u.shieldMax, u.shield + 150);
+            this.addFloatText(u.x, u.y, 'コーラルと共に!', '#f2a649');
+          }
+        });
+        this.paCooldown = 3;
+        this.ammoExpense += 2500;
+        ACGame.audio.pulseArmor();
+        this.showBanner('LIBERATION RALLY // 「コーラルと共にあれ！」', 1.7);
+        this.pushFeed('戦術支援: 総決起号令！全味方のAP回復＆PA展開＆2ターン攻撃力+25%！');
+      } else if (this.playerFaction === 'balam') {
+        // Balam Redgun Assault Order: +35% ATK for 2 turns + AP recovery!
+        this.assaultBuffTurns = 2;
+        this.units.forEach((u) => {
+          if (u.side === 'ally' && u.alive && !u.escaped) {
+            u.ap = Math.min(u.maxAp, u.ap + 180);
+            this.addFloatText(u.x, u.y, '総突撃! +35%', '#f08a38');
+          }
+        });
+        this.paCooldown = 3;
+        this.ammoExpense += 3500;
+        ACGame.audio.confirm();
+        this.showBanner('REDGUN ASSAULT // 「遠足の始まりだ！」', 1.6);
+        this.pushFeed('戦術支援: G1ミシガン号令！2ターン全味方の攻撃力+35%＆AP緊急補修！');
+      } else {
+        this.units.forEach((u) => {
+          if (u.side === 'ally' && u.alive && !u.escaped) {
+            u.shieldMax = Math.max(u.shieldMax, 240);
+            u.shield = Math.min(u.shieldMax, u.shield + 240);
+            this.addFloatText(u.x, u.y, 'PA +240', '#48e5ff');
+          }
+        });
+        this.paCooldown = 3;
+        this.ammoExpense += 4000;
+        ACGame.audio.pulseArmor();
+        this.pushFeed('戦術支援: 全味方機へパルスアーマー展開（経費 +4,000 COAM）。');
+      }
+      this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
+    }
+
+    executeOveredRailCannon(tx, ty) {
+      if (!this.orcUnlocked || !this.isIceWormBattle) return;
+      this.orcCooldown = 3;
+      this.ammoExpense += 6500;
+      this.actionMode = null;
+      this.targetTiles.clear();
+      this.shakeTimer = 26;
+      ACGame.audio.orbitalCannon();
+
+      const targetCenter = this.tileCenter(tx, ty);
+      this.effects.push({
+        type: 'orc',
+        x1: 0, y1: 12,
+        x2: targetCenter.cx, y2: targetCenter.cy,
+        life: 32
+      });
+
+      if (this.playerFaction === 'balam') {
+        this.showBanner('OVERED RAIL CANNON // 狙撃発射！', 2.0);
+        this.pushFeed('RaD提供『オーバードレールキャノン』発射！対アイスワーム超長距離レール弾が着弾！');
+      } else if (this.playerFaction === 'allmind') {
+        this.showBanner('OVERED RAIL CANNON // 管制乗っ取り発射', 2.0);
+        this.pushFeed('ALLMINDバックドア経由で『オーバードレールキャノン』強制発射！超高出力レール弾が着弾！');
+      } else {
+        this.showBanner('OVERED RAIL CANNON // 「外しません」', 2.0);
+        this.pushFeed('RaD提供『オーバードレールキャノン』発射！V.IV ラスティの超長距離狙撃が着弾！');
+      }
+
+      this.units.forEach((e) => {
+        if (!e.alive || e.side !== 'enemy') return;
+        if (Math.abs(e.x - tx) + Math.abs(e.y - ty) <= 1) {
+          if (e.coralBarrier) {
+            e.coralBarrier = false;
+            e.shield = 0;
+            e.staggered = true;
+            e.ap = Math.max(1, e.ap - 950);
+            this.addFloatText(e.x, e.y, '防壁粉砕!! -950', '#f0c24b');
+            this.pushFeed('直撃！アイスワームの多重コーラル防壁を完全に粉砕＆スタッガー！');
+            ACGame.audio.stagger();
+          } else {
+            this.applyDamage(e, 680, 120, 2.0);
+          }
+        }
+      });
+
+      this.checkBattleEnd();
+      this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
+    }
+
+    applyDamage(unit, dmg, acsGain = 25, shieldMult = 1.0) {
+      let rem = dmg;
+      unit.flashTimer = 10;
+
+      if (unit.shield > 0) {
+        const effShieldDmg = Math.round(rem * shieldMult);
+        if (effShieldDmg >= unit.shield) {
+          rem = Math.max(0, rem - Math.round(unit.shield / shieldMult));
+          unit.shield = 0;
+          this.addFloatText(unit.x, unit.y, 'SHIELD BREAK!', '#48e5ff');
+          ACGame.audio.stagger();
+        } else {
+          unit.shield -= effShieldDmg;
+          this.addFloatText(unit.x, unit.y, `SHIELD -${effShieldDmg}`, '#48e5ff');
+          return;
+        }
+      }
+
+      if (rem > 0) {
+        unit.ap = Math.max(0, unit.ap - rem);
+        this.addFloatText(unit.x, unit.y, `-${rem}`, unit.side === 'enemy' ? '#f0c24b' : '#ff475e');
+        if (!unit.coralBarrier) {
+          unit.acs += acsGain;
+          if (unit.acs >= unit.acsMax && !unit.staggered) {
+            unit.acs = 0;
+            unit.staggered = true;
+            this.addFloatText(unit.x, unit.y, 'ACS OVERLOAD!', '#f0c24b');
+            this.pushFeed(`${unit.name} がACSオーバーロード（次ターン行動不能・被ダメ増）！`);
+            ACGame.audio.stagger();
+          }
+        }
+      }
+
+      // Final Boss Phase 2 Overdrive at <= 50% AP!
+      if (unit.alive && unit.ap > 0 && (unit.isFinalBoss || unit.templateId === 'cel240') && !unit.phase2Triggered && unit.ap <= unit.maxAp * 0.5) {
+        unit.phase2Triggered = true;
+        unit.shield = Math.max(unit.shield, Math.round((unit.shieldMax || 500) * 0.75));
+        unit.atk = Math.round(unit.atk * 1.18);
+        this.shakeTimer = 20;
+        ACGame.audio.coralBeam();
+        this.showBanner(`PHASE 2 OVERDRIVE // ${unit.name}`, 2.2);
+        this.pushFeed(`警告！${unit.name} の出力が臨界突破！シールド再展開＆火力上昇！`);
+      }
+
+      if (unit.ap <= 0) {
+        unit.alive = false;
+        this.shakeTimer = unit.isBoss ? 22 : 10;
+        const pos = this.tileCenter(unit.x, unit.y);
+        this.effects.push({ type: 'burst', x: pos.cx, y: pos.cy, color: '#ff475e', life: 22 });
+        ACGame.audio.explosion();
+        this.pushFeed(unit.side === 'enemy' ? `目標撃破: ${unit.name}` : `味方大破: ${unit.name} が撃墜されました！`);
+      }
+    }
+
+    autoSelectNextReady() {
+      const next = this.units.find((u) => u.side === 'ally' && u.alive && !u.escaped && (!u.moved || !u.acted));
+      if (next) {
+        this.selectedUnitId = next.uid;
+        if (!next.moved) this.setActionMode('move');
+        else this.setActionMode('attack');
+      } else {
+        this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
+        // If ALL living allies have finished their actions (acted), auto-advance to Enemy Phase!
+        const anyCanAct = this.units.some((u) => u.side === 'ally' && u.alive && !u.escaped && !u.acted);
+        if (!anyCanAct && this.running && !this.finished && this.phase === 'player') {
+          setTimeout(() => {
+            if (this.running && !this.finished && this.phase === 'player' && !this.busy) {
+              this.endPlayerPhase();
+            }
+          }, 420);
+        }
+      }
+    }
+
+    // ========== END PLAYER PHASE -> RUN ENEMY AI PHASE ==========
+    endPlayerPhase() {
+      if (!this.running || this.finished || this.phase !== 'player' || this.busy) return;
+      this.phase = 'enemy';
+      this.busy = true;
+      this.actionMode = null;
+      this.reachableMap.clear();
+      this.targetTiles.clear();
+      this.showBanner('ENEMY PHASE', 1.2);
+      ACGame.audio.alert();
+      this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
+
+      this.runEnemyPhaseAsync();
+    }
+
+    async runEnemyPhaseAsync() {
+      try {
+        const enemies = this.units.filter((u) => u.side === 'enemy' && u.alive);
+
+        for (const e of enemies) {
+          if (!this.running || this.finished) return;
+
+          // Coral Vent hazard damage at start of enemy turn
+          const curTile = ACGame.TILE_INFO[this.grid[e.y][e.x]];
+          if (curTile.hazardDmg) {
+            e.ap = Math.max(1, e.ap - curTile.hazardDmg);
+          }
+
+          if (e.staggered) {
+            e.staggered = false;
+            this.addFloatText(e.x, e.y, 'RECOVERED', '#ffaa44');
+            await this.sleep(320);
+            continue;
+          }
+
+          const allies = this.units.filter((a) => a.side === 'ally' && a.alive && !a.escaped);
+          if (allies.length === 0) break;
+
+          // Pick priority target (Bait expendables draw aggro, else closest/weakest)
+          let target = allies[0];
+          let bestTargetScore = Infinity;
+          for (const a of allies) {
+            const d = Math.abs(a.x - e.x) + Math.abs(a.y - e.y);
+            const score = d * (a.expendable ? 0.45 : 1.0) + (a.ap / a.maxAp) * 1.2;
+            if (score < bestTargetScore) {
+              bestTargetScore = score;
+              target = a;
+            }
+          }
+
+          // Compute real pathfinding distance field around target so enemies actively route around walls!
+          const distField = this.computeDistanceField(target.x, target.y);
+          const reach = this.computeReachable(e);
+          reach.set(`${e.x},${e.y}`, 0);
+
+          let bestMove = { x: e.x, y: e.y };
+          let bestMoveScore = -999999;
+
+          for (const key of reach.keys()) {
+            const [mx, my] = key.split(',').map(Number);
+            const tInfo = ACGame.TILE_INFO[this.grid[my][mx]];
+            const rng = e.range + (tInfo.rangeBonus || 0);
+
+            // Check if ANY living ally can be shot from this tile
+            let canShootAny = false;
+            let canShootTarget = false;
+            for (const a of allies) {
+              const md = Math.abs(mx - a.x) + Math.abs(my - a.y);
+              if (md >= 1 && md <= rng && this.hasLineOfSight(mx, my, a.x, a.y)) {
+                canShootAny = true;
+                if (a.uid === target.uid) canShootTarget = true;
+              }
+            }
+
+            const pathDist = distField.has(key) ? distField.get(key) : (Math.abs(mx - target.x) + Math.abs(my - target.y) + 10);
+            let sc = 0;
+
+            if (canShootAny) {
+              // Prioritize firing positions, then cover/high ground, and avoid staying on coral vents
+              sc += 1000 + (canShootTarget ? 60 : 0);
+              sc += (tInfo.defBonus || 0) * 80 + (tInfo.atkBonus || 0) * 60;
+              sc -= pathDist * 4;
+            } else {
+              // Strictly close real path distance to target (terrain is only a tiny tiebreaker!)
+              sc -= pathDist * 30;
+              sc += (tInfo.defBonus || 0) * 6 + (tInfo.atkBonus || 0) * 5;
+              // Prefer actually moving forward rather than standing still
+              if (mx !== e.x || my !== e.y) sc += 2;
+            }
+
+            if (tInfo.hazardDmg) sc -= 35;
+
+            if (sc > bestMoveScore) {
+              bestMoveScore = sc;
+              bestMove = { x: mx, y: my };
+            }
+          }
+
+          if (bestMove.x !== e.x || bestMove.y !== e.y) {
+            e.facingLeft = bestMove.x < e.x;
+            e.x = bestMove.x;
+            e.y = bestMove.y;
+            this.recomputeVision();
+            this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
+            await this.sleep(320);
+          }
+
+          // Attack if any ally is in range + LoS
+          const atkSet = this.computeAttackTargets(e, null, false);
+          const shootable = allies.filter((a) => atkSet.has(`${a.x},${a.y}`));
+          if (shootable.length > 0) {
+            shootable.sort((a, b) => (a.expendable ? -1 : 1) - (b.expendable ? -1 : 1) || a.ap - b.ap);
+            const victim = shootable[0];
+            e.spotted = true; // Firing reveals position!
+            e.facingLeft = victim.x < e.x;
+
+            const from = this.tileCenter(e.x, e.y);
+            const to = this.tileCenter(victim.x, victim.y);
+            const col = e.weaponType === 'coral' ? '#ff334b' : (e.weaponType === 'laser' ? '#70e8ff' : '#ff9944');
+            this.effects.push({ type: 'beam', x1: from.cx, y1: from.cy, x2: to.cx, y2: to.cy, color: col, life: 18 });
+            if (e.weaponType === 'coral') ACGame.audio.coralBeam();
+            else if (e.weaponType === 'laser') ACGame.audio.laser();
+            else ACGame.audio.kinetic();
+
+            // Boss AoE attack on every 2nd turn!
+            if (e.isBoss && this.turn % 2 === 0 && (e.weaponType === 'coral' || e.weaponType === 'missile_swarm' || e.weaponType === 'plasma_burst')) {
+              this.pushFeed(`${e.name} の必殺攻撃【${e.bossSkill || '広範囲掃射'}】！`);
+              allies.forEach((a) => {
+                if (Math.abs(a.x - victim.x) + Math.abs(a.y - victim.y) <= 1) {
+                  const { dmg } = this.computeDamagePreview(e, a, false);
+                  this.applyDamage(a, Math.round(dmg * 0.9), 34, 1.0);
+                }
+              });
+            } else {
+              const { dmg } = this.computeDamagePreview(e, victim, false);
+              this.applyDamage(victim, dmg, 28, 1.0);
+              this.pushFeed(`${e.name} が ${victim.name} へ攻撃（${dmg}ダメージ）！`);
+            }
+
+            this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
+            if (this.checkBattleEnd()) return;
+            await this.sleep(420);
+          }
+        }
+      } catch (err) {
+        console.error('Enemy phase error:', err);
+      }
+
+      if (!this.running || this.finished) return;
+      this.startNextPlayerTurn();
+    }
+
+    startNextPlayerTurn() {
+      this.turn++;
+      this.phase = 'player';
+      this.busy = false;
+      if (this.paCooldown > 0) this.paCooldown--;
+      if (this.orcCooldown > 0) this.orcCooldown--;
+      if (this.scanBuffTurns > 0) this.scanBuffTurns--;
+      if (this.assaultBuffTurns > 0) this.assaultBuffTurns--;
+      if (this.rlfBuffTurns > 0) this.rlfBuffTurns--;
+      if (this.allmindBuffTurns > 0) this.allmindBuffTurns--;
+
+      this.units.forEach((u) => {
+        if (!u.alive || u.escaped) return;
+        if (u.side === 'ally') {
+          u.moved = false;
+          u.acted = false;
+          u.guarding = false;
+          if (u.skillCd > 0) u.skillCd--;
+          if (u.staggered) {
+            u.staggered = false;
+            u.moved = true;
+            u.acted = true;
+            this.addFloatText(u.x, u.y, 'STUNNED', '#ff475e');
+          }
+          // Coral Vent hazard
+          const tInfo = ACGame.TILE_INFO[this.grid[u.y][u.x]];
+          if (tInfo.hazardDmg) {
+            u.ap = Math.max(1, u.ap - tInfo.hazardDmg);
+            this.addFloatText(u.x, u.y, `CORAL -${tInfo.hazardDmg}`, '#ff475e');
+          }
+        }
+      });
+
+      this.recomputeVision();
+      this.showBanner(`TURN ${this.turn} // PLAYER PHASE`, 1.4);
+      ACGame.audio.confirm();
+      this.autoSelectNextReady();
+      this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
+    }
+
+    abortBattle() {
+      if (!this.running || this.finished) return;
+      this.units.forEach((u) => {
+        if (u.side === 'ally' && u.alive) u.escaped = true;
+      });
+      this.conclude('retreat');
+    }
+
+    checkBattleEnd() {
+      const remAllies = this.units.filter((u) => u.side === 'ally' && u.alive && !u.escaped);
+      const remEnemies = this.units.filter((u) => u.side === 'enemy' && u.alive);
+      if (remEnemies.length === 0) {
+        this.conclude('victory');
+        return true;
+      }
+      if (remAllies.length === 0) {
+        const anyEsc = this.units.some((u) => u.side === 'ally' && u.escaped);
+        this.conclude(anyEsc ? 'retreat' : 'defeat');
+        return true;
+      }
+      return false;
+    }
+
+    conclude(outcome) {
+      if (this.finished) return;
+      this.finished = true;
+      this.running = false;
+      if (this.rafId) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+
+      if (outcome === 'victory') ACGame.audio.victory();
+      else ACGame.audio.defeat();
+
+      let repairCost = 0;
+      const alliesOut = this.units
+        .filter((u) => u.side === 'ally' && !u.defector)
+        .map((u) => {
+          const dmgTaken = u.maxAp - u.ap;
+          repairCost += Math.round(dmgTaken * 10);
+          return {
+            rosterUid: u.rosterUid,
+            name: u.name,
+            alive: u.alive,
+            escaped: u.escaped,
+            ap: Math.ceil(u.ap),
+            maxAp: u.maxAp
+          };
+        });
+
+      const summary = {
+        outcome,
+        turns: this.turn,
+        ammoExpense: this.ammoExpense,
+        repairExpense: repairCost,
+        allies: alliesOut,
+        enemiesDestroyed: this.units.filter((u) => u.side === 'enemy' && !u.alive).length,
+        enemiesTotal: this.units.filter((u) => u.side === 'enemy').length
+      };
+
+      setTimeout(() => {
+        this.callbacks.onFinish && this.callbacks.onFinish(summary);
+      }, 600);
+    }
+
+    sleep(ms) {
+      return new Promise((res) => setTimeout(res, ms));
+    }
+
+    addFloatText(tx, ty, text, color) {
+      const p = this.tileCenter(tx, ty);
+      this.effects.push({ type: 'text', x: p.cx, y: p.cy - 10, text, color, life: 44 });
+    }
+
+    pushFeed(msg) {
+      this.feedMessages.unshift(msg);
+      if (this.feedMessages.length > 24) this.feedMessages.pop();
+    }
+
+    showBanner(text, sec = 1.6) {
+      const el = document.getElementById('combat-banner');
+      if (!el) return;
+      el.textContent = text;
+      el.classList.remove('hidden');
+      clearTimeout(this.bannerTimer);
+      this.bannerTimer = setTimeout(() => el.classList.add('hidden'), sec * 1000);
+    }
+
+    updateTileInfoBar() {
+      const bar = document.getElementById('tile-info-bar');
+      if (!bar || !this.hoverTile) return;
+      const { x, y } = this.hoverTile;
+      const ch = this.grid[y][x];
+      const tInfo = ACGame.TILE_INFO[ch];
+      const occ = this.getUnitAt(x, y);
+      const coord = `${String.fromCharCode(65 + x)}${y + 1}`;
+
+      let txt = `[${coord}] ${tInfo.name} — ${tInfo.desc}`;
+      if (occ && (occ.side === 'ally' || occ.spotted)) {
+        txt = `[${coord}] ${occ.name} (AP:${occ.ap}/${occ.maxAp}${occ.shield > 0 ? ` PA:${occ.shield}` : ''}) | ${tInfo.name}`;
+        // Damage preview if player is aiming!
+        const sel = this.getSelectedUnit();
+        if (sel && occ.side === 'enemy' && (this.actionMode === 'attack' || this.actionMode === 'skill') && this.targetTiles.has(`${x},${y}`)) {
+          const prev = this.computeDamagePreview(sel, occ, this.actionMode === 'skill');
+          txt = `予測ダメージ: ${prev.dmg} ${prev.notes.length ? `(${prev.notes.join(' / ')})` : ''} >> ${occ.name} AP:${occ.ap}`;
+        }
+      }
+      bar.textContent = txt;
+    }
+
+    loop() {
+      if (!this.running) return;
+      this.tick++;
+      if (this.shakeTimer > 0) this.shakeTimer--;
+
+      // Smooth visual slide interpolation for units
+      this.units.forEach((u) => {
+        if (u.flashTimer > 0) u.flashTimer--;
+        const target = this.tileCenter(u.x, u.y);
+        u.drawX += (target.cx - u.drawX) * 0.3;
+        u.drawY += (target.cy - u.drawY) * 0.3;
+      });
+
+      for (let i = this.effects.length - 1; i >= 0; i--) {
+        this.effects[i].life--;
+        if (this.effects[i].type === 'text') this.effects[i].y -= 0.35;
+        if (this.effects[i].life <= 0) this.effects.splice(i, 1);
+      }
+
+      this.render();
+      this.rafId = requestAnimationFrame(() => this.loop());
+    }
+
+    render() {
+      const ctx = this.ctx;
+      ctx.imageSmoothingEnabled = false;
+      ctx.save();
+
+      if (this.shakeTimer > 0 && (!ACGame.settings || ACGame.settings.screenShake !== false)) {
+        const mag = Math.min(6, Math.ceil(this.shakeTimer * 0.35));
+        ctx.translate(Math.round((Math.random() - 0.5) * mag), Math.round((Math.random() - 0.5) * mag));
+      }
+
+      ctx.fillStyle = '#080b12';
+      ctx.fillRect(0, 0, this.W, this.H);
+
+      const pal = TERRAIN_PALETTE[this.terrainKey] || TERRAIN_PALETTE.grid;
+
+      // 1. Draw 9x9 Pixel Tactical Grid & Obstacles
+      for (let y = 0; y < GRID_N; y++) {
+        for (let x = 0; x < GRID_N; x++) {
+          const px = BOARD_X + x * TILE_SIZE;
+          const py = BOARD_Y + y * TILE_SIZE;
+          const ch = this.grid[y][x];
+
+          // Base floor
+          ctx.fillStyle = (x + y) % 2 === 0 ? pal.base : pal.alt;
+          ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+
+          // Left column retreat extraction markings
+          if (x === 0 && ch !== 'W') {
+            ctx.fillStyle = 'rgba(72, 229, 255, 0.12)';
+            ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+          }
+
+          // Specific Terrain Obstacles (Pixel Art Tiles!)
+          if (ch === 'W') {
+            // Impassable 3D-style pixel wall / pillar blocking LoS
+            ctx.fillStyle = '#090c14';
+            ctx.fillRect(px + 1, py + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+            ctx.fillStyle = pal.wall;
+            ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 8);
+            ctx.fillStyle = 'rgba(255,255,255,0.14)';
+            ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, 3);
+            ctx.fillStyle = 'rgba(0,0,0,0.42)';
+            ctx.fillRect(px + 2, py + TILE_SIZE - 6, TILE_SIZE - 4, 5);
+            // Hazard stripes
+            ctx.fillStyle = 'rgba(240, 194, 75, 0.45)';
+            ctx.fillRect(px + 5, py + 8, 6, 2);
+            ctx.fillRect(px + 23, py + 8, 6, 2);
+          } else if (ch === 'C') {
+            // Cover / Ruins barricade (+30% DEF)
+            ctx.fillStyle = pal.cover;
+            ctx.fillRect(px + 4, py + 22, 12, 8);
+            ctx.fillRect(px + 20, py + 6, 11, 7);
+            ctx.fillStyle = 'rgba(164, 194, 244, 0.28)';
+            ctx.fillRect(px + 4, py + 22, 12, 2);
+            ctx.fillRect(px + 20, py + 6, 11, 2);
+          } else if (ch === 'H') {
+            // High Ground (+1 Range, +15% ATK)
+            ctx.fillStyle = pal.high;
+            ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+            ctx.strokeStyle = 'rgba(240, 194, 75, 0.45)';
+            ctx.strokeRect(px + 3.5, py + 3.5, TILE_SIZE - 7, TILE_SIZE - 7);
+            ctx.fillStyle = 'rgba(240, 194, 75, 0.55)';
+            ctx.fillRect(px + 5, py + 5, 4, 2);
+          } else if (ch === 'I') {
+            // Ice / Water rough terrain
+            ctx.fillStyle = 'rgba(80, 160, 220, 0.24)';
+            ctx.fillRect(px + 1, py + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+            ctx.fillStyle = 'rgba(200, 240, 255, 0.25)';
+            ctx.fillRect(px + 6, py + 10, 10, 2);
+            ctx.fillRect(px + 16, py + 22, 12, 2);
+          } else if (ch === 'V') {
+            // Coral Vent (Hazard + ATK)
+            const pulse = 0.2 + 0.16 * Math.sin(this.tick * 0.1 + x + y);
+            ctx.fillStyle = `rgba(255, 45, 75, ${pulse})`;
+            ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+            ctx.fillStyle = '#ff475e';
+            ctx.fillRect(px + 14, py + 14, 8, 8);
+            ctx.fillStyle = '#fff0f4';
+            ctx.fillRect(px + 16, py + 16, 4, 4);
+          }
+
+          // Subtle grid border
+          ctx.strokeStyle = 'rgba(164, 194, 244, 0.14)';
+          ctx.strokeRect(px + 0.5, py + 0.5, TILE_SIZE - 1, TILE_SIZE - 1);
+
+          // Highlights for Move / Attack / Skill / ORC
+          const key = `${x},${y}`;
+          if (this.reachableMap.has(key)) {
+            ctx.fillStyle = 'rgba(72, 229, 255, 0.24)';
+            ctx.fillRect(px + 1, py + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+            ctx.strokeStyle = '#48e5ff';
+            ctx.strokeRect(px + 1.5, py + 1.5, TILE_SIZE - 3, TILE_SIZE - 3);
+          }
+          if (this.targetTiles.has(key)) {
+            const isOrc = this.actionMode === 'orc';
+            ctx.fillStyle = isOrc ? 'rgba(240, 194, 75, 0.16)' : 'rgba(255, 71, 94, 0.24)';
+            ctx.fillRect(px + 1, py + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+            ctx.strokeStyle = isOrc ? '#f0c24b' : '#ff475e';
+            ctx.strokeRect(px + 1.5, py + 1.5, TILE_SIZE - 3, TILE_SIZE - 3);
+          }
+        }
+      }
+
+      // Hover cursor + AoE preview
+      if (this.hoverTile) {
+        const hx = BOARD_X + this.hoverTile.x * TILE_SIZE;
+        const hy = BOARD_Y + this.hoverTile.y * TILE_SIZE;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(hx + 1, hy + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+        ctx.lineWidth = 1;
+
+        // Show 3x3 cross AoE preview for ORC or AoE skills
+        const sel = this.getSelectedUnit();
+        const showAoe =
+          this.actionMode === 'orc' ||
+          (this.actionMode === 'skill' && sel && sel.skill && (sel.skill.type === 'aoe_arc' || sel.skill.type === 'aoe_self_shield') && this.targetTiles.has(`${this.hoverTile.x},${this.hoverTile.y}`));
+        if (showAoe) {
+          [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => {
+            const ax = this.hoverTile.x + dx, ay = this.hoverTile.y + dy;
+            if (ax >= 0 && ax < GRID_N && ay >= 0 && ay < GRID_N) {
+              ctx.fillStyle = 'rgba(240, 194, 75, 0.34)';
+              ctx.fillRect(BOARD_X + ax * TILE_SIZE + 2, BOARD_Y + ay * TILE_SIZE + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+            }
+          });
+        }
+      }
+
+      // Board side legend (Left: Extract, Right: Terrain Key)
+      ctx.fillStyle = '#93a8c4';
+      ctx.font = '8px monospace';
+      ctx.fillText('EXTRACT', 14, 24);
+      ctx.fillStyle = '#48e5ff';
+      ctx.fillText('COL A', 18, 36);
+      ctx.fillStyle = '#93a8c4';
+      ctx.fillText('LEGEND:', 414, 24);
+      const keys = [['#4a5c78', 'WALL'], ['#334157', 'COVER'], ['#5c4f2e', 'HIGH'], ['#ff475e', 'CORAL']];
+      keys.forEach(([col, lbl], i) => {
+        ctx.fillStyle = col;
+        ctx.fillRect(414, 32 + i * 16, 8, 8);
+        ctx.fillStyle = '#cde0f5';
+        ctx.fillText(lbl, 426, 39 + i * 16);
+      });
+
+      // 2. Draw Units on Grid
+      this.units.forEach((u) => {
+        if (!u.alive || u.escaped) return;
+        if (u.side === 'enemy' && !u.spotted) {
+          if (!u.stealth) {
+            ctx.fillStyle = 'rgba(255, 71, 94, 0.45)';
+            ctx.fillRect(Math.round(u.drawX - 5), Math.round(u.drawY - 5), 10, 10);
+            ctx.fillStyle = '#fff';
+            ctx.font = '9px monospace';
+            ctx.fillText('?', Math.round(u.drawX - 2), Math.round(u.drawY + 3));
+          }
+          return;
+        }
+
+        const bob = Math.round(Math.sin(this.tick * 0.1 + u.x) * 1);
+        const spr = ACGame.sprites.getCanvas(u.sprite, u.factionPal);
+        const scale = spr ? Math.min(1.35, 30 / Math.max(spr.width, spr.height)) : 1.1;
+
+        // Selection ring
+        if (u.uid === this.selectedUnitId) {
+          ctx.strokeStyle = '#f0c24b';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(BOARD_X + u.x * TILE_SIZE + 2, BOARD_Y + u.y * TILE_SIZE + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+          ctx.lineWidth = 1;
+        }
+
+        // Shadow
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+        ctx.fillRect(Math.round(u.drawX - 10), Math.round(u.drawY + 9), 20, 4);
+
+        // Dim slightly if already acted
+        ctx.globalAlpha = (u.side === 'ally' && u.acted && u.moved) ? 0.65 : 1.0;
+        ACGame.sprites.drawSprite(ctx, u.sprite, u.factionPal, u.drawX, u.drawY + bob, scale, {
+          flipX: u.facingLeft,
+          flash: u.flashTimer > 0
+        });
+        ctx.globalAlpha = 1.0;
+
+        // Shield / Coral Barrier indicator
+        if (u.shield > 0) {
+          ctx.strokeStyle = u.coralBarrier ? '#ff334b' : '#48e5ff';
+          ctx.lineWidth = u.coralBarrier ? 2 : 1;
+          ctx.beginPath();
+          ctx.arc(Math.round(u.drawX), Math.round(u.drawY), 14, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.lineWidth = 1;
+        }
+
+        // Juggernaut Front Armor plate indicator (West for Enemy, East for Ally)
+        if (u.frontArmor) {
+          ctx.fillStyle = '#f0c24b';
+          const plateX = u.side === 'ally' ? Math.round(u.drawX + 12) : Math.round(u.drawX - 15);
+          ctx.fillRect(plateX, Math.round(u.drawY - 10), 3, 20);
+        }
+
+        // AP bar
+        const bw = 28;
+        const bx = Math.round(u.drawX - bw / 2);
+        const by = Math.round(u.drawY - 16);
+        ctx.fillStyle = '#090c14';
+        ctx.fillRect(bx - 1, by - 1, bw + 2, 4);
+        ctx.fillStyle = u.side === 'ally' ? (u.isIrregular ? '#ff5c70' : '#48e5ff') : '#ff475e';
+        ctx.fillRect(bx, by, Math.max(1, Math.round((u.ap / u.maxAp) * bw)), 2);
+
+        if (u.staggered) {
+          ctx.fillStyle = '#f0c24b';
+          ctx.font = '8px monospace';
+          ctx.fillText('STUN', bx + 2, by - 2);
+        } else if (u.guarding) {
+          ctx.fillStyle = '#48e5ff';
+          ctx.font = '8px monospace';
+          ctx.fillText('DEF', bx + 5, by - 2);
+        }
+      });
+
+      // 3. Draw Combat Effects (Beams, Bursts, Overed Rail Cannon, Text)
+      this.effects.forEach((ef) => {
+        if (ef.type === 'beam') {
+          ctx.strokeStyle = ef.color;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(ef.x1, ef.y1);
+          ctx.lineTo(ef.x2, ef.y2);
+          ctx.stroke();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(ef.x1, ef.y1);
+          ctx.lineTo(ef.x2, ef.y2);
+          ctx.stroke();
+        } else if (ef.type === 'hack_pulse') {
+          const r = 6 + (24 - ef.life) * 1.4;
+          ctx.strokeStyle = '#38ffc4';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(ef.x, ef.y, r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(ef.x - 10, ef.y);
+          ctx.lineTo(ef.x + 10, ef.y);
+          ctx.moveTo(ef.x, ef.y - 10);
+          ctx.lineTo(ef.x, ef.y + 10);
+          ctx.stroke();
+        } else if (ef.type === 'sat_beam') {
+          ctx.strokeStyle = '#7d92ff';
+          ctx.lineWidth = 10;
+          ctx.beginPath();
+          ctx.moveTo(ef.x1, ef.y1);
+          ctx.lineTo(ef.x2, ef.y2);
+          ctx.stroke();
+          ctx.strokeStyle = '#4df2ff';
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.moveTo(ef.x1, ef.y1);
+          ctx.lineTo(ef.x2, ef.y2);
+          ctx.stroke();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(ef.x1, ef.y1);
+          ctx.lineTo(ef.x2, ef.y2);
+          ctx.stroke();
+          ctx.lineWidth = 1;
+        } else if (ef.type === 'orc') {
+          ctx.strokeStyle = '#f0c24b';
+          ctx.lineWidth = 12;
+          ctx.beginPath();
+          ctx.moveTo(ef.x1, ef.y1);
+          ctx.lineTo(ef.x2, ef.y2);
+          ctx.stroke();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.moveTo(ef.x1, ef.y1);
+          ctx.lineTo(ef.x2, ef.y2);
+          ctx.stroke();
+          ctx.lineWidth = 1;
+        } else if (ef.type === 'burst') {
+          const r = (24 - ef.life) * 1.4;
+          ctx.strokeStyle = ef.color;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(ef.x, ef.y, r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.lineWidth = 1;
+        } else if (ef.type === 'text') {
+          ctx.fillStyle = '#090c14';
+          ctx.font = 'bold 10px monospace';
+          ctx.fillText(ef.text, Math.round(ef.x - 16) + 1, Math.round(ef.y) + 1);
+          ctx.fillStyle = ef.color;
+          ctx.fillText(ef.text, Math.round(ef.x - 16), Math.round(ef.y));
+        }
+      });
+
+      ctx.restore();
+    }
+  }
+
+  ACGame.TacticalGridCombat = TacticalGridCombat;
+})();
