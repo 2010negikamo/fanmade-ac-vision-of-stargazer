@@ -160,6 +160,9 @@
       this.assaultBuffTurns = 0;
       this.rlfBuffTurns = 0;
       this.allmindBuffTurns = 0;
+      this.coralStormTurns = 0;
+      this.activeTelegraph = null; // { bossUid, bossName, tiles: [{x,y}], label }
+      this.reinforcementTriggered = false;
       this.playerFaction = missionConfig.playerFaction || 'arquebus';
       this.operatorAtkMult = missionConfig.operatorAtkMult || 1.0;
       this.doctorApMult = missionConfig.doctorApMult || 1.0;
@@ -255,9 +258,13 @@
     }
 
     createUnit(data, side, x, y, idx) {
+      const eff = side === 'ally' && ACGame.getUnitEffectiveStats ? ACGame.getUnitEffectiveStats(data) : null;
       const apScale = side === 'ally' ? (this.doctorApMult || 1.0) : 1.0;
-      const maxAp = Math.round((data.ap || 500) * apScale);
-      const curAp = data.currentAp !== undefined ? Math.min(maxAp, Math.round(data.currentAp * apScale)) : maxAp;
+      const rawBaseAp = data.ap || 500;
+      const effBaseAp = eff ? eff.ap : rawBaseAp;
+      const maxAp = Math.round(effBaseAp * apScale);
+      const apRatio = data.currentAp !== undefined ? Math.min(1, data.currentAp / Math.max(1, rawBaseAp)) : 1;
+      const curAp = Math.max(1, Math.min(maxAp, Math.round(maxAp * apRatio)));
       const pos = this.tileCenter(x, y);
       return {
         uid: data.uid || `${side}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
@@ -270,18 +277,19 @@
         x, y,
         drawX: pos.cx, drawY: pos.cy,
         ap: curAp, maxAp,
-        atk: data.atk || 120,
-        def: data.def || 20,
-        move: data.move || 3,
-        range: data.range || 2,
-        vision: data.vision || 3,
+        atk: eff ? eff.atk : (data.atk || 120),
+        def: eff ? eff.def : (data.def || 20),
+        move: eff ? eff.move : (data.move || 3),
+        range: eff ? eff.range : (data.range || 2),
+        vision: eff ? eff.vision : (data.vision || 3),
         weaponType: data.weaponType || 'kinetic',
-        shield: data.shieldMax || 0,
-        shieldMax: data.shieldMax || 0,
+        shield: eff ? eff.shieldMax : (data.shieldMax || 0),
+        shieldMax: eff ? eff.shieldMax : (data.shieldMax || 0),
+        cdReduce: eff ? (eff.cdReduce || 0) : 0,
         coralBarrier: !!data.coralBarrier,
         frontArmor: !!data.frontArmor,
         stealth: !!data.stealth,
-        reconBonus: !!data.reconBonus,
+        reconBonus: eff ? !!eff.reconBonus : !!data.reconBonus,
         isBoss: !!data.isBoss,
         isFinalBoss: !!data.isFinalBoss,
         phase2Triggered: false,
@@ -412,9 +420,10 @@
               break;
             }
           } else {
-            // Standard enemies are visible within long sensor range (or LoS)
-            const vis = Math.max(a.vision + 3, 6);
-            if (dist <= vis || this.hasLineOfSight(a.x, a.y, e.x, e.y)) {
+            // Standard enemies are visible within long sensor range (or LoS; Red Storm reduces long-range sight slightly)
+            const stormPen = this.coralStormTurns > 0 ? 2 : 0;
+            const vis = Math.max(3, Math.max(a.vision + 3, 6) - stormPen);
+            if (dist <= vis || (this.coralStormTurns === 0 && this.hasLineOfSight(a.x, a.y, e.x, e.y))) {
               visible = true;
               break;
             }
@@ -612,6 +621,7 @@
       if (attacker.side === 'ally' && this.assaultBuffTurns > 0) atk *= 1.35;
       if (attacker.side === 'ally' && this.rlfBuffTurns > 0) atk *= 1.25;
       if (attacker.side === 'ally' && this.allmindBuffTurns > 0) atk *= 1.25;
+      if (this.coralStormTurns > 0) atk *= 1.15;
       if (sk && sk.mult) atk *= sk.mult;
 
       // Linked Fire bonus for Arquebus MT / G6 Red / Index Dunham
@@ -720,7 +730,7 @@
 
       this.pushFeed(`${attacker.name}: ${isSkill ? `固有スキル【${sk.name}】` : '通常攻撃'} を実行！`);
 
-      if (isSkill) attacker.skillCd = sk.cd;
+      if (isSkill) attacker.skillCd = Math.max(1, sk.cd - (attacker.cdReduce || 0));
 
       // Double Action skill (Freud / Ortus / Kate / HAL 826 / ECHO / SOL-AM)!
       if (isSkill && sk.type === 'double_strike') {
@@ -767,7 +777,7 @@
         }
       });
       this.scanBuffTurns = 2;
-      u.skillCd = u.skill.cd;
+      u.skillCd = Math.max(1, u.skill.cd - (u.cdReduce || 0));
       u.acted = true;
       this.addFloatText(u.x, u.y, 'SCAN BUFF!', '#48e5ff');
       this.pushFeed(`${u.name}: 【${u.skill.name}】発動！ステルス看破＆全味方の威力+25%！`);
@@ -1026,6 +1036,35 @@
 
     async runEnemyPhaseAsync() {
       try {
+        // 1. Resolve pending Boss Telegraphed Super-Attack (if Boss survived & was not staggered!)
+        if (this.activeTelegraph) {
+          const tg = this.activeTelegraph;
+          this.activeTelegraph = null;
+          const boss = this.units.find((u) => u.uid === tg.bossUid && u.alive);
+          if (boss && !boss.staggered) {
+            this.showBanner(`WARNING // ${tg.label} 発射！`, 1.7);
+            this.pushFeed(`${boss.name} の予告攻撃【${tg.label}】が着弾！`);
+            this.shakeTimer = 24;
+            ACGame.audio.coralBeam();
+            const from = this.tileCenter(boss.x, boss.y);
+            tg.tiles.forEach((pt) => {
+              const tc = this.tileCenter(pt.x, pt.y);
+              this.effects.push({ type: 'beam', x1: from.cx, y1: from.cy, x2: tc.cx, y2: tc.cy, color: '#ff334b', life: 22 });
+              this.effects.push({ type: 'burst', x: tc.cx, y: tc.cy, color: '#ff475e', life: 18 });
+              const victim = this.getUnitAt(pt.x, pt.y);
+              if (victim && victim.side === 'ally') {
+                const dmg = victim.guarding ? 215 : 330;
+                this.applyDamage(victim, dmg, 65, 1.2);
+              }
+            });
+            this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
+            if (this.checkBattleEnd()) return;
+            await this.sleep(520);
+          } else {
+            this.pushFeed(`阻止成功！${tg.bossName} の予告チャージ攻撃を中断させた！`);
+          }
+        }
+
         const enemies = this.units.filter((u) => u.side === 'enemy' && u.alive);
 
         for (const e of enemies) {
@@ -1171,6 +1210,89 @@
       if (this.assaultBuffTurns > 0) this.assaultBuffTurns--;
       if (this.rlfBuffTurns > 0) this.rlfBuffTurns--;
       if (this.allmindBuffTurns > 0) this.allmindBuffTurns--;
+      if (this.coralStormTurns > 0) {
+        this.coralStormTurns--;
+        if (this.coralStormTurns === 0) {
+          this.pushFeed('環境変化：局地コーラル嵐「レッド・ストーム」が収束した。');
+        }
+      }
+
+      // Dynamic Environment 1: Local Coral Storm ("Red Storm") on frontier/coral terrains at Turn 3!
+      const stormTerrains = ['watchpoint', 'coral_city', 'final_plant', 'ocean', 'ice', 'desert'];
+      if (this.turn === 3 && stormTerrains.includes(this.terrainKey)) {
+        this.coralStormTurns = 2;
+        this.showBanner('RED STORM // 局地コーラル嵐発生（全機火力+15% / 視界低下）', 2.2);
+        this.pushFeed('環境変化：局地コーラル嵐「レッド・ストーム」発生！2ターン全機攻撃力+15%＆遠距離視界低下！');
+        ACGame.audio.coralBeam();
+      }
+
+      // Dynamic Environment 2: Enemy Reinforcement Drop on Boss battles at Turn 3!
+      const livingBoss = this.units.find((u) => u.side === 'enemy' && u.alive && u.isBoss);
+      const enemyAliveCnt = this.units.filter((u) => u.side === 'enemy' && u.alive).length;
+      if (livingBoss && !this.reinforcementTriggered && this.turn === 3 && enemyAliveCnt <= 5) {
+        this.reinforcementTriggered = true;
+        const dropSpots = this.findOpenSpawns(7, 8, 9).filter((sp) => !this.getUnitAt(sp.x, sp.y));
+        const reinfId =
+          livingBoss.factionPal === 'pca'
+            ? 'pca_lc'
+            : livingBoss.factionPal === 'balam' || livingBoss.factionPal === 'pal_michigan' || livingBoss.factionPal === 'pal_volta'
+              ? 'balam_mt'
+              : livingBoss.factionPal === 'arquebus' || livingBoss.factionPal === 'pal_snail'
+                ? 'enemy_arq_mt'
+                : livingBoss.factionPal === 'institute' || livingBoss.factionPal === 'allmind'
+                  ? 'ghost_unit'
+                  : 'rlf_mt';
+        const reinfTpl = ACGame.UNIT_TEMPLATES[reinfId];
+        if (reinfTpl && dropSpots.length > 0) {
+          const spawnCnt = Math.min(dropSpots.length, livingBoss.isFinalBoss ? 2 : 1);
+          for (let i = 0; i < spawnCnt; i++) {
+            const sp = dropSpots[i];
+            const nu = this.createUnit(Object.assign({}, reinfTpl), 'enemy', sp.x, sp.y, 70 + i);
+            this.units.push(nu);
+            const tc = this.tileCenter(sp.x, sp.y);
+            this.effects.push({ type: 'burst', x: tc.cx, y: tc.cy, color: '#48e5ff', life: 24 });
+            this.addFloatText(sp.x, sp.y, '増援降下!', '#ffaa44');
+          }
+          this.pushFeed(`警告：敵増援（${reinfTpl.name}×${spawnCnt}）が東側エリアへ降下！`);
+          ACGame.audio.alert();
+        }
+      }
+
+      // Dynamic Environment 3: Boss Telegraph Charge on Even Turns (Player can dodge OR stagger Boss to cancel!)
+      if (livingBoss && !livingBoss.staggered && this.turn % 2 === 0) {
+        const aliveAllies = this.units.filter((a) => a.side === 'ally' && a.alive && !a.escaped);
+        if (aliveAllies.length > 0) {
+          const aim = aliveAllies[Math.floor(Math.random() * aliveAllies.length)];
+          const tiles = [];
+          const useLine = (this.turn % 4 === 0);
+          if (useLine) {
+            for (let x = 0; x < GRID_N; x++) {
+              if (this.grid[aim.y][x] !== 'W') tiles.push({ x, y: aim.y });
+            }
+          } else {
+            for (let dy = -1; dy <= 1; dy++) {
+              for (let dx = -1; dx <= 1; dx++) {
+                if (Math.abs(dx) + Math.abs(dy) <= 1) {
+                  const tx = aim.x + dx, ty = aim.y + dy;
+                  if (tx >= 0 && tx < GRID_N && ty >= 0 && ty < GRID_N && this.grid[ty][tx] !== 'W') {
+                    tiles.push({ x: tx, y: ty });
+                  }
+                }
+              }
+            }
+          }
+          if (tiles.length > 0) {
+            const label = livingBoss.bossSkill || (useLine ? '極太高出力レーザー照射' : '高火力集中砲撃');
+            this.activeTelegraph = {
+              bossUid: livingBoss.uid,
+              bossName: livingBoss.name,
+              tiles,
+              label
+            };
+            this.pushFeed(`⚠ 着弾予告：${livingBoss.name} が【${label}】をチャージ開始！赤枠から退避するかスタッガーで阻止せよ！`);
+          }
+        }
+      }
 
       this.units.forEach((u) => {
         if (!u.alive || u.escaped) return;
@@ -1300,6 +1422,9 @@
       const coord = `${String.fromCharCode(65 + x)}${y + 1}`;
 
       let txt = `[${coord}] ${tInfo.name} — ${tInfo.desc}`;
+      if (this.activeTelegraph && this.activeTelegraph.tiles.some((pt) => pt.x === x && pt.y === y)) {
+        txt = `⚠ 次ターン着弾予告（${this.activeTelegraph.label}）！このマスから離れるかボスをスタッガーで阻止！`;
+      }
       if (occ && (occ.side === 'ally' || occ.spotted)) {
         txt = `[${coord}] ${occ.name} (AP:${occ.ap}/${occ.maxAp}${occ.shield > 0 ? ` PA:${occ.shield}` : ''}) | ${tInfo.name}`;
         // Damage preview if player is aiming!
@@ -1420,7 +1545,25 @@
           ctx.strokeStyle = 'rgba(164, 194, 244, 0.14)';
           ctx.strokeRect(px + 0.5, py + 0.5, TILE_SIZE - 1, TILE_SIZE - 1);
 
-          // Highlights for Move / Attack / Skill / ORC
+          // 1b. Draw Boss Telegraph Danger Zones (Pulsing Crimson Warning Overlay!)
+      if (this.activeTelegraph) {
+        const pulse = 0.28 + 0.18 * Math.sin(this.tick * 0.22);
+        this.activeTelegraph.tiles.forEach((pt) => {
+          const px = BOARD_X + pt.x * TILE_SIZE;
+          const py = BOARD_Y + pt.y * TILE_SIZE;
+          ctx.fillStyle = `rgba(255, 45, 75, ${pulse})`;
+          ctx.fillRect(px + 1, py + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+          ctx.strokeStyle = '#ff475e';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+          ctx.lineWidth = 1;
+          ctx.fillStyle = '#ffe28a';
+          ctx.font = 'bold 8px monospace';
+          ctx.fillText('WARN', px + 6, py + 11);
+        });
+      }
+
+      // Highlights for Move / Attack / Skill / ORC
           const key = `${x},${y}`;
           if (this.reachableMap.has(key)) {
             ctx.fillStyle = 'rgba(72, 229, 255, 0.24)';
@@ -1634,6 +1777,18 @@
           ctx.fillText(ef.text, Math.round(ef.x - 16), Math.round(ef.y));
         }
       });
+
+      // 4. Local Coral Storm ("Red Storm") drifting crimson dust overlay
+      if (this.coralStormTurns > 0) {
+        ctx.fillStyle = 'rgba(255, 48, 76, 0.08)';
+        ctx.fillRect(BOARD_X, BOARD_Y, GRID_N * TILE_SIZE, GRID_N * TILE_SIZE);
+        for (let i = 0; i < 36; i++) {
+          const sx = BOARD_X + ((i * 53 + this.tick * (2 + (i % 3))) % (GRID_N * TILE_SIZE));
+          const sy = BOARD_Y + ((i * 37 + Math.floor(this.tick * 0.8)) % (GRID_N * TILE_SIZE));
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 92, 114, 0.72)' : 'rgba(255, 196, 120, 0.55)';
+          ctx.fillRect(sx, sy, 3, 2);
+        }
+      }
 
       ctx.restore();
     }

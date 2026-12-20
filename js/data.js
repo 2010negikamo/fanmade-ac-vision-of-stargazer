@@ -7,7 +7,7 @@
 (function () {
   const ACGame = (window.ACGame = window.ACGame || {});
 
-  ACGame.VERSION = '1.5.0';
+  ACGame.VERSION = '2.0.0';
 
   ACGame.FACTION_INFO = {
     arquebus: { name: 'アーキバス', color: '#48e5ff', accent: '#f0c24b' },
@@ -390,6 +390,123 @@
       '.W..C..W.',
       '..H...H..'
     ]
+  };
+
+  // AC Assembly / Tactical Upgrade Parts (Up to 2 modules per non-merc unit — 100% Save-Safe!)
+  ACGame.AC_PARTS = [
+    {
+      id: 'part_booster',
+      maker: 'SCHNEIDER',
+      name: 'ALULA/21E 高推力ブースター',
+      costCoam: 18000,
+      costSup: 8,
+      effectText: '移動力 +1（最大6）',
+      apply(stats) {
+        stats.move = Math.min(6, stats.move + 1);
+      }
+    },
+    {
+      id: 'part_fcs',
+      maker: 'FURLONG',
+      name: 'VE-21B 長距離精密FCS',
+      costCoam: 22000,
+      costSup: 10,
+      effectText: '射程 +1（最大6）＆ 索敵視界 +1',
+      apply(stats) {
+        stats.range = Math.min(6, stats.range + 1);
+        stats.vision = Math.min(7, stats.vision + 1);
+      }
+    },
+    {
+      id: 'part_pa',
+      maker: 'TAKIGAWA',
+      name: 'VP-61PB 追加パルスアーマー',
+      costCoam: 20000,
+      costSup: 9,
+      effectText: '最大パルスアーマー(PA) +280',
+      apply(stats) {
+        stats.shieldMax += 280;
+      }
+    },
+    {
+      id: 'part_armor',
+      maker: 'DAFENG',
+      name: 'TIAN-QIANG 重装甲フレーム補強',
+      costCoam: 24000,
+      costSup: 12,
+      effectText: '最大AP +25% ＆ 防御力 +8',
+      apply(stats) {
+        stats.ap = Math.round(stats.ap * 1.25);
+        stats.def += 8;
+      }
+    },
+    {
+      id: 'part_gen',
+      maker: 'INSTITUTE',
+      name: 'IB-C03G コーラルジェネレーター',
+      costCoam: 34000,
+      costSup: 16,
+      effectText: '攻撃力 +18% ＆ 固有スキルCD -1（下限1）',
+      apply(stats) {
+        stats.atk = Math.round(stats.atk * 1.18);
+        stats.cdReduce = (stats.cdReduce || 0) + 1;
+      }
+    },
+    {
+      id: 'part_sensor',
+      maker: 'BAWS',
+      name: 'KASUAR 広域光学スキャナー',
+      costCoam: 16000,
+      costSup: 6,
+      effectText: 'ステルス看破強化 ＆ 攻撃+8% ＆ 防御+5',
+      apply(stats) {
+        stats.reconBonus = true;
+        stats.atk = Math.round(stats.atk * 1.08);
+        stats.def += 5;
+      }
+    }
+  ];
+
+  // Pure non-destructive effective stat calculator (ensures old & new saves stay 100% compatible!)
+  ACGame.getUnitEffectiveStats = function (u) {
+    const baseAp = u.ap || 500;
+    const stats = {
+      ap: baseAp,
+      atk: u.atk || 120,
+      def: u.def !== undefined ? u.def : 20,
+      move: u.move || 3,
+      range: u.range || 2,
+      vision: u.vision || 3,
+      shieldMax: u.shieldMax || 0,
+      reconBonus: !!u.reconBonus,
+      cdReduce: 0,
+      power: u.power || 25
+    };
+    const mods = Array.isArray(u.mods) ? u.mods : [];
+    mods.forEach((pid) => {
+      const pDef = ACGame.AC_PARTS.find((x) => x.id === pid);
+      if (pDef) {
+        pDef.apply(stats);
+        stats.power += 5;
+      }
+    });
+    return stats;
+  };
+
+  // Spoiler-free hints for Ending Collection Gallery (12 Endings)
+  ACGame.ENDING_HINTS = {
+    corp_victory: 'アーキバス・コーポレーションで軌道最終決戦を制する',
+    balam_victory: 'ベイラム・インダストリーで軌道最終決戦を制する',
+    rlf_victory: 'ルビコン解放戦線で軌道最終決戦を制する',
+    pca_victory: '惑星封鎖機構（PCA）で軌道最終決戦を制する',
+    allmind_release: 'オールマインドで軌道最終決戦を制する',
+    overseer_victory: '企業ルートで特定の秘密の選択を重ねて最終決戦へ至る',
+    allmind_victory: '他勢力ルートで謎のAIの計画へ深く踏み込んで最終決戦へ至る',
+    corp_defeat: '企業ルート（アーキバス／ベイラム）で敗北条件に達する',
+    rlf_defeat_early: 'ルビコン解放戦線ルートの中盤までに敗北条件に達する',
+    rlf_defeat_late: 'ルビコン解放戦線ルートの終盤（240日以降）に敗北条件に達する',
+    pca_defeat: '惑星封鎖機構（PCA）ルートで敗北条件に達する',
+    allmind_defeat: 'オールマインドルートで敗北条件に達する'
   };
 
   // Personnel / Staff Units (Non-Mecha Corporate Assets — 12 Distinct Roles!)

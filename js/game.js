@@ -11,6 +11,7 @@
   const ACGame = (window.ACGame = window.ACGame || {});
   const SAVE_KEY = 'ac_vos_multi_v6';
   const SETTINGS_KEY = 'ac_vos_settings_v1';
+  const GALLERY_KEY = 'ac_vos_gallery_v1';
   const DEFAULT_SETTINGS = {
     sfxEnabled: true,
     bgmEnabled: true,
@@ -90,6 +91,7 @@
       expendable: false,
       garrisonNodeId: extra.garrisonNodeId || null,
       upkeep: extra.upkeep !== undefined ? extra.upkeep : (tpl.upkeep || 1200),
+      mods: Array.isArray(extra.mods) ? extra.mods.slice() : [],
       destroyed: false
     };
     state.roster.push(unit);
@@ -152,6 +154,52 @@
       ACGame.sprites.renderPortrait(document.getElementById('lore-portrait-coral'), 'coral', 'institute');
 
       document.getElementById('btn-continue').disabled = !localStorage.getItem(SAVE_KEY);
+      this.updateTitleEndingProgress();
+
+      // Ending Collection & Unit Pixel Gallery Modal
+      const openGallery = (tabKey = 'endings') => {
+        document.querySelectorAll('.gal-tab-btn').forEach((b) => {
+          b.classList.toggle('active', b.dataset.gal === tabKey);
+        });
+        document.querySelectorAll('.gal-pane').forEach((p) => {
+          p.classList.toggle('active', p.id === 'gal-pane-' + tabKey);
+        });
+        if (tabKey === 'endings') this.renderGalleryEndings();
+        else this.renderGalleryUnits(this.galleryUnitFilter || 'all');
+        document.getElementById('modal-gallery').classList.remove('hidden');
+      };
+      document.getElementById('btn-gallery').addEventListener('click', () => {
+        ACGame.audio.click();
+        openGallery('endings');
+      });
+      document.getElementById('btn-close-gallery').addEventListener('click', () => {
+        ACGame.audio.click();
+        document.getElementById('modal-gallery').classList.add('hidden');
+      });
+      document.querySelectorAll('.gal-tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          ACGame.audio.click();
+          openGallery(btn.dataset.gal);
+        });
+      });
+      document.querySelectorAll('.gal-filter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          ACGame.audio.click();
+          this.galleryUnitFilter = btn.dataset.gfilter || 'all';
+          document.querySelectorAll('.gal-filter-btn').forEach((b) => {
+            b.classList.toggle('active', b === btn);
+            b.classList.toggle('gold-outline', b === btn);
+          });
+          this.renderGalleryUnits(this.galleryUnitFilter);
+        });
+      });
+
+      // AC Assemble (Parts Customization) Modal
+      document.getElementById('btn-close-assemble').addEventListener('click', () => {
+        ACGame.audio.click();
+        document.getElementById('modal-assemble').classList.add('hidden');
+        this.renderStrategyUI();
+      });
 
       // Startup Fan-Made Disclaimer Modal
       document.getElementById('btn-disclaimer-accept').addEventListener('click', () => {
@@ -590,7 +638,7 @@
       // SPACE key pauses/resumes Strategy Clock; ESC closes optional modals
       window.addEventListener('keydown', (e) => {
         if (e.code === 'Escape') {
-          const closable = ['modal-settings', 'modal-lore', 'modal-manual', 'modal-deploy', 'modal-garrison'];
+          const closable = ['modal-settings', 'modal-gallery', 'modal-assemble', 'modal-lore', 'modal-manual', 'modal-deploy', 'modal-garrison'];
           for (const id of closable) {
             const el = document.getElementById(id);
             if (el && !el.classList.contains('hidden')) {
@@ -704,7 +752,7 @@
     }
 
     isModalOpen() {
-      return ['modal-deploy', 'modal-event', 'modal-result', 'modal-manual', 'modal-garrison', 'modal-intro', 'modal-lore', 'modal-settings', 'modal-disclaimer'].some(
+      return ['modal-deploy', 'modal-event', 'modal-result', 'modal-manual', 'modal-garrison', 'modal-intro', 'modal-lore', 'modal-settings', 'modal-disclaimer', 'modal-assemble', 'modal-gallery'].some(
         (id) => !document.getElementById(id).classList.contains('hidden')
       );
     }
@@ -772,6 +820,7 @@
       document.getElementById('screen-' + name).classList.add('active');
       if (name === 'title') {
         document.getElementById('btn-continue').disabled = !localStorage.getItem(SAVE_KEY);
+        this.updateTitleEndingProgress();
         ACGame.audio.playBgm('title');
       } else if (name === 'faction-select') {
         ACGame.audio.playBgm('title');
@@ -880,6 +929,20 @@
         return 'allmind_defeat';
       }
       return 'corp_defeat';
+    }
+
+    createInitialDiplomacy(pf = 'arquebus') {
+      const rivals = ['arquebus', 'balam', 'rlf', 'pca', 'rad'].filter((k) => k !== pf);
+      const map = {};
+      rivals.forEach((k) => {
+        let rel = -15;
+        if (k === 'rad') rel = 5;
+        else if (k === 'pca') rel = -25;
+        else if (pf === 'allmind') rel = -10;
+        else if ((pf === 'arquebus' && k === 'balam') || (pf === 'balam' && k === 'arquebus')) rel = -20;
+        map[k] = { rel, truceDays: 0 };
+      });
+      return map;
     }
 
     createInitialState(factionId = 'arquebus') {
@@ -1026,6 +1089,7 @@
         hidden: { overseer: 0, rustyBond: 0, allmind: 0, ruthless: 0 },
         interceptedPlots: [],
         activeRaid: null,
+        diplomacy: this.createInitialDiplomacy(factionId),
         logs: [],
         latestSitrep: isBalam
           ? '【ベイラム司令部】G1ミシガン率いるレッドガン部隊がベリウス南東岸へ展開！時間経過と共に戦況が動きます。'
@@ -1174,12 +1238,16 @@
       if (!this.state.mercPool) this.state.mercPool = [];
 
       (this.state.roster || []).forEach((u) => {
+        if (!Array.isArray(u.mods)) u.mods = [];
         if (!u.isMerc && u.templateId && ACGame.UNIT_TEMPLATES[u.templateId]) {
           const tpl = ACGame.UNIT_TEMPLATES[u.templateId];
           if (tpl.skill) u.skill = Object.assign({}, tpl.skill);
         }
       });
       const pfLoad = this.state.playerFaction || 'arquebus';
+      if (!this.state.diplomacy || typeof this.state.diplomacy !== 'object') {
+        this.state.diplomacy = this.createInitialDiplomacy(pfLoad);
+      }
       (this.state.nodes || []).forEach((n) => {
         if (n.owner !== pfLoad && !n.isFinalNode && (!n.enemies || n.enemies.length === 0)) {
           n.enemies = this.buildOccupyingEnemies(n.owner, this.state.day || 0);
@@ -1227,7 +1295,8 @@
         return;
       }
       try {
-        const code = encodeSaveCode(st);
+        const exportPayload = Object.assign({}, st, { _unlockedEndings: this.getUnlockedEndings() });
+        const code = encodeSaveCode(exportPayload);
         const ta = document.getElementById('save-code-textarea');
         ta.value = code;
         ta.focus();
@@ -1260,7 +1329,8 @@
         return;
       }
       try {
-        const code = encodeSaveCode(st);
+        const exportPayload = Object.assign({}, st, { _unlockedEndings: this.getUnlockedEndings() });
+        const code = encodeSaveCode(exportPayload);
         document.getElementById('save-code-textarea').value = code;
         const d = new Date();
         const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
@@ -1286,8 +1356,13 @@
     importSaveFromText(rawText) {
       try {
         const parsed = decodeSaveCode(rawText);
+        if (Array.isArray(parsed._unlockedEndings)) {
+          parsed._unlockedEndings.forEach((eid) => this.recordEndingUnlock(eid));
+          delete parsed._unlockedEndings;
+        }
         this.hydrateLoadedState(parsed);
         this.saveCampaign();
+        this.updateTitleEndingProgress();
         document.getElementById('btn-continue').disabled = false;
         document.getElementById('modal-settings').classList.add('hidden');
         document.getElementById('modal-disclaimer').classList.add('hidden');
@@ -1311,10 +1386,383 @@
       if (this.state.logs.length > 50) this.state.logs.pop();
     }
 
+    // ========== ENDING COLLECTION & PIXEL UNIT GALLERY ==========
+    getUnlockedEndings() {
+      try {
+        const raw = localStorage.getItem(GALLERY_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(arr)) return arr.filter((id) => !!ACGame.ENDINGS[id]);
+      } catch (e) {}
+      return [];
+    }
+
+    recordEndingUnlock(endingId) {
+      if (!endingId || !ACGame.ENDINGS[endingId]) return;
+      const list = this.getUnlockedEndings();
+      if (!list.includes(endingId)) {
+        list.push(endingId);
+        try {
+          localStorage.setItem(GALLERY_KEY, JSON.stringify(list));
+        } catch (e) {}
+      }
+      this.updateTitleEndingProgress();
+    }
+
+    updateTitleEndingProgress() {
+      const unlocked = this.getUnlockedEndings();
+      const total = Object.keys(ACGame.ENDINGS).length;
+      const titleSub = document.getElementById('title-ending-progress');
+      if (titleSub) titleSub.textContent = `ED図鑑(${unlocked.length}/${total})＆機体一覧`;
+      const galCnt = document.getElementById('gal-ed-count');
+      if (galCnt) galCnt.textContent = `${unlocked.length}/${total}`;
+    }
+
+    renderGalleryEndings() {
+      const box = document.getElementById('gallery-endings-list');
+      if (!box) return;
+      const unlocked = new Set(this.getUnlockedEndings());
+      const keys = Object.keys(ACGame.ENDINGS);
+      this.updateTitleEndingProgress();
+      box.innerHTML = '';
+
+      keys.forEach((eid, idx) => {
+        const ed = ACGame.ENDINGS[eid];
+        const isOpen = unlocked.has(eid);
+        const card = document.createElement('div');
+        card.className = `ed-card ${isOpen ? '' : 'locked'}`;
+        const hint = (ACGame.ENDING_HINTS && ACGame.ENDING_HINTS[eid]) || '特定の条件で到達するエンディング';
+        card.innerHTML = `
+          <div class="ed-card-head">
+            <span class="ed-card-faction">${isOpen ? ed.code : `ENDING #${String(idx + 1).padStart(2, '0')} // CLASSIFIED`}</span>
+            <span class="ed-card-badge">${isOpen ? '回収済' : '未回収'}</span>
+          </div>
+          <div class="ed-card-title">${isOpen ? ed.title : '？？？ [暗号化アーカイブ]'}</div>
+          <div class="ed-card-body">${isOpen ? ed.text.replace(/\n/g, '<br>') : `到達ヒント：${hint}`}</div>
+        `;
+        box.appendChild(card);
+      });
+    }
+
+    classifyGalleryUnit(u) {
+      const id = u.id || '';
+      if (u.isNamedMerc) return 'boss';
+      if (u.ownerFaction === 'arquebus' || id.startsWith('vesper_') || id.startsWith('arq_') || id.startsWith('schneider') || id.startsWith('enemy_arq') || ['enemy_rusty', 'enemy_snail', 'enemy_pater', 'enemy_swinburne', 'enemy_maeterlinck', 'enemy_hawkins', 'enemy_okeeffe', 'boss_freud_enemy', 'boss_snail_final'].includes(id)) {
+        return 'arquebus';
+      }
+      if (u.ownerFaction === 'balam' || id.startsWith('balam_') || id.startsWith('redgun_') || id === 'dafeng_quad') {
+        return 'balam';
+      }
+      if (u.ownerFaction === 'rlf' || id.startsWith('rlf_') || ['baws_quad', 'index_dunham', 'little_ziyi', 'dolmayan', 'juggernaut', 'boss_rusty_ortus'].includes(id)) {
+        return 'rlf';
+      }
+      if (u.ownerFaction === 'pca' || id.startsWith('pca_') || ['ekdromoi', 'cataphract', 'balteus'].includes(id)) {
+        return 'pca';
+      }
+      if (u.ownerFaction === 'allmind' || id.startsWith('am_') || ['ghost_unit', 'boss_allmind_final'].includes(id)) {
+        return 'allmind';
+      }
+      return 'boss';
+    }
+
+    renderGalleryUnits(filter = 'all') {
+      const box = document.getElementById('gallery-units-list');
+      if (!box) return;
+      box.innerHTML = '';
+
+      const seenNames = new Set();
+      const entries = [];
+      Object.values(ACGame.UNIT_TEMPLATES).forEach((tpl) => {
+        if (!tpl || !tpl.sprite) return;
+        const normName = tpl.name.replace(/\s*\(敵\)$/, '');
+        if (seenNames.has(normName)) return;
+        seenNames.add(normName);
+        entries.push(tpl);
+      });
+      (ACGame.NAMED_MERCS || []).forEach((nm) => {
+        if (seenNames.has(nm.name)) return;
+        seenNames.add(nm.name);
+        entries.push(Object.assign({ isNamedMerc: true, role: `独立傭兵 RANK ${nm.rank}` }, nm));
+      });
+
+      const filtered = entries
+        .filter((u) => {
+          if (filter === 'all') return true;
+          if (filter === 'boss') return !!(u.isBoss || u.isIrregular || u.isNamedMerc || this.classifyGalleryUnit(u) === 'boss');
+          return this.classifyGalleryUnit(u) === filter;
+        })
+        .sort((a, b) => (b.power || 0) - (a.power || 0));
+
+      filtered.forEach((u) => {
+        const card = document.createElement('div');
+        card.className = `gal-unit-card ${u.isBoss ? 'is-boss' : ''}`;
+        const skTxt = u.skill ? `固有: ${u.skill.name}` : (u.gimmickHint || '標準戦術装備');
+        card.innerHTML = `
+          <canvas width="52" height="52"></canvas>
+          <div class="gal-unit-info">
+            <div class="gal-unit-top">
+              <div class="gal-unit-name">${u.name}${u.isBoss ? ' <span class="badge coral">BOSS</span>' : ''}</div>
+              <div class="gal-unit-power">POWER ${u.power || 0}</div>
+            </div>
+            <div class="gal-unit-stats">AP:${u.ap} / 攻:${u.atk} / 防:${u.def || 0} / 移:${u.move || 3} / 射:${u.range || 2}</div>
+            <div class="gal-unit-desc">${skTxt}</div>
+          </div>
+        `;
+        ACGame.sprites.renderUnitIcon(card.querySelector('canvas'), u.sprite, u.factionPal || 'arquebus');
+        box.appendChild(card);
+      });
+    }
+
+    // ========== AC ASSEMBLE (PARTS CUSTOMIZATION — MAX 2 MODS) ==========
+    openAssembleModal(rosterUid) {
+      const u = this.state && this.state.roster.find((x) => x.rosterUid === rosterUid);
+      if (!u || u.destroyed || u.isMerc) return;
+      this.setGameSpeed(0);
+      this.assembleUnitUid = rosterUid;
+      this.renderAssembleModal();
+      document.getElementById('modal-assemble').classList.remove('hidden');
+      ACGame.audio.click();
+    }
+
+    renderAssembleModal() {
+      if (!this.state || !this.assembleUnitUid) return;
+      const u = this.state.roster.find((x) => x.rosterUid === this.assembleUnitUid);
+      if (!u) return;
+      if (!Array.isArray(u.mods)) u.mods = [];
+      const eff = ACGame.getUnitEffectiveStats(u);
+
+      document.getElementById('assemble-modal-title').textContent = `GARAGE // ACパーツ換装 — ${u.name}`;
+      ACGame.sprites.renderUnitIcon(document.getElementById('assemble-unit-canvas'), u.sprite, u.factionPal);
+      document.getElementById('assemble-unit-name').textContent = `${u.name}（${u.role}）`;
+      document.getElementById('assemble-unit-stats').innerHTML =
+        `戦力:<strong class="gold">${eff.power}</strong> | AP:<strong class="cyan">${eff.ap}</strong> | 攻:<strong>${eff.atk}</strong> | 防:<strong>${eff.def}</strong> | 移:<strong>${eff.move}</strong> | 射:<strong>${eff.range}</strong> | PA:<strong>${eff.shieldMax}</strong>${eff.cdReduce ? ` | <span class="gold">CD-${eff.cdReduce}</span>` : ''}`;
+
+      const instRow = document.getElementById('assemble-installed-row');
+      instRow.innerHTML = '';
+      for (let i = 0; i < 2; i++) {
+        const pid = u.mods[i];
+        if (pid) {
+          const pDef = ACGame.AC_PARTS.find((p) => p.id === pid);
+          const chip = document.createElement('span');
+          chip.className = 'mod-chip';
+          chip.innerHTML = `<span>SLOT ${i + 1}: ${pDef ? pDef.name : pid}</span><button class="ac-btn mini danger" style="padding:1px 5px;font-size:10px;">外す</button>`;
+          chip.querySelector('button').addEventListener('click', () => this.removePart(u.rosterUid, pid));
+          instRow.appendChild(chip);
+        } else {
+          const empty = document.createElement('span');
+          empty.className = 'mod-chip-empty';
+          empty.textContent = `SLOT ${i + 1}: [空きスロット]`;
+          instRow.appendChild(empty);
+        }
+      }
+
+      const listEl = document.getElementById('assemble-parts-list');
+      listEl.innerHTML = '';
+      ACGame.AC_PARTS.forEach((p) => {
+        const installed = u.mods.includes(p.id);
+        const full = u.mods.length >= 2;
+        const canAfford = this.state.coam >= p.costCoam && this.state.supplies >= p.costSup;
+        const card = document.createElement('div');
+        card.className = `part-card ${installed ? 'installed' : ''}`;
+        card.innerHTML = `
+          <div>
+            <div class="part-head">
+              <span class="part-name">${p.name}</span>
+              <span class="part-maker">${p.maker}</span>
+            </div>
+            <div class="part-effect">${p.effectText}</div>
+          </div>
+          <div class="part-foot">
+            <span>${p.costCoam.toLocaleString()} COAM / 物資${p.costSup}</span>
+            ${
+              installed
+                ? `<button class="ac-btn mini danger">換装解除 (+${Math.round(p.costCoam * 0.5).toLocaleString()})</button>`
+                : `<button class="ac-btn mini gold-outline" ${full || !canAfford ? 'disabled' : ''}>${full ? '枠満杯(2/2)' : '装備する'}</button>`
+            }
+          </div>
+        `;
+        card.querySelector('button').addEventListener('click', () => {
+          if (installed) this.removePart(u.rosterUid, p.id);
+          else this.installPart(u.rosterUid, p.id);
+        });
+        listEl.appendChild(card);
+      });
+
+      document.getElementById('assemble-funds-note').textContent =
+        `保有資金: ${this.state.coam.toLocaleString()} COAM / 保有物資: ${this.state.supplies}（パーツ解除時は資金50%返還）`;
+    }
+
+    installPart(rosterUid, partId) {
+      const u = this.state && this.state.roster.find((x) => x.rosterUid === rosterUid);
+      const p = ACGame.AC_PARTS.find((x) => x.id === partId);
+      if (!u || !p || u.destroyed || u.isMerc) return;
+      if (!Array.isArray(u.mods)) u.mods = [];
+      if (u.mods.length >= 2 || u.mods.includes(partId)) {
+        ACGame.audio.alert();
+        return;
+      }
+      if (this.state.coam < p.costCoam || this.state.supplies < p.costSup) {
+        ACGame.audio.alert();
+        return;
+      }
+      this.state.coam -= p.costCoam;
+      this.state.supplies -= p.costSup;
+      u.mods.push(partId);
+      ACGame.audio.confirm();
+      this.addSitrep(`【ガレージ換装】${u.name}に「${p.name}」を搭載！→ 結果：${p.effectText}。`, 'gold');
+      this.renderAssembleModal();
+      this.renderStrategyUI();
+      this.saveCampaign();
+    }
+
+    removePart(rosterUid, partId) {
+      const u = this.state && this.state.roster.find((x) => x.rosterUid === rosterUid);
+      const p = ACGame.AC_PARTS.find((x) => x.id === partId);
+      if (!u || !Array.isArray(u.mods)) return;
+      const idx = u.mods.indexOf(partId);
+      if (idx < 0) return;
+      u.mods.splice(idx, 1);
+      const refund = p ? Math.round(p.costCoam * 0.5) : 0;
+      this.state.coam += refund;
+      ACGame.audio.click();
+      this.addSitrep(`【ガレージ換装】${u.name}から「${p ? p.name : partId}」を取り外した（売却返還 +${refund.toLocaleString()} COAM）。`, 'cyan');
+      this.renderAssembleModal();
+      this.renderStrategyUI();
+      this.saveCampaign();
+    }
+
+    // ========== DIPLOMACY & TEMPORARY CEASEFIRE SYSTEM ==========
+    tickDiplomacyTruces(days = 1) {
+      const diplo = this.state && this.state.diplomacy;
+      if (!diplo) return;
+      Object.keys(diplo).forEach((fk) => {
+        const entry = diplo[fk];
+        if (entry && entry.truceDays > 0) {
+          entry.truceDays = Math.max(0, entry.truceDays - days);
+          if (entry.truceDays === 0) {
+            const fName = (ACGame.FACTION_INFO[fk] || {}).name || fk;
+            this.addSitrep(`【外交・停戦満了】${fName}との一時停戦協定が期限を迎えました。→ 結果：同勢力からの襲撃・敵対行動が再開される可能性があります。`, 'warn');
+          }
+        }
+      });
+    }
+
+    negotiateTruce(fk) {
+      const s = this.state;
+      if (!s || !s.diplomacy || !s.diplomacy[fk]) return;
+      const entry = s.diplomacy[fk];
+      const cost = 18000;
+      if (entry.truceDays > 0 || entry.rel <= -85 || s.coam < cost) {
+        ACGame.audio.alert();
+        return;
+      }
+      s.coam -= cost;
+      entry.truceDays = 21;
+      entry.rel = Math.min(100, entry.rel + 18);
+      s.unrest = Math.max(0, s.unrest - 6);
+      const fName = (ACGame.FACTION_INFO[fk] || {}).name || fk;
+      ACGame.audio.confirm();
+      this.addSitrep(`【外交・一時停戦締結】${fName}と21日間の一時停戦協定を締結（交渉費 ${cost.toLocaleString()} COAM）。→ 結果：期間中は同勢力からの拠点襲撃が停止する！`, 'gold');
+      this.renderStrategyUI();
+      this.saveCampaign();
+    }
+
+    diplomaticExchange(fk) {
+      const s = this.state;
+      if (!s || !s.diplomacy || !s.diplomacy[fk]) return;
+      const entry = s.diplomacy[fk];
+      const cost = 12000;
+      if (s.coam < cost) {
+        ACGame.audio.alert();
+        return;
+      }
+      s.coam -= cost;
+      entry.rel = Math.min(100, entry.rel + 22);
+      s.unrest = Math.max(0, s.unrest - 8);
+      const fName = (ACGame.FACTION_INFO[fk] || {}).name || fk;
+      let bonusMsg = '警戒圧力が低下した。';
+      if (entry.rel >= 35) {
+        s.supplies += 12;
+        bonusMsg = '友好関係により物資交易ルートが開通し、物資+12を受領した！';
+      }
+      ACGame.audio.confirm();
+      this.addSitrep(`【外交・親善交渉】${fName}へ特使を派遣（関係値 ${entry.rel >= 0 ? '+' : ''}${entry.rel}）。→ 結果：${bonusMsg}`, 'intel');
+      this.renderStrategyUI();
+      this.saveCampaign();
+    }
+
+    breakTruceSurprise(fk) {
+      const s = this.state;
+      if (!s || !s.diplomacy || !s.diplomacy[fk]) return;
+      const entry = s.diplomacy[fk];
+      if (entry.truceDays <= 0) return;
+      entry.truceDays = 0;
+      entry.rel = Math.max(-100, entry.rel - 50);
+      s.trust = Math.max(0, s.trust - 8);
+      s.hidden.ruthless += 1;
+      s.flags.surprise_faction = fk;
+      const fName = (ACGame.FACTION_INFO[fk] || {}).name || fk;
+      ACGame.audio.alert();
+      this.addSitrep(`【外交・停戦破棄】${fName}との停戦協定を突如破棄し奇襲態勢へ！→ 結果：関係が急悪化し評価-8となったが、次の${fName}拠点攻略戦で敵戦力を15%弱体化できる！`, 'warn');
+      this.renderStrategyUI();
+      this.saveCampaign();
+    }
+
+    renderDiplomacyTab() {
+      const listEl = document.getElementById('diplomacy-list');
+      if (!listEl || !this.state) return;
+      const s = this.state;
+      const pf = s.playerFaction || 'arquebus';
+      if (!s.diplomacy) s.diplomacy = this.createInitialDiplomacy(pf);
+      listEl.innerHTML = '';
+
+      Object.keys(s.diplomacy).forEach((fk) => {
+        const entry = s.diplomacy[fk];
+        const fInfo = ACGame.FACTION_INFO[fk] || { name: fk, color: '#48e5ff' };
+        const inTruce = entry.truceDays > 0;
+        const relPct = Math.max(0, Math.min(100, Math.round((entry.rel + 100) / 2)));
+        const statusCls = inTruce ? 'truce' : entry.rel <= -30 ? 'hostile' : '';
+        const statusTxt = inTruce
+          ? `停戦中（残${entry.truceDays}日）`
+          : entry.rel >= 35
+            ? '友好（交易可）'
+            : entry.rel <= -30
+              ? '強硬敵対'
+              : '緊張・中立';
+        const hasSurprise = s.flags.surprise_faction === fk;
+
+        const card = document.createElement('div');
+        card.className = `diplo-card ${inTruce ? 'truce-active' : ''}`;
+        card.innerHTML = `
+          <div class="diplo-head">
+            <span class="diplo-name" style="color:${fInfo.color};">${fInfo.name}</span>
+            <span class="diplo-status ${statusCls}">${statusTxt}</span>
+          </div>
+          <div class="unit-sub">外交関係値: <strong>${entry.rel >= 0 ? '+' : ''}${entry.rel}</strong>${hasSurprise ? ' <span class="coral">[次戦奇襲ボーナス待機中 -15%]</span>' : ''}</div>
+          <div class="bar-track"><div class="bar-fill ${inTruce ? 'gold' : entry.rel < -20 ? 'coral' : ''}" style="width:${relPct}%"></div></div>
+          <div class="diplo-actions">
+            ${
+              inTruce
+                ? `<button class="ac-btn mini danger" data-dact="break">停戦破棄・奇襲準備</button>`
+                : `<button class="ac-btn mini gold-outline" data-dact="truce" ${entry.rel <= -85 || s.coam < 18000 ? 'disabled' : ''}>21日停戦 (18,000)</button>`
+            }
+            <button class="ac-btn mini cyan-outline" data-dact="exchange" ${s.coam < 12000 ? 'disabled' : ''}>親善・交易 (12,000)</button>
+          </div>
+        `;
+        const bTruce = card.querySelector('[data-dact="truce"]');
+        if (bTruce) bTruce.addEventListener('click', () => this.negotiateTruce(fk));
+        const bEx = card.querySelector('[data-dact="exchange"]');
+        if (bEx) bEx.addEventListener('click', () => this.diplomaticExchange(fk));
+        const bBrk = card.querySelector('[data-dact="break"]');
+        if (bBrk) bBrk.addEventListener('click', () => this.breakTruceSurprise(fk));
+        listEl.appendChild(card);
+      });
+    }
+
     // ========== DAILY REAL-TIME SIMULATION ==========
     advanceOneDay() {
       const s = this.state;
       s.day++;
+      this.tickDiplomacyTruces(1);
 
       // 1. Gradual auto-repair of surviving units (boosted by Coral Researchers!)
       const repairRate = 0.05 + (s.staff.researcher || 0) * 0.02;
@@ -1509,74 +1957,30 @@
       const target = candidates[Math.floor(Math.random() * candidates.length)];
 
       const pcaUnlocked = (s.nodes.find((n) => n.id === 'wp_delta') || {}).unlocked;
-      let attackerKey = 'rlf';
-      let enemies = ['rlf_mt', 'rlf_mt', 'baws_quad'];
-
+      const isTruced = (fk) => !!(s.diplomacy && s.diplomacy[fk] && s.diplomacy[fk].truceDays > 0);
+      const pool = [];
       if (pf === 'allmind') {
-        // ALLMIND's exposed nodes are raided by ALL 4 major factions!
-        const roll = Math.random();
-        if (roll < 0.28) {
-          attackerKey = 'arquebus';
-          enemies = ['enemy_arq_mt', 'enemy_arq_mt', 'enemy_arq_quad'];
-          if (s.day > 40) enemies.push('enemy_pater');
-        } else if (roll < 0.56) {
-          attackerKey = 'balam';
-          enemies = ['balam_mt', 'balam_mt', 'dafeng_quad'];
-          if (s.day > 40) enemies.push('redgun_g6red');
-        } else if (roll < 0.80) {
-          attackerKey = 'pca';
-          enemies = ['pca_lc', 'pca_lc', 'pca_hc'];
-        } else {
-          attackerKey = 'rlf';
-          enemies = ['rlf_mt', 'rlf_mt', 'baws_quad'];
-          if (s.day > 40) enemies.push('index_dunham');
-        }
+        pool.push('arquebus', 'balam', 'pca', 'rlf');
       } else if (pf === 'pca') {
-        const roll = Math.random();
-        if (roll < 0.36) {
-          attackerKey = 'arquebus';
-          enemies = ['enemy_arq_mt', 'enemy_arq_mt', 'enemy_arq_quad'];
-          if (s.day > 40) enemies.push('enemy_pater');
-        } else if (roll < 0.70) {
-          attackerKey = 'balam';
-          enemies = ['balam_mt', 'balam_mt', 'dafeng_quad'];
-          if (s.day > 40) enemies.push('redgun_g6red');
-        } else if (roll < 0.90) {
-          attackerKey = 'rlf';
-          enemies = ['rlf_mt', 'rlf_mt', 'baws_quad'];
-          if (s.day > 40) enemies.push('index_dunham');
-        } else {
-          attackerKey = 'rad';
-          enemies = ['rad_mt', 'rad_mt', 'rummy'];
-        }
+        pool.push('arquebus', 'balam', 'rlf', 'rad');
       } else if (pf === 'rlf') {
-        const roll = Math.random();
-        if (roll < 0.38) {
-          attackerKey = 'arquebus';
-          enemies = ['enemy_arq_mt', 'enemy_arq_mt', 'enemy_arq_quad'];
-          if (s.day > 40) enemies.push('enemy_pater');
-        } else if (roll < 0.74) {
-          attackerKey = 'balam';
-          enemies = ['balam_mt', 'balam_mt', 'dafeng_quad'];
-          if (s.day > 40) enemies.push('redgun_g6red');
-        } else {
-          attackerKey = 'pca';
-          enemies = ['pca_lc', 'pca_lc', 'pca_hc'];
-        }
-      } else if (Math.random() < 0.45) {
-        if (pf === 'balam') {
-          attackerKey = 'arquebus';
-          enemies = ['enemy_arq_mt', 'enemy_arq_mt', 'enemy_arq_quad'];
-          if (s.day > 40) enemies.push('enemy_pater');
-        } else {
-          attackerKey = 'balam';
-          enemies = ['balam_mt', 'balam_mt', 'dafeng_quad'];
-          if (s.day > 40) enemies.push('redgun_iguazu');
-        }
-      } else if (pcaUnlocked && Math.random() < 0.45) {
-        attackerKey = 'pca';
-        enemies = ['pca_lc', 'pca_lc', 'pca_hc'];
-      } else if (s.unrest >= 45) {
+        pool.push('arquebus', 'balam', 'pca');
+      } else if (pf === 'balam') {
+        pool.push('arquebus', 'rlf');
+        if (pcaUnlocked) pool.push('pca');
+      } else {
+        pool.push('balam', 'rlf');
+        if (pcaUnlocked) pool.push('pca');
+      }
+
+      const eligible = pool.filter((fk) => !isTruced(fk));
+      if (eligible.length === 0) return null; // All rival factions are currently in ceasefire!
+
+      const attackerKey = eligible[Math.floor(Math.random() * eligible.length)];
+      let enemies = this.buildOccupyingEnemies(attackerKey, s.day || 0);
+      if (attackerKey === 'balam' && pf === 'arquebus' && s.day > 30) {
+        enemies = ['balam_mt', 'balam_mt', 'dafeng_quad', 'redgun_iguazu'];
+      } else if (attackerKey === 'rlf' && s.unrest >= 45) {
         enemies.push('ghost_unit');
       }
 
@@ -1617,7 +2021,7 @@
       const node = this.state.nodes.find((n) => n.id === raid.nodeId);
       if (!node) return;
       const garr = this.getNodeGarrison(node.id);
-      const garrPower = garr.reduce((sum, u) => sum + u.power, 0);
+      const garrPower = garr.reduce((sum, u) => sum + ACGame.getUnitEffectiveStats(u).power, 0);
       const enemyNames = raid.enemies
         .map((id) => (ACGame.UNIT_TEMPLATES[id] ? ACGame.UNIT_TEMPLATES[id].name : id))
         .join('、');
@@ -1705,6 +2109,8 @@
         assEl.innerHTML = '<div class="muted-note">現在、この拠点には守備隊が配備されていません。</div>';
       }
       assigned.forEach((u) => {
+        const eff = ACGame.getUnitEffectiveStats(u);
+        const effCurAp = Math.round(eff.ap * (u.currentAp / Math.max(1, u.ap)));
         const card = document.createElement('div');
         card.className = 'unit-card selected';
         card.style.cursor = 'pointer';
@@ -1712,7 +2118,7 @@
           <canvas class="unit-icon-canvas" width="36" height="36"></canvas>
           <div class="unit-meta">
             <div class="unit-name">${u.name}</div>
-            <div class="unit-sub">戦力:${u.power} / AP:${u.currentAp}/${u.ap}</div>
+            <div class="unit-sub">戦力:${eff.power} / AP:${effCurAp}/${eff.ap}</div>
           </div>
           <button class="ac-btn mini danger">解除</button>
         `;
@@ -1731,6 +2137,8 @@
         availEl.innerHTML = '<div class="muted-note">配備可能な待機ユニットがありません。「補給・生産」で量産MTや防衛ユニットを増強してください。</div>';
       }
       available.forEach((u) => {
+        const eff = ACGame.getUnitEffectiveStats(u);
+        const effCurAp = Math.round(eff.ap * (u.currentAp / Math.max(1, u.ap)));
         const card = document.createElement('div');
         card.className = 'unit-card';
         card.style.cursor = 'pointer';
@@ -1738,7 +2146,7 @@
           <canvas class="unit-icon-canvas" width="36" height="36"></canvas>
           <div class="unit-meta">
             <div class="unit-name">${u.name}</div>
-            <div class="unit-sub">戦力:${u.power} / AP:${u.currentAp}/${u.ap}</div>
+            <div class="unit-sub">戦力:${eff.power} / AP:${effCurAp}/${eff.ap}</div>
           </div>
           <button class="ac-btn mini cyan-outline">配備</button>
         `;
@@ -1756,7 +2164,7 @@
       });
 
       const gMult = this.getGarrisonDefenseMultiplier();
-      const gPower = assigned.reduce((sum, u) => sum + Math.round(u.power * (u.currentAp / u.ap)), 0);
+      const gPower = assigned.reduce((sum, u) => sum + Math.round(ACGame.getUnitEffectiveStats(u).power * (u.currentAp / u.ap)), 0);
       document.getElementById('garrison-power-summary').textContent =
         `駐留守備隊: ${assigned.length} / 6機（防衛補正+${Math.round((gMult - 1) * 100)}%込み推定戦力: ${Math.round(gPower * gMult)}）`;
     }
@@ -1773,7 +2181,7 @@
       }
 
       const garrPower = Math.round(
-        garr.reduce((sum, u) => sum + u.power * (0.5 + 0.5 * (u.currentAp / u.ap)), 0) * this.getGarrisonDefenseMultiplier()
+        garr.reduce((sum, u) => sum + ACGame.getUnitEffectiveStats(u).power * (0.5 + 0.5 * (u.currentAp / u.ap)), 0) * this.getGarrisonDefenseMultiplier()
       );
       const enemyPower = raid.enemies.reduce((sum, eid) => sum + ((ACGame.UNIT_TEMPLATES[eid] || {}).power || 30), 0);
 
@@ -2380,13 +2788,13 @@
         const stationed = this.state.roster.filter((u) => !u.destroyed && u.garrisonNodeId === m.nodeId && !defects.includes(u.templateId));
         const reserves = this.state.roster
           .filter((u) => !u.destroyed && !u.garrisonNodeId && !defects.includes(u.templateId))
-          .sort((a, b) => b.power - a.power);
+          .sort((a, b) => ACGame.getUnitEffectiveStats(b).power - ACGame.getUnitEffectiveStats(a).power);
         pool = stationed.concat(reserves).slice(0, 6);
       } else {
         // Normal attack: only non-garrison mobile units can sortie!
         pool = this.state.roster
           .filter((u) => !u.destroyed && !u.garrisonNodeId && !defects.includes(u.templateId))
-          .sort((a, b) => b.power - a.power)
+          .sort((a, b) => ACGame.getUnitEffectiveStats(b).power - ACGame.getUnitEffectiveStats(a).power)
           .slice(0, 6);
       }
       pool.forEach((u) => this.selectedDeployUids.add(u.rosterUid));
@@ -2420,14 +2828,17 @@
       avail.forEach((u) => {
         const selected = this.selectedDeployUids.has(u.rosterUid);
         const isLocalGarr = m.mode === 'raid' && u.garrisonNodeId === m.nodeId;
+        const eff = ACGame.getUnitEffectiveStats(u);
+        const effCurAp = Math.round(eff.ap * (u.currentAp / Math.max(1, u.ap)));
+        const modCnt = Array.isArray(u.mods) ? u.mods.length : 0;
         const card = document.createElement('div');
         card.className = `unit-card ${selected ? 'selected' : ''} ${u.isIrregular ? 'irregular' : ''}`;
         card.style.cursor = 'pointer';
         card.innerHTML = `
           <canvas class="unit-icon-canvas" width="38" height="38"></canvas>
           <div class="unit-meta">
-            <div class="unit-name">${u.name}${isLocalGarr ? ' <span class="badge cyan">現地守備隊</span>' : ''}</div>
-            <div class="unit-sub">AP:${u.currentAp}/${u.ap} 移:${u.move} 射:${u.range} 出撃費:${u.sortieCost.toLocaleString()}</div>
+            <div class="unit-name">${u.name}${isLocalGarr ? ' <span class="badge cyan">現地守備隊</span>' : ''}${modCnt > 0 ? ` <span class="badge gold">🔧×${modCnt}</span>` : ''}</div>
+            <div class="unit-sub">AP:${effCurAp}/${eff.ap} 移:${eff.move} 射:${eff.range} 出撃費:${u.sortieCost.toLocaleString()}</div>
             ${u.skill ? `<div class="unit-skill-line">固有: ${u.skill.name}</div>` : ''}
           </div>
           <span class="badge ${selected ? 'gold' : ''}">${selected ? '出撃' : '待機'}</span>
@@ -2497,9 +2908,26 @@
       document.getElementById('combat-mission-name').textContent = m.title;
 
       const bossTpl = m.enemies.map((id) => ACGame.UNIT_TEMPLATES[id]).find((t) => t && t.gimmickHint);
-      const softened =
+      let softened =
         (m.mode === 'attack' && m.nodeId === 'the_wall' && this.state.flags.wall_softened) ||
         (m.mode === 'attack' && m.nodeId === 'gallia_dam' && (this.state.flags.balam_trapped || this.state.flags.dam_weakened));
+
+      if (m.mode === 'attack') {
+        const targetNode = this.state.nodes.find((n) => n.id === m.nodeId);
+        const ownerKey = targetNode && targetNode.owner;
+        if (ownerKey && this.state.diplomacy && this.state.diplomacy[ownerKey] && this.state.diplomacy[ownerKey].truceDays > 0) {
+          this.state.diplomacy[ownerKey].truceDays = 0;
+          this.state.diplomacy[ownerKey].rel = Math.max(-100, this.state.diplomacy[ownerKey].rel - 45);
+          this.state.trust = Math.max(0, this.state.trust - 8);
+          this.state.hidden.ruthless += 1;
+          softened = true;
+          const fName = (ACGame.FACTION_INFO[ownerKey] || {}).name || ownerKey;
+          this.addSitrep(`【停戦破棄・奇襲突入】停戦中だった${fName}領「${targetNode.name}」へ奇襲！→ 結果：敵の初動が乱れ戦力-15%弱体化したが、外交関係が激悪化した！`, 'warn');
+        } else if (ownerKey && this.state.flags.surprise_faction === ownerKey) {
+          delete this.state.flags.surprise_faction;
+          softened = true;
+        }
+      }
 
       this.combat.start({
         title: m.title,
@@ -2853,6 +3281,7 @@
       // Advance 3 days for sortie turnaround (and never skip weekly settlement!)
       const prevWeek = Math.floor(this.state.day / 7);
       this.state.day += 3;
+      this.tickDiplomacyTruces(3);
       if (Math.floor(this.state.day / 7) > prevWeek) {
         this.runWeeklySettlement();
       }
@@ -2923,6 +3352,7 @@
 
     triggerEnding(endingId) {
       this.setGameSpeed(0);
+      this.recordEndingUnlock(endingId);
       const data = ACGame.ENDINGS[endingId] || ACGame.ENDINGS.corp_defeat;
       this.showScreen('ending');
       ACGame.sprites.renderEndingScene(
@@ -3004,20 +3434,24 @@
       rosterEl.innerHTML = '';
       let totalPower = 0;
       s.roster.forEach((u) => {
-        if (!u.destroyed) totalPower += u.power;
+        const eff = ACGame.getUnitEffectiveStats(u);
+        if (!u.destroyed) totalPower += eff.power;
         const card = document.createElement('div');
         card.className = `unit-card ${u.isIrregular ? 'irregular' : ''}`;
         const pct = Math.round((u.currentAp / u.ap) * 100);
+        const effCurAp = Math.round(eff.ap * (u.currentAp / Math.max(1, u.ap)));
+        const modCnt = Array.isArray(u.mods) ? u.mods.length : 0;
         const repCost = Math.round((u.destroyed ? 26000 : Math.max(4000, Math.round((u.ap - u.currentAp) * 16))) * (1 - this.getExpenseDiscount()));
         const gNode = u.garrisonNodeId ? s.nodes.find((n) => n.id === u.garrisonNodeId) : null;
         card.innerHTML = `
           <canvas class="unit-icon-canvas" width="38" height="38"></canvas>
           <div class="unit-meta">
-            <div class="unit-name">${u.name}${gNode ? ` <span class="badge cyan">🛡${gNode.name.slice(0, 6)}</span>` : ''}</div>
-            <div class="unit-sub">${u.role} | AP:${u.currentAp}/${u.ap}${u.destroyed ? ' <span class="coral">[大破]</span>' : ''}</div>
+            <div class="unit-name">${u.name}${gNode ? ` <span class="badge cyan">🛡${gNode.name.slice(0, 6)}</span>` : ''}${modCnt > 0 ? ` <span class="badge gold">🔧×${modCnt}</span>` : ''}</div>
+            <div class="unit-sub">${u.role} | AP:${effCurAp}/${eff.ap}${u.destroyed ? ' <span class="coral">[大破]</span>' : ''}</div>
             ${u.skill ? `<div class="unit-skill-line">固有: ${u.skill.name}</div>` : ''}
             <div class="bar-track"><div class="bar-fill ${pct < 40 ? 'coral' : ''}" style="width:${pct}%"></div></div>
-            <div style="display:flex;gap:4px;margin-top:5px;">
+            <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:5px;">
+              ${!u.isMerc && !u.destroyed ? `<button class="ac-btn mini gold-outline" data-act="assemble">🔧 換装 (${modCnt}/2)</button>` : ''}
               ${u.isMerc && !u.destroyed ? `<button class="ac-btn mini ${u.expendable ? 'danger' : ''}" data-act="bait">${u.expendable ? '囮指定中' : '使い捨て囮'}</button>` : ''}
               ${u.destroyed ? `<button class="ac-btn mini gold-outline" data-act="repair">修復(${repCost.toLocaleString()})</button>` : ''}
               ${!u.destroyed && u.currentAp < u.ap ? `<button class="ac-btn mini" data-act="repair">修理(${repCost.toLocaleString()})</button>` : ''}
@@ -3025,6 +3459,10 @@
           </div>
         `;
         ACGame.sprites.renderUnitIcon(card.querySelector('canvas'), u.sprite, u.factionPal);
+        const asmBtn = card.querySelector('[data-act="assemble"]');
+        if (asmBtn) {
+          asmBtn.addEventListener('click', () => this.openAssembleModal(u.rosterUid));
+        }
         const baitBtn = card.querySelector('[data-act="bait"]');
         if (baitBtn) {
           baitBtn.addEventListener('click', () => {
@@ -3210,6 +3648,9 @@
         card.querySelector('button').addEventListener('click', () => this.hireMerc(m.poolId));
         mercEl.appendChild(card);
       });
+
+      // Tab 5: Diplomacy & Ceasefire
+      this.renderDiplomacyTab();
 
       // Tab 4: Objectives & SITREP Log
       const nextTarget = s.nodes.find((n) => n.unlocked && n.owner !== pf);

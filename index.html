@@ -10,7 +10,7 @@
   <meta property="og:description" content="AC6非公式ファンメイド二次創作ストラテジーゲーム（非営利・無料・PC/スマホ対応）。全5勢力・9×9戦術バトル・オリジナルシンセBGM搭載。制作：葱鴨　草餅 (@Negi_kamo1020)" />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary" />
-  <title>ARMORED CORE: VISION OF STARGAZER // ver.1.5.0</title>
+  <title>ARMORED CORE: VISION OF STARGAZER // ver.2.0.0</title>
   <link rel="icon" href="assets/icon_v5.ico" sizes="any" />
   <link rel="icon" type="image/png" href="assets/icon.png?v=5" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -28,7 +28,7 @@
     </div>
     <div class="title-hud">
       <div class="title-top-bar">
-        <span id="game-version-top">ALLMIND // TACTICAL SIMULATION — ver.1.5.0</span>
+        <span id="game-version-top">ALLMIND // TACTICAL SIMULATION — ver.2.0.0</span>
         <span class="title-live-pill"><span class="live-dot"></span> RUBICON III ORBITAL UPLINK : ACTIVE</span>
       </div>
 
@@ -67,21 +67,36 @@
               <span class="title-btn-main">RESUME COMMAND</span>
               <span class="title-btn-sub">セーブデータから再開</span>
             </button>
-            <button id="btn-how-to" class="ac-btn cyan-outline title-sec-btn">
-              <span class="btn-tag">03</span>
-              <span class="title-btn-main">TUTORIAL</span>
-              <span class="title-btn-sub">操作・ボタン・システム完全ガイド</span>
-            </button>
-            <button id="btn-lore-archive" class="ac-btn gold-outline title-sec-btn">
-              <span class="btn-tag">04</span>
-              <span class="title-btn-main">ARCHIVE</span>
-              <span class="title-btn-sub">AC6 世界観・各勢力ガイド（未プレイ者向け）</span>
-            </button>
-            <button id="btn-title-settings" class="ac-btn title-sec-btn">
-              <span class="btn-tag">05</span>
-              <span class="title-btn-main">SETTINGS</span>
-              <span class="title-btn-sub">音量・フルスクリーン・セーブ移行(共有)</span>
-            </button>
+            <div class="title-sub-grid">
+              <button id="btn-how-to" class="ac-btn cyan-outline title-mini-btn">
+                <span class="btn-tag">03</span>
+                <div>
+                  <div class="title-mini-main">TUTORIAL</div>
+                  <div class="title-mini-sub">操作・ボタンガイド</div>
+                </div>
+              </button>
+              <button id="btn-lore-archive" class="ac-btn gold-outline title-mini-btn">
+                <span class="btn-tag">04</span>
+                <div>
+                  <div class="title-mini-main">ARCHIVE</div>
+                  <div class="title-mini-sub">AC6世界観・勢力解説</div>
+                </div>
+              </button>
+              <button id="btn-gallery" class="ac-btn gold-outline title-mini-btn">
+                <span class="btn-tag">05</span>
+                <div>
+                  <div class="title-mini-main">GALLERY</div>
+                  <div class="title-mini-sub" id="title-ending-progress">ED図鑑(0/12)＆機体一覧</div>
+                </div>
+              </button>
+              <button id="btn-title-settings" class="ac-btn title-mini-btn">
+                <span class="btn-tag">06</span>
+                <div>
+                  <div class="title-mini-main">SETTINGS</div>
+                  <div class="title-mini-sub">音量・全画面・セーブ共有</div>
+                </div>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -101,7 +116,7 @@
       </div>
 
       <div class="title-footer">
-        <span id="game-version-footer">ARMORED CORE: VISION OF STARGAZER // ver.1.5.0 // 9×9 GRID STRATEGY</span>
+        <span id="game-version-footer">ARMORED CORE: VISION OF STARGAZER // ver.2.0.0 // 9×9 GRID STRATEGY</span>
         <span>UNOFFICIAL FAN-MADE STRATEGY // CREATED BY 葱鴨　草餅 (@Negi_kamo1020)</span>
       </div>
     </div>
@@ -244,12 +259,13 @@
         </div>
       </section>
 
-      <!-- Right: 4 Command Tabs (Logistics / Staff & Intel / Mercs / SITREP Log) -->
+      <!-- Right: 5 Command Tabs (Logistics / Staff & Intel / Mercs / Diplomacy / SITREP Log) -->
       <aside class="ac-panel right-panel">
-        <div class="tab-bar four">
+        <div class="tab-bar five">
           <button class="tab-btn active" data-tab="logistics">補給・生産</button>
           <button class="tab-btn" data-tab="staff">人材・諜報</button>
           <button class="tab-btn" data-tab="mercs">傭兵・工作</button>
+          <button class="tab-btn" data-tab="diplomacy">外交・停戦</button>
           <button class="tab-btn" data-tab="intel">戦況報告</button>
         </div>
 
@@ -310,7 +326,16 @@
           </div>
         </div>
 
-        <!-- Tab 4: Situation Reports & World Log -->
+        <!-- Tab 4: Diplomacy & Temporary Truces -->
+        <div id="tab-diplomacy" class="tab-pane scrollable">
+          <div class="sub-block">
+            <div class="sub-title">陣営間外交・一時休戦 [DIPLOMACY]</div>
+            <div class="muted-note">一時休戦（21日間）を結んだ勢力は<strong>自軍拠点へ襲撃してきません</strong>。休戦中の勢力を奇襲（破棄）すると敵戦力を弱体化できますが評価と関係が悪化します。</div>
+            <div id="diplomacy-list" class="card-list" style="margin-top:8px;"></div>
+          </div>
+        </div>
+
+        <!-- Tab 5: Situation Reports & World Log -->
         <div id="tab-intel" class="tab-pane scrollable">
           <div class="sub-block">
             <div class="sub-title">作戦目標 [DIRECTIVE]</div>
@@ -812,6 +837,65 @@
       </div>
       <div class="modal-footer">
         <span class="muted-note">※勢力選択画面やプレイ中（右上「LORE」ボタン）からもいつでも閲覧できます。</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== AC ASSEMBLE (PARTS CUSTOMIZATION) MODAL ========== -->
+  <div id="modal-assemble" class="modal-backdrop hidden">
+    <div class="ac-modal wide">
+      <div class="modal-header">
+        <span id="assemble-modal-title">GARAGE // ACパーツ換装・機体強化</span>
+        <button id="btn-close-assemble" class="ac-btn mini">閉じる</button>
+      </div>
+      <div class="modal-body scrollable">
+        <div class="assemble-unit-banner">
+          <canvas id="assemble-unit-canvas" width="64" height="64"></canvas>
+          <div class="assemble-unit-meta">
+            <div id="assemble-unit-name" class="intro-faction-name" style="font-size:16px;">UNIT</div>
+            <div id="assemble-unit-stats" class="unit-sub" style="margin-top:4px;"></div>
+            <div id="assemble-installed-row" class="assemble-installed-row"></div>
+          </div>
+        </div>
+        <div class="sub-title" style="margin:12px 0 8px;">換装可能パーツ一覧（各機体 最大2枠まで装備可能）</div>
+        <div id="assemble-parts-list" class="assemble-parts-grid"></div>
+      </div>
+      <div class="modal-footer">
+        <span id="assemble-funds-note" class="gold">保有資金 / 物資</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== ENDING COLLECTION & UNIT PIXEL GALLERY MODAL ========== -->
+  <div id="modal-gallery" class="modal-backdrop hidden">
+    <div class="ac-modal xwide">
+      <div class="modal-header">
+        <span>ALLMIND ARCHIVE // エンディング回収図鑑 ＆ 機体ギャラリー</span>
+        <button id="btn-close-gallery" class="ac-btn mini">閉じる</button>
+      </div>
+      <div class="gallery-tab-bar">
+        <button class="gal-tab-btn active" data-gal="endings">1. エンディング回収図鑑 (<span id="gal-ed-count">0/12</span>)</button>
+        <button class="gal-tab-btn" data-gal="units">2. 機体ドット絵ギャラリー（戦力評価1〜100）</button>
+      </div>
+      <div class="modal-body scrollable tut-body">
+        <div id="gal-pane-endings" class="gal-pane active">
+          <div id="gallery-endings-list" class="gallery-endings-grid"></div>
+        </div>
+        <div id="gal-pane-units" class="gal-pane">
+          <div class="gal-filter-bar" id="gal-filter-bar">
+            <button class="ac-btn mini gold-outline gal-filter-btn active" data-gfilter="all">すべて</button>
+            <button class="ac-btn mini gal-filter-btn" data-gfilter="arquebus">アーキバス</button>
+            <button class="ac-btn mini gal-filter-btn" data-gfilter="balam">ベイラム</button>
+            <button class="ac-btn mini gal-filter-btn" data-gfilter="rlf">解放戦線</button>
+            <button class="ac-btn mini gal-filter-btn" data-gfilter="pca">封鎖機構</button>
+            <button class="ac-btn mini gal-filter-btn" data-gfilter="allmind">ALLMIND</button>
+            <button class="ac-btn mini gal-filter-btn" data-gfilter="boss">独立・ボス</button>
+          </div>
+          <div id="gallery-units-list" class="gallery-units-grid"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <span class="muted-note">※到達したエンディングは自動で図鑑に記録され、セーブコード移行時にも引き継がれます。</span>
       </div>
     </div>
   </div>
