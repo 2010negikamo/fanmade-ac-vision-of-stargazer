@@ -987,7 +987,7 @@
         this.paCooldown = 3;
         this.ammoExpense += 2500;
         ACGame.audio.pulseArmor();
-        this.showBanner('LIBERATION RALLY // 「コーラルと共にあれ！」', 1.7);
+        this.showBanner('LIBERATION RALLY // 「コーラルに導かれ、コーラルと共にあれ！」', 1.7);
         this.pushFeed('戦術支援: 総決起号令！全味方のAP回復＆PA展開＆2ターン攻撃力+25%！');
       } else if (this.playerFaction === 'balam') {
         // Balam Redgun Assault Order: +35% ATK for 2 turns + AP recovery!
@@ -1001,7 +1001,7 @@
         this.paCooldown = 3;
         this.ammoExpense += 3500;
         ACGame.audio.confirm();
-        this.showBanner('REDGUN ASSAULT // 「遠足の始まりだ！」', 1.6);
+        this.showBanner('REDGUN ASSAULT // 「愉快な遠足の始まりだァ！」', 1.6);
         this.pushFeed('戦術支援: G1ミシガン号令！2ターン全味方の攻撃力+35%＆AP緊急補修！');
       } else {
         this.units.forEach((u) => {
