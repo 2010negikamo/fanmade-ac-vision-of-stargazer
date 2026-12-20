@@ -34,6 +34,32 @@
     return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
   }
 
+  function encodeSaveCode(stateObj) {
+    const json = JSON.stringify(stateObj);
+    const bytes = new TextEncoder().encode(json);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return 'ACVOS1:' + btoa(bin);
+  }
+
+  function decodeSaveCode(rawStr) {
+    const trimmed = String(rawStr || '').trim();
+    if (!trimmed) throw new Error('セーブコードが空です。');
+    let jsonStr = trimmed;
+    if (trimmed.startsWith('ACVOS1:')) {
+      const b64 = trimmed.slice(7).replace(/\s+/g, '');
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      jsonStr = new TextDecoder().decode(bytes);
+    }
+    const parsed = JSON.parse(jsonStr);
+    if (!parsed || !Array.isArray(parsed.nodes) || !Array.isArray(parsed.roster) || typeof parsed.day !== 'number') {
+      throw new Error('セーブデータの形式が正しくありません。');
+    }
+    return parsed;
+  }
+
   ACGame.addPlayerUnit = function (state, templateId, extra = {}) {
     const tpl = ACGame.UNIT_TEMPLATES[templateId];
     if (!tpl) return null;
@@ -325,6 +351,34 @@
         document.getElementById('btn-continue').disabled = true;
         ACGame.audio.alert();
         alert('セーブデータを削除しました。');
+      });
+
+      // Cookie-Clicker Style Save Export / Import (Code & .txt File)
+      document.getElementById('btn-export-code').addEventListener('click', () => this.exportSaveToCode());
+      document.getElementById('btn-export-file').addEventListener('click', () => this.exportSaveToFile());
+      document.getElementById('btn-import-code').addEventListener('click', () => {
+        const txt = document.getElementById('save-code-textarea').value;
+        this.importSaveFromText(txt);
+      });
+      document.getElementById('btn-import-file').addEventListener('click', () => {
+        const inp = document.getElementById('input-import-file');
+        inp.value = '';
+        inp.click();
+      });
+      document.getElementById('input-import-file').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const content = String(reader.result || '');
+          document.getElementById('save-code-textarea').value = content;
+          this.importSaveFromText(content);
+        };
+        reader.onerror = () => {
+          this.setSaveTransferStatus('ファイルの読み込みに失敗しました。', 'coral');
+          ACGame.audio.alert();
+        };
+        reader.readAsText(file, 'utf-8');
       });
 
       // Clock Speed Controls
@@ -1105,33 +1159,145 @@
       } catch (e) {}
     }
 
+    hydrateLoadedState(parsed) {
+      this.state = parsed;
+      if (!this.state.revealedRegions) {
+        this.state.revealedRegions = { belius: true, ice: false, orbit: false };
+      }
+      if (!this.state.staff) this.state.staff = {};
+      if (!this.state.flags) this.state.flags = {};
+      if (!this.state.hidden) this.state.hidden = { overseer: 0, rustyBond: 0, allmind: 0, ruthless: 0 };
+      if (!this.state.firedEvents) this.state.firedEvents = {};
+      if (!this.state.bribedNodes) this.state.bribedNodes = {};
+      if (!this.state.interceptedPlots) this.state.interceptedPlots = [];
+      if (!this.state.logs) this.state.logs = [];
+      if (!this.state.mercPool) this.state.mercPool = [];
+
+      (this.state.roster || []).forEach((u) => {
+        if (!u.isMerc && u.templateId && ACGame.UNIT_TEMPLATES[u.templateId]) {
+          const tpl = ACGame.UNIT_TEMPLATES[u.templateId];
+          if (tpl.skill) u.skill = Object.assign({}, tpl.skill);
+        }
+      });
+      const pfLoad = this.state.playerFaction || 'arquebus';
+      (this.state.nodes || []).forEach((n) => {
+        if (n.owner !== pfLoad && !n.isFinalNode && (!n.enemies || n.enemies.length === 0)) {
+          n.enemies = this.buildOccupyingEnemies(n.owner, this.state.day || 0);
+        }
+      });
+      this.applyFactionTheme(pfLoad);
+      if (this.combat && this.combat.running) this.combat.stop();
+      this.setGameSpeed(0);
+      this.showScreen('strategy');
+      this.mapRenderer.resetView(this.state);
+      this.renderStrategyUI();
+    }
+
     loadCampaign() {
       try {
         const raw = localStorage.getItem(SAVE_KEY);
         if (!raw) return;
-        this.state = JSON.parse(raw);
-        if (!this.state.revealedRegions) {
-          this.state.revealedRegions = { belius: true, ice: false, orbit: false };
-        }
-        (this.state.roster || []).forEach((u) => {
-          if (!u.isMerc && u.templateId && ACGame.UNIT_TEMPLATES[u.templateId]) {
-            const tpl = ACGame.UNIT_TEMPLATES[u.templateId];
-            if (tpl.skill) u.skill = Object.assign({}, tpl.skill);
-          }
-        });
-        const pfLoad = this.state.playerFaction || 'arquebus';
-        (this.state.nodes || []).forEach((n) => {
-          if (n.owner !== pfLoad && !n.isFinalNode && (!n.enemies || n.enemies.length === 0)) {
-            n.enemies = this.buildOccupyingEnemies(n.owner, this.state.day || 0);
-          }
-        });
-        this.applyFactionTheme(pfLoad);
-        this.setGameSpeed(0);
-        this.showScreen('strategy');
-        this.mapRenderer.resetView(this.state);
-        this.renderStrategyUI();
+        this.hydrateLoadedState(JSON.parse(raw));
       } catch (e) {
         alert('セーブデータの読込に失敗しました。');
+      }
+    }
+
+    getExportableState() {
+      if (this.state) return this.state;
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return null;
+    }
+
+    setSaveTransferStatus(msg, tone = 'cyan') {
+      const el = document.getElementById('save-transfer-status');
+      if (!el) return;
+      el.textContent = msg;
+      el.className = tone ? tone : 'muted-note';
+    }
+
+    exportSaveToCode() {
+      const st = this.getExportableState();
+      if (!st) {
+        this.setSaveTransferStatus('書き出せるセーブデータがまだありません（先にキャンペーンを開始してください）。', 'warn');
+        ACGame.audio.alert();
+        return;
+      }
+      try {
+        const code = encodeSaveCode(st);
+        const ta = document.getElementById('save-code-textarea');
+        ta.value = code;
+        ta.focus();
+        ta.select();
+        const doneMsg = `セーブコードを書き出しました（${code.length.toLocaleString()}文字）！クリップボードへコピー済み。`;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(code).then(
+            () => this.setSaveTransferStatus(doneMsg, 'green'),
+            () => {
+              try { document.execCommand('copy'); } catch (e) {}
+              this.setSaveTransferStatus(`コードを書き出しました（${code.length.toLocaleString()}文字）。枠内をコピーしてください。`, 'cyan');
+            }
+          );
+        } else {
+          try { document.execCommand('copy'); } catch (e) {}
+          this.setSaveTransferStatus(`コードを書き出しました（${code.length.toLocaleString()}文字）。枠内をコピーしてください。`, 'cyan');
+        }
+        ACGame.audio.confirm();
+      } catch (e) {
+        this.setSaveTransferStatus('セーブコードの書き出しに失敗しました。', 'coral');
+        ACGame.audio.alert();
+      }
+    }
+
+    exportSaveToFile() {
+      const st = this.getExportableState();
+      if (!st) {
+        this.setSaveTransferStatus('保存できるセーブデータがまだありません。', 'warn');
+        ACGame.audio.alert();
+        return;
+      }
+      try {
+        const code = encodeSaveCode(st);
+        document.getElementById('save-code-textarea').value = code;
+        const d = new Date();
+        const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+        const fKey = st.playerFaction || 'arquebus';
+        const fname = `AC_VisionOfStargazer_save_${fKey}_${ymd}.txt`;
+        const blob = new Blob([code], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fname;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        this.setSaveTransferStatus(`ファイル「${fname}」を保存しました！別環境で「📂 ファイルから読込」を選んで引き継げます。`, 'green');
+        ACGame.audio.confirm();
+      } catch (e) {
+        this.setSaveTransferStatus('ファイル保存に失敗しました。', 'coral');
+        ACGame.audio.alert();
+      }
+    }
+
+    importSaveFromText(rawText) {
+      try {
+        const parsed = decodeSaveCode(rawText);
+        this.hydrateLoadedState(parsed);
+        this.saveCampaign();
+        document.getElementById('btn-continue').disabled = false;
+        document.getElementById('modal-settings').classList.add('hidden');
+        document.getElementById('modal-disclaimer').classList.add('hidden');
+        const fName = (ACGame.FACTION_INFO[this.state.playerFaction] || ACGame.FACTION_INFO.arquebus).name;
+        this.addSitrep(`【データ移行完了】${fName}（${formatRubiconDate(this.state.day)}）のセーブデータを読み込みました！`, 'gold');
+        this.renderStrategyUI();
+        ACGame.audio.confirm();
+      } catch (e) {
+        this.setSaveTransferStatus(`読込失敗: ${e.message || 'コードが破損しているか形式が不正です。'}`, 'coral');
+        ACGame.audio.alert();
       }
     }
 

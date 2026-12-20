@@ -10,7 +10,7 @@
   <meta property="og:description" content="AC6非公式ファンメイド二次創作ストラテジーゲーム（非営利・無料・PC/スマホ対応）。全5勢力・9×9戦術バトル・オリジナルシンセBGM搭載。制作：葱鴨　草餅 (@Negi_kamo1020)" />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary" />
-  <title>ARMORED CORE: VISION OF STARGAZER // ver.1.4.0</title>
+  <title>ARMORED CORE: VISION OF STARGAZER // ver.1.5.0</title>
   <link rel="icon" href="assets/icon_v5.ico" sizes="any" />
   <link rel="icon" type="image/png" href="assets/icon.png?v=5" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -28,7 +28,7 @@
     </div>
     <div class="title-hud">
       <div class="title-top-bar">
-        <span id="game-version-top">ALLMIND // TACTICAL SIMULATION — ver.1.4.0</span>
+        <span id="game-version-top">ALLMIND // TACTICAL SIMULATION — ver.1.5.0</span>
         <span class="title-live-pill"><span class="live-dot"></span> RUBICON III ORBITAL UPLINK : ACTIVE</span>
       </div>
 
@@ -80,7 +80,7 @@
             <button id="btn-title-settings" class="ac-btn title-sec-btn">
               <span class="btn-tag">05</span>
               <span class="title-btn-main">SETTINGS</span>
-              <span class="title-btn-sub">音量調整・フルスクリーン・表示設定</span>
+              <span class="title-btn-sub">音量・フルスクリーン・セーブ移行(共有)</span>
             </button>
           </div>
         </div>
@@ -101,7 +101,7 @@
       </div>
 
       <div class="title-footer">
-        <span id="game-version-footer">ARMORED CORE: VISION OF STARGAZER // ver.1.4.0 // 9×9 GRID STRATEGY</span>
+        <span id="game-version-footer">ARMORED CORE: VISION OF STARGAZER // ver.1.5.0 // 9×9 GRID STRATEGY</span>
         <span>UNOFFICIAL FAN-MADE STRATEGY // CREATED BY 葱鴨　草餅 (@Negi_kamo1020)</span>
       </div>
     </div>
@@ -888,6 +888,32 @@
             </div>
             <div class="setting-control">
               <button id="set-shake-toggle" class="ac-btn mini cyan-outline">ON</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="sub-title">セーブデータ共有・移行 [EXPORT / IMPORT — アプリ版⇔Web版対応]</div>
+          <div class="save-transfer-box">
+            <div class="setting-desc" style="margin-bottom:8px;">
+              セーブデータ（文字列コード または <code>.txt</code>ファイル）を書き出して、<strong>Windowsアプリ版・Web版・スマホ版</strong>の間で自由に引き継げます。
+            </div>
+            <div class="save-transfer-btns">
+              <button id="btn-export-code" class="ac-btn mini gold-outline">📋 セーブコードを書き出し＆コピー</button>
+              <button id="btn-export-file" class="ac-btn mini cyan-outline">💾 ファイルに保存 (.txt)</button>
+              <button id="btn-import-file" class="ac-btn mini cyan-outline">📂 ファイルから読込</button>
+              <input type="file" id="input-import-file" accept=".txt,.json,.acvos,text/plain" class="hidden" />
+            </div>
+            <textarea
+              id="save-code-textarea"
+              class="save-code-textarea"
+              rows="3"
+              placeholder="ここに書き出したセーブコード（ACVOS1:...）が表示されます。別環境から移行する場合はコードを貼り付けて下の「コードから読み込む」を押してください。"
+              spellcheck="false"
+            ></textarea>
+            <div class="save-transfer-footer">
+              <span id="save-transfer-status" class="muted-note"></span>
+              <button id="btn-import-code" class="ac-btn mini primary">📥 貼り付けたコードから読み込む</button>
             </div>
           </div>
         </div>

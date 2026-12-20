@@ -1521,6 +1521,46 @@ canvas {
   text-align: right;
 }
 
+/* Cookie-Clicker Style Save Export / Import Box */
+.save-transfer-box {
+  margin-top: 6px;
+  padding: 11px 12px;
+  background: rgba(15, 22, 36, 0.9);
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--gold);
+}
+.save-transfer-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.save-code-textarea {
+  width: 100%;
+  resize: vertical;
+  background: #060911;
+  color: #9cf4ff;
+  border: 1px solid var(--border-bright);
+  padding: 8px 10px;
+  font-family: Consolas, monospace;
+  font-size: 11.5px;
+  line-height: 1.4;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.save-code-textarea:focus {
+  outline: none;
+  border-color: var(--gold);
+}
+.save-transfer-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
 /* Startup Fan-Made Disclaimer Modal */
 .disclaimer-backdrop {
   z-index: 260;
