@@ -218,14 +218,16 @@
         if (!tpl) return;
         const spot = enemySpots[idx % enemySpots.length] || { x: 8, y: idx % 9 };
         const clone = Object.assign({}, tpl);
-        if (missionConfig.softened && clone.isBoss) {
+        if (missionConfig.softened) {
           clone.ap = Math.round(clone.ap * 0.85);
+          clone.atk = Math.round(clone.atk * 0.90);
         }
         this.units.push(this.createUnit(clone, 'enemy', spot.x, spot.y, idx));
       });
 
       this.recomputeVision();
       this.pushFeed(`作戦開始: ${missionConfig.title}`);
+      if (missionConfig.softened) this.pushFeed('奇襲・事前工作成功！敵部隊の初動が乱れ弱体化している（AP-15% / 攻-10%）！');
       if (defectedName) this.pushFeed(`工作成功！敵の ${defectedName} が自軍へ寝返りました！`);
       if (missionConfig.gimmickNotice) this.pushFeed(`警告: ${missionConfig.gimmickNotice}`);
 
@@ -639,6 +641,7 @@
 
       let dmg = Math.max(25, atk - defMit * 0.85);
       const notes = [];
+      if (this.coralStormTurns > 0) notes.push('コーラル嵐+15%');
 
       // Cover defense bonus (ignored by arc AoE / pilebunker)
       if (dTile.defBonus > 0 && !(sk && (sk.ignoreLoS || sk.type === 'pilebunker'))) {
@@ -973,6 +976,11 @@
             unit.staggered = true;
             this.addFloatText(unit.x, unit.y, 'ACS OVERLOAD!', '#f0c24b');
             this.pushFeed(`${unit.name} がACSオーバーロード（次ターン行動不能・被ダメ増）！`);
+            if (this.activeTelegraph && this.activeTelegraph.bossUid === unit.uid) {
+              this.activeTelegraph = null;
+              this.pushFeed(`阻止成功！スタッガーにより ${unit.name} の予告チャージ攻撃を中断させた！`);
+              this.showBanner('INTERRUPT // ボス予告攻撃を阻止！', 1.6);
+            }
             ACGame.audio.stagger();
           }
         }
@@ -991,6 +999,10 @@
 
       if (unit.ap <= 0) {
         unit.alive = false;
+        if (this.activeTelegraph && this.activeTelegraph.bossUid === unit.uid) {
+          this.activeTelegraph = null;
+          this.pushFeed(`阻止成功！${unit.name} を撃破し予告攻撃を完全に無力化！`);
+        }
         this.shakeTimer = unit.isBoss ? 22 : 10;
         const pos = this.tileCenter(unit.x, unit.y);
         this.effects.push({ type: 'burst', x: pos.cx, y: pos.cy, color: '#ff475e', life: 22 });
@@ -1037,11 +1049,13 @@
     async runEnemyPhaseAsync() {
       try {
         // 1. Resolve pending Boss Telegraphed Super-Attack (if Boss survived & was not staggered!)
+        let telegraphedBossUid = null;
         if (this.activeTelegraph) {
           const tg = this.activeTelegraph;
           this.activeTelegraph = null;
           const boss = this.units.find((u) => u.uid === tg.bossUid && u.alive);
           if (boss && !boss.staggered) {
+            telegraphedBossUid = boss.uid;
             this.showBanner(`WARNING // ${tg.label} 発射！`, 1.7);
             this.pushFeed(`${boss.name} の予告攻撃【${tg.label}】が着弾！`);
             this.shakeTimer = 24;
@@ -1172,8 +1186,8 @@
             else if (e.weaponType === 'laser') ACGame.audio.laser();
             else ACGame.audio.kinetic();
 
-            // Boss AoE attack on every 2nd turn!
-            if (e.isBoss && this.turn % 2 === 0 && (e.weaponType === 'coral' || e.weaponType === 'missile_swarm' || e.weaponType === 'plasma_burst')) {
+            // Boss AoE attack on every 2nd turn (skip if Boss already fired a telegraphed super-attack this turn!)
+            if (e.isBoss && this.turn % 2 === 0 && e.uid !== telegraphedBossUid && (e.weaponType === 'coral' || e.weaponType === 'missile_swarm' || e.weaponType === 'plasma_burst')) {
               this.pushFeed(`${e.name} の必殺攻撃【${e.bossSkill || '広範囲掃射'}】！`);
               allies.forEach((a) => {
                 if (Math.abs(a.x - victim.x) + Math.abs(a.y - victim.y) <= 1) {
@@ -1218,10 +1232,12 @@
       }
 
       // Dynamic Environment 1: Local Coral Storm ("Red Storm") on frontier/coral terrains at Turn 3!
+      let specialBannerShown = false;
       const stormTerrains = ['watchpoint', 'coral_city', 'final_plant', 'ocean', 'ice', 'desert'];
       if (this.turn === 3 && stormTerrains.includes(this.terrainKey)) {
         this.coralStormTurns = 2;
-        this.showBanner('RED STORM // 局地コーラル嵐発生（全機火力+15% / 視界低下）', 2.2);
+        specialBannerShown = true;
+        this.showBanner('RED STORM // 局地コーラル嵐発生（全機火力+15% / 視界低下）', 2.4);
         this.pushFeed('環境変化：局地コーラル嵐「レッド・ストーム」発生！2ターン全機攻撃力+15%＆遠距離視界低下！');
         ACGame.audio.coralBeam();
       }
@@ -1317,7 +1333,9 @@
       });
 
       this.recomputeVision();
-      this.showBanner(`TURN ${this.turn} // PLAYER PHASE`, 1.4);
+      if (!specialBannerShown) {
+        this.showBanner(`TURN ${this.turn} // PLAYER PHASE`, 1.4);
+      }
       ACGame.audio.confirm();
       this.autoSelectNextReady();
       this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
@@ -1545,25 +1563,7 @@
           ctx.strokeStyle = 'rgba(164, 194, 244, 0.14)';
           ctx.strokeRect(px + 0.5, py + 0.5, TILE_SIZE - 1, TILE_SIZE - 1);
 
-          // 1b. Draw Boss Telegraph Danger Zones (Pulsing Crimson Warning Overlay!)
-      if (this.activeTelegraph) {
-        const pulse = 0.28 + 0.18 * Math.sin(this.tick * 0.22);
-        this.activeTelegraph.tiles.forEach((pt) => {
-          const px = BOARD_X + pt.x * TILE_SIZE;
-          const py = BOARD_Y + pt.y * TILE_SIZE;
-          ctx.fillStyle = `rgba(255, 45, 75, ${pulse})`;
-          ctx.fillRect(px + 1, py + 1, TILE_SIZE - 2, TILE_SIZE - 2);
-          ctx.strokeStyle = '#ff475e';
-          ctx.lineWidth = 2;
-          ctx.strokeRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
-          ctx.lineWidth = 1;
-          ctx.fillStyle = '#ffe28a';
-          ctx.font = 'bold 8px monospace';
-          ctx.fillText('WARN', px + 6, py + 11);
-        });
-      }
-
-      // Highlights for Move / Attack / Skill / ORC
+          // Highlights for Move / Attack / Skill / ORC
           const key = `${x},${y}`;
           if (this.reachableMap.has(key)) {
             ctx.fillStyle = 'rgba(72, 229, 255, 0.24)';
@@ -1579,6 +1579,24 @@
             ctx.strokeRect(px + 1.5, py + 1.5, TILE_SIZE - 3, TILE_SIZE - 3);
           }
         }
+      }
+
+      // 1b. Draw Boss Telegraph Danger Zones ONCE per frame (Pulsing Crimson Warning Overlay!)
+      if (this.activeTelegraph) {
+        const pulse = 0.24 + 0.16 * Math.sin(this.tick * 0.22);
+        this.activeTelegraph.tiles.forEach((pt) => {
+          const tpx = BOARD_X + pt.x * TILE_SIZE;
+          const tpy = BOARD_Y + pt.y * TILE_SIZE;
+          ctx.fillStyle = `rgba(255, 45, 75, ${pulse})`;
+          ctx.fillRect(tpx + 1, tpy + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+          ctx.strokeStyle = '#ff475e';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(tpx + 2, tpy + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+          ctx.lineWidth = 1;
+          ctx.fillStyle = '#ffe28a';
+          ctx.font = 'bold 8px monospace';
+          ctx.fillText('WARN', tpx + 6, tpy + 11);
+        });
       }
 
       // Hover cursor + AoE preview

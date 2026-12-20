@@ -10,7 +10,7 @@
   <meta property="og:description" content="AC6非公式ファンメイド二次創作ストラテジーゲーム（非営利・無料・PC/スマホ対応）。全5勢力・9×9戦術バトル・オリジナルシンセBGM搭載。制作：葱鴨　草餅 (@Negi_kamo1020)" />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary" />
-  <title>ARMORED CORE: VISION OF STARGAZER // ver.2.0.0</title>
+  <title>ARMORED CORE: VISION OF STARGAZER // ver.2.0.1</title>
   <link rel="icon" href="assets/icon_v5.ico" sizes="any" />
   <link rel="icon" type="image/png" href="assets/icon.png?v=5" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -28,7 +28,7 @@
     </div>
     <div class="title-hud">
       <div class="title-top-bar">
-        <span id="game-version-top">ALLMIND // TACTICAL SIMULATION — ver.2.0.0</span>
+        <span id="game-version-top">ALLMIND // TACTICAL SIMULATION — ver.2.0.1</span>
         <span class="title-live-pill"><span class="live-dot"></span> RUBICON III ORBITAL UPLINK : ACTIVE</span>
       </div>
 
@@ -116,7 +116,7 @@
       </div>
 
       <div class="title-footer">
-        <span id="game-version-footer">ARMORED CORE: VISION OF STARGAZER // ver.2.0.0 // 9×9 GRID STRATEGY</span>
+        <span id="game-version-footer">ARMORED CORE: VISION OF STARGAZER // ver.2.0.1 // 9×9 GRID STRATEGY</span>
         <span>UNOFFICIAL FAN-MADE STRATEGY // CREATED BY 葱鴨　草餅 (@Negi_kamo1020)</span>
       </div>
     </div>
@@ -469,7 +469,7 @@
     <div class="ac-modal wide">
       <div class="modal-header">
         <span id="garrison-modal-title">GARRISON ASSIGNMENT</span>
-        <button id="btn-close-garrison" class="ac-btn mini">閉じる</button>
+        <span class="badge cyan">BASE DEFENSE</span>
       </div>
       <div class="modal-body">
         <div id="garrison-briefing" class="briefing-box"></div>
@@ -486,7 +486,7 @@
       </div>
       <div class="modal-footer">
         <span id="garrison-power-summary" class="cyan">駐留守備戦力: 0</span>
-        <button id="btn-garrison-done" class="ac-btn primary">配備確定</button>
+        <button id="btn-garrison-done" class="ac-btn primary">配備確定・閉じる</button>
       </div>
     </div>
   </div>
@@ -589,9 +589,10 @@
             </div>
           </div>
           <div class="manual-section">
-            <h4>■ 敗北条件と隠し分岐</h4>
+            <h4>■ 敗北条件・隠し分岐・図鑑＆セーブ共有</h4>
             <p>・<strong>本拠地（司令部 / 駐屯基地 / 「壁」 / ウォッチポイント・デルタ / BAWS第2工廠）の陥落</strong>、<strong>本国評価（民衆支持 / システム承認度 / 計画進捗率）が0</strong>、または<strong>戦役3年3月13日までに決着がつかない</strong>と敗北エンディングになります。<br>
-            ・史実イベントの選択肢には結果が表示されません。あなたの決断の積み重ねによって、最終決戦の相手とエンディングが静かに分岐します。</p>
+            ・史実イベントの選択肢には結果が表示されません。あなたの決断の積み重ねによって、最終決戦の相手と全12種のエンディングが静かに分岐します。<br>
+            ・到達したエンディングはタイトルの <strong>05 GALLERY（図鑑＆機体ドット絵ギャラリー）</strong> に自動記録され、<strong>06 SETTINGS</strong> のセーブコード（<code>ACVOS1:...</code>）や <code>.txt</code> 書き出しでアプリ版⇔Web版・スマホ版へ丸ごと引き継げます。</p>
           </div>
         </div>
 
@@ -606,14 +607,15 @@
               <div class="guide-row"><span class="guide-key coral">CORAL</span><span>コーラル確保度・解析進行度。拠点制圧やイベント・研究員で上昇します。</span></div>
               <div class="guide-row"><span class="guide-key">本国評価 / 民衆支持</span><span>0になると失脚・壊滅でゲームオーバー。作戦勝利や渉外担当で維持できます。</span></div>
               <div class="guide-row"><span class="guide-key warn">解放戦線警戒 / 企業包囲圧</span><span>高いほど敵からの拠点襲撃が起きやすくなります。強徴で急上昇し、宣撫工作員で下がります。</span></div>
-              <div class="guide-row"><span class="guide-key">GUIDE / SFX / SAVE / TITLE</span><span>操作ガイドを開く / 効果音ON・OFF / 手動セーブ / タイトルへ戻る。</span></div>
+              <div class="guide-row"><span class="guide-key">GUIDE / LORE / BGM / SFX / SETTINGS</span><span>操作ガイド / AC6世界観アーカイブ / BGM・効果音ON・OFF / 設定＆セーブ共有（コード・ファイル書き出し/読込）。</span></div>
+              <div class="guide-row"><span class="guide-key">SAVE / TITLE</span><span>現在の戦況を手動セーブ / タイトル画面へ戻る。</span></div>
               <div class="guide-row"><span class="guide-key gold">SITREP バー</span><span>画面上部の速報欄。他陣営が「何をして、どんな結果になったか」がリアルタイムに流れます。</span></div>
             </div>
           </div>
           <div class="manual-section">
             <h4>■ 戦域マップの操作と下部アクションボタン</h4>
             <div class="guide-table">
-              <div class="guide-row"><span class="guide-key cyan">ホイール / 左ドラッグ</span><span>地図の<strong>ズームイン・ズームアウト（1.0x〜3.0x）</strong>と<strong>自由移動（パン）</strong>ができます。右上の <code>＋ / － / 全体・視点</code> ボタンでも操作可能です。</span></div>
+              <div class="guide-row"><span class="guide-key cyan">ホイール / 左ドラッグ（スマホは指操作）</span><span>地図の<strong>ズームイン・ズームアウト（1.0x〜3.0x）</strong>と<strong>自由移動（パン）</strong>ができます（スマホは1本指ドラッグ移動・2本指ピンチ拡縮）。右上の <code>＋ / － / 全体・視点</code> ボタンでも操作可能です。</span></div>
               <div class="guide-row"><span class="guide-key">マップ記号</span><span>自軍拠点の右上 <span class="badge cyan">G2</span> は駐留守備隊の機数、赤点滅の <strong class="coral">RAID!</strong> は敵襲撃中、黄点滅枠は侵攻可能な敵拠点を示します。</span></div>
               <div class="guide-row"><span class="guide-key gold">▶ 作戦開始 [DEPLOY]</span><span>隣接する敵拠点を選んでクリックすると、出撃編成ブリーフィングを経て9×9戦術バトルを開始します。</span></div>
               <div class="guide-row"><span class="guide-key cyan">🛡 守備隊配備 [GARRISON]</span><span>自軍支配拠点を選択時に出現。予備・量産機を最大6機まで駐留させ、敵の襲撃に備えます（駐留中は通常侵攻へ出撃不可）。</span></div>
@@ -627,18 +629,20 @@
           <div class="manual-section">
             <h4>■ 左パネル：出撃可能部隊（DEPLOYABLE FORCES）</h4>
             <div class="guide-table">
+              <div class="guide-row"><span class="guide-key gold">🔧 換装 (0/2) [ACアセンブル]</span><span>傭兵以外の各機体に、AC6メーカー製の強化パーツ（<strong>高推力ブースター / 長距離FCS / 追加PA / 重装甲フレーム / コーラルジェネレーター / 光学スキャナー</strong>の全6種）を<strong>最大2枠まで搭載</strong>できます。換装解除時は購入資金の50%が返還されます。</span></div>
               <div class="guide-row"><span class="guide-key">修理 / 修復ボタン</span><span>損傷機体を即時全回復します。ネームドエースは大破しても高額費用で修復復帰できますが、量産機や傭兵は大破すると完全ロストします。</span></div>
               <div class="guide-row"><span class="guide-key warn">使い捨て囮ボタン</span><span>契約した傭兵のみ指定可能。戦闘中に敵の攻撃を最優先で引きつける「肉壁・囮」として運用できます。</span></div>
               <div class="guide-row"><span class="guide-key cyan">🛡拠点名バッジ</span><span>その拠点に守備隊として駐留中であることを示します。</span></div>
             </div>
           </div>
           <div class="manual-section">
-            <h4>■ 右パネル：4つの司令部タブ</h4>
+            <h4>■ 右パネル：5つの司令部タブ</h4>
             <div class="guide-table">
-              <div class="guide-row"><span class="guide-key gold">① 補給・生産</span><span>・<strong>物資10/30売却</strong>：変動相場と会計係補正でCOAMへ換金（高騰時が狙い目）。<br>・<strong>支配地から強徴</strong>：即時COAM＆物資を獲得しますが、警戒度上昇＆評価低下。<br>・<strong>機体生産</strong>：勢力固有の量産機・エース機に加え、現地調達（BAWS / ファーロン）も生産可能。</span></div>
+              <div class="guide-row"><span class="guide-key gold">① 補給・生産</span><span>・<strong>物資10/30売却</strong>：変動相場と会計係補正でCOAMへ換金（高騰時が狙い目）。<br>・<strong>支配地から強徴</strong>：即時COAM＆物資を獲得しますが、警戒度上昇＆評価低下。<br>・<strong>機体生産</strong>：勢力固有の量産機・エース機・終盤解放の決戦兵器に加え、現地調達（BAWS / ファーロン）も生産可能。</span></div>
               <div class="guide-row"><span class="guide-key cyan">② 人材・諜報</span><span>全12種の専門スタッフ・幹部人材（会計係・諜報員・整備士・渉外担当・戦術管制官・バイヤー・宣撫工作員・ブローカー・防衛要塞技師・研究員・監査顧問・手術主任）を雇用／解雇できます。下部には<strong>諜報員が事前傍受した敵の襲撃計画</strong>が表示されます。</span></div>
               <div class="guide-row"><span class="guide-key">③ 傭兵・工作</span><span>・<strong>1作戦契約</strong>：独立傭兵（ランクD〜S / ネームド / イレギュラー C4-621）を<strong>1ミッション限り</strong>で雇用します（作戦終了後に解散）。<br>・<strong>リスト更新</strong>：新しい野良・ネームド傭兵を再抽選します。<br>・<strong>選択拠点で寝返り工作</strong>：資金を投じて敵守備隊を買収し、次の戦闘開始時に味方へ寝返らせます（諜報員で成功率UP）。</span></div>
-              <div class="guide-row"><span class="guide-key">④ 戦況報告</span><span>現在の最優先目標と、これまでの戦況報告・イベント結果の履歴ログを確認できます。</span></div>
+              <div class="guide-row"><span class="guide-key green">④ 外交・停戦</span><span>他勢力との関係値管理と外交交渉を行えます。<br>・<strong>21日停戦（18,000 COAM）</strong>：期間中は対象勢力からの<strong>拠点襲撃が完全停止</strong>します。<br>・<strong>親善・交易（12,000 COAM）</strong>：関係値上昇＆警戒低下。関係値+35以上の友好状態なら<strong>物資+12</strong>の交易ボーナス！<br>・<strong>停戦破棄・奇襲</strong>：評価と関係が大きく下がる代わり、次の同勢力拠点攻略戦で<strong>敵戦力を15%弱体化</strong>できます。</span></div>
+              <div class="guide-row"><span class="guide-key">⑤ 戦況報告</span><span>現在の最優先目標と、これまでの戦況報告・イベント結果の履歴ログを確認できます。</span></div>
             </div>
           </div>
         </div>
@@ -664,6 +668,14 @@
             <div class="guide-table">
               <div class="guide-row"><span class="guide-key cyan">勢力固有支援</span><span>・アーキバス：<strong>パルスアーマー展開</strong>（全味方へPA+240）<br>・ベイラム：<strong>レッドガン総突撃号令</strong>（全味方AP回復＆2T攻撃力+35%）<br>・解放戦線：<strong>コーラルと共にあれ！</strong>（全味方AP回復＆PA+150＆2T攻撃力+25%）<br>・惑星封鎖機構：<strong>軌道封鎖衛星・レーザー支援</strong>（視認中の全敵へ軌道レーザー直撃＋全味方PA+120）<br>・オールマインド：<strong>システム統合ハッキング</strong>（全敵ステルス看破＆ACS衝撃＆電脳ダメ＋全味方PA+160＆2T火力+25%）</span></div>
               <div class="guide-row"><span class="guide-key gold">オーバードレールキャノン(RaD)</span><span>中盤にRaDから提供される<strong>アイスワーム討伐戦（ウォッチポイント・アルファ）限定兵装</strong>。任意マスと周囲1マスへ絶大なダメージを与え、<strong>アイスワームの多重コーラル防壁を一撃で粉砕</strong>します（他の作戦では使用不可）。</span></div>
+            </div>
+          </div>
+          <div class="manual-section">
+            <h4>■ 戦闘中のダイナミック演出・特殊ギミック</h4>
+            <div class="guide-table">
+              <div class="guide-row"><span class="guide-key coral">ボス必殺予告 (WARN マス)</span><span>偶数ターンにボスが強力な広域砲撃／掃射をチャージし、着弾予定マスが赤く点滅します。<strong>範囲外へ回避</strong>するか、敵フェーズ前にボスを<strong>スタッガー（ACS過負荷）／撃破すると発射を阻止</strong>できます！</span></div>
+              <div class="guide-row"><span class="guide-key coral">コーラル嵐 (RED STORM)</span><span>コーラル・氷原系戦場の3ターン目に2ターン間発生。深紅の粒子が舞い、<strong>全機の攻撃力が+15%上昇</strong>する代わりに遠距離視界が低下します。</span></div>
+              <div class="guide-row"><span class="guide-key warn">敵軍増援ドロップ</span><span>ボス戦の3ターン目に敵勢力が戦場東端から増援部隊を降下投入します。孤立しないよう陣形を意識しましょう。</span></div>
             </div>
           </div>
         </div>
@@ -692,7 +704,6 @@
       </div>
       <div class="modal-footer">
         <span class="muted-note">※プレイ中も画面右上の「GUIDE」ボタンからいつでも開けます。</span>
-        <button id="btn-manual-ok" class="ac-btn primary">確認完了</button>
       </div>
     </div>
   </div>

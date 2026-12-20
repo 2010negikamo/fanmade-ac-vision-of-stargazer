@@ -252,10 +252,6 @@
         ACGame.audio.click();
         document.getElementById('modal-manual').classList.add('hidden');
       });
-      document.getElementById('btn-manual-ok').addEventListener('click', () => {
-        ACGame.audio.confirm();
-        document.getElementById('modal-manual').classList.add('hidden');
-      });
       document.getElementById('btn-intro-start').addEventListener('click', () => {
         ACGame.audio.confirm();
         document.getElementById('modal-intro').classList.add('hidden');
@@ -396,7 +392,12 @@
         try {
           localStorage.removeItem(SAVE_KEY);
         } catch (e) {}
+        if (this.combat && this.combat.running) this.combat.stop();
+        this.state = null;
+        this.setGameSpeed(0);
+        document.getElementById('modal-settings').classList.add('hidden');
         document.getElementById('btn-continue').disabled = true;
+        this.showScreen('title');
         ACGame.audio.alert();
         alert('セーブデータを削除しました。');
       });
@@ -502,12 +503,7 @@
         this.resolveRaidByGarrison(true);
       });
 
-      // Garrison Modal Buttons
-      document.getElementById('btn-close-garrison').addEventListener('click', () => {
-        ACGame.audio.click();
-        document.getElementById('modal-garrison').classList.add('hidden');
-        this.renderStrategyUI();
-      });
+      // Garrison Modal Button
       document.getElementById('btn-garrison-done').addEventListener('click', () => {
         ACGame.audio.confirm();
         document.getElementById('modal-garrison').classList.add('hidden');
@@ -644,6 +640,7 @@
             if (el && !el.classList.contains('hidden')) {
               el.classList.add('hidden');
               ACGame.audio.click();
+              if (id === 'modal-garrison' && this.state) this.saveCampaign();
               if (this.state && document.getElementById('screen-strategy').classList.contains('active')) {
                 this.renderStrategyUI();
               }
@@ -1364,8 +1361,14 @@
         this.saveCampaign();
         this.updateTitleEndingProgress();
         document.getElementById('btn-continue').disabled = false;
-        document.getElementById('modal-settings').classList.add('hidden');
-        document.getElementById('modal-disclaimer').classList.add('hidden');
+        [
+          'modal-settings', 'modal-disclaimer', 'modal-deploy', 'modal-garrison',
+          'modal-event', 'modal-result', 'modal-manual', 'modal-lore',
+          'modal-intro', 'modal-assemble', 'modal-gallery'
+        ].forEach((mid) => {
+          const mel = document.getElementById(mid);
+          if (mel) mel.classList.add('hidden');
+        });
         const fName = (ACGame.FACTION_INFO[this.state.playerFaction] || ACGame.FACTION_INFO.arquebus).name;
         this.addSitrep(`【データ移行完了】${fName}（${formatRubiconDate(this.state.day)}）のセーブデータを読み込みました！`, 'gold');
         this.renderStrategyUI();
@@ -1889,7 +1892,7 @@
       if (s.day >= 8 && s.interceptedPlots.length === 0 && Math.random() < raidChance) {
         const payload = this.buildRaidPayload();
         if (!payload) return;
-        const detectChance = Math.min(0.95, 0.20 + (s.staff.intel || 0) * 0.16);
+        const detectChance = this.getIntelDetectRate() / 100;
         const detected = Math.random() < detectChance;
         const daysUntil = 4 + Math.floor(Math.random() * 4);
 
@@ -2371,12 +2374,20 @@
       this.saveCampaign();
     }
 
+    getIntelDetectRate() {
+      return Math.min(95, 20 + ((this.state && this.state.staff && this.state.staff.intel) || 0) * 16);
+    }
+
+    getUnitRepairCost(u) {
+      const docDisc = u.destroyed && ((this.state && this.state.staff && this.state.staff.doctor) || 0) > 0 ? 0.70 : 1.0;
+      const baseCost = u.destroyed ? Math.round(26000 * docDisc) : Math.max(4000, Math.round((u.ap - u.currentAp) * 16));
+      return Math.round(baseCost * (1 - this.getExpenseDiscount()));
+    }
+
     repairUnit(rosterUid) {
       const u = this.state.roster.find((x) => x.rosterUid === rosterUid);
       if (!u) return;
-      const docDisc = u.destroyed && (this.state.staff.doctor || 0) > 0 ? 0.70 : 1.0;
-      const baseCost = u.destroyed ? Math.round(26000 * docDisc) : Math.max(4000, Math.round((u.ap - u.currentAp) * 16));
-      const cost = Math.round(baseCost * (1 - this.getExpenseDiscount()));
+      const cost = this.getUnitRepairCost(u);
       if (this.state.coam < cost) {
         ACGame.audio.alert();
         return;
@@ -2810,12 +2821,17 @@
       document.getElementById('deploy-modal-title').textContent = `SORTIE BRIEFING // ${m.title}`;
 
       const bribed = m.mode === 'attack' && !!this.state.bribedNodes[m.nodeId];
+      const targetNodeObj = m.mode === 'attack' ? this.state.nodes.find((n) => n.id === m.nodeId) : null;
+      const ownerDiplo = targetNodeObj && this.state.diplomacy ? this.state.diplomacy[targetNodeObj.owner] : null;
+      const truceBreakWarn = ownerDiplo && ownerDiplo.truceDays > 0
+        ? `<br><strong class="coral">⚠ 一時停戦中（残${ownerDiplo.truceDays}日）：このまま侵攻すると停戦破棄の奇襲突入（敵弱体化 / 評価-8＆外交関係激悪化）になります！</strong>`
+        : '';
       const defectWarn = defects.length > 0
         ? '<br><strong class="coral">★ 緊急事態: 一部の主力エースが戦線離反し、敵として立ち塞がっています！</strong>'
         : '';
 
       document.getElementById('deploy-briefing').innerHTML =
-        `${m.briefing}${bribed ? '<br><strong class="gold">★ 工作済み: 戦闘開始時に敵の一部が寝返ります！</strong>' : ''}${defectWarn}`;
+        `${m.briefing}${bribed ? '<br><strong class="gold">★ 工作済み: 戦闘開始時に敵の一部が寝返ります！</strong>' : ''}${truceBreakWarn}${defectWarn}`;
 
       // Ally Picker (Max 6 units on 9x9 grid; excludes units stationed at OTHER bases)
       const picker = document.getElementById('deploy-roster-picker');
@@ -3441,7 +3457,7 @@
         const pct = Math.round((u.currentAp / u.ap) * 100);
         const effCurAp = Math.round(eff.ap * (u.currentAp / Math.max(1, u.ap)));
         const modCnt = Array.isArray(u.mods) ? u.mods.length : 0;
-        const repCost = Math.round((u.destroyed ? 26000 : Math.max(4000, Math.round((u.ap - u.currentAp) * 16))) * (1 - this.getExpenseDiscount()));
+        const repCost = this.getUnitRepairCost(u);
         const gNode = u.garrisonNodeId ? s.nodes.find((n) => n.id === u.garrisonNodeId) : null;
         card.innerHTML = `
           <canvas class="unit-icon-canvas" width="38" height="38"></canvas>
@@ -3603,7 +3619,7 @@
         staffEl.appendChild(card);
       });
 
-      const detRate = Math.min(95, 12 + (s.staff.intel || 0) * 15);
+      const detRate = this.getIntelDetectRate();
       document.getElementById('intel-network-status').textContent =
         `現在の事前察知率: ${detRate}% / 敵編成事前開示数: 最大${Math.max(1, (s.staff.intel || 0) * 2)}機`;
 
