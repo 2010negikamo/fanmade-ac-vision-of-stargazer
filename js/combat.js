@@ -686,6 +686,16 @@
       else this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
     }
 
+    cycleNextReadyUnit() {
+      if (this.phase !== 'player' || this.busy) return;
+      const ready = this.units.filter((u) => u.side === 'ally' && u.alive && !u.escaped && (!u.moved || !u.acted));
+      const pool = ready.length > 0 ? ready : this.units.filter((u) => u.side === 'ally' && u.alive && !u.escaped);
+      if (pool.length === 0) return;
+      const curIdx = pool.findIndex((u) => u.uid === this.selectedUnitId);
+      const next = pool[(curIdx + 1) % pool.length];
+      if (next) this.selectUnit(next.uid);
+    }
+
     setActionMode(mode) {
       if (this.phase !== 'player' || this.busy) return;
       const u = this.getSelectedUnit();
@@ -1741,7 +1751,9 @@
     }
 
     sleep(ms) {
-      return new Promise((res) => setTimeout(res, ms));
+      const fast = !!(ACGame.settings && ACGame.settings.fastEnemyTurn);
+      const dur = fast ? Math.max(70, Math.round(ms / 2.6)) : ms;
+      return new Promise((res) => setTimeout(res, dur));
     }
 
     addFloatText(tx, ty, text, color) {
@@ -1794,11 +1806,12 @@
       if (this.shakeTimer > 0) this.shakeTimer--;
 
       // Smooth visual slide interpolation for units
+      const lerpFactor = ACGame.settings && ACGame.settings.fastEnemyTurn ? 0.55 : 0.3;
       this.units.forEach((u) => {
         if (u.flashTimer > 0) u.flashTimer--;
         const target = this.tileCenter(u.x, u.y);
-        u.drawX += (target.cx - u.drawX) * 0.3;
-        u.drawY += (target.cy - u.drawY) * 0.3;
+        u.drawX += (target.cx - u.drawX) * lerpFactor;
+        u.drawY += (target.cy - u.drawY) * lerpFactor;
       });
 
       for (let i = this.effects.length - 1; i >= 0; i--) {
@@ -2138,6 +2151,70 @@
           const sy = BOARD_Y + ((i * 37 + Math.floor(this.tick * 0.8)) % (GRID_N * TILE_SIZE));
           ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 92, 114, 0.72)' : 'rgba(255, 196, 120, 0.55)';
           ctx.fillRect(sx, sy, 3, 2);
+        }
+      }
+
+      // 5. On-Board Hover Damage / KILL! / STAGGER! Preview Popups
+      if (
+        this.phase === 'player' &&
+        !this.busy &&
+        this.hoverTile &&
+        (this.actionMode === 'attack' || this.actionMode === 'skill') &&
+        this.targetTiles.has(`${this.hoverTile.x},${this.hoverTile.y}`)
+      ) {
+        const sel = this.getSelectedUnit();
+        if (sel) {
+          const isSkill = this.actionMode === 'skill';
+          const isAoE = isSkill && sel.skill && (sel.skill.type === 'aoe_arc' || sel.skill.type === 'aoe_self_shield');
+          const previewTargets = [];
+          if (isAoE) {
+            this.units.forEach((e) => {
+              if (e.side === 'enemy' && e.alive && e.spotted && Math.abs(e.x - this.hoverTile.x) + Math.abs(e.y - this.hoverTile.y) <= 1) {
+                previewTargets.push(e);
+              }
+            });
+          } else {
+            const occ = this.getUnitAt(this.hoverTile.x, this.hoverTile.y);
+            if (occ && occ.side === 'enemy' && occ.spotted) previewTargets.push(occ);
+          }
+
+          previewTargets.forEach((occ) => {
+            const prev = this.computeDamagePreview(sel, occ, isSkill);
+            const shieldMult = (isSkill && sel.skill && sel.skill.type === 'pierce_stun') ? 1.8 : 1.0;
+            const effShield = Math.ceil((occ.shield || 0) / shieldMult);
+            const isKill = prev.dmg >= occ.ap + effShield;
+            const acsGain = isSkill && sel.skill ? (sel.skill.acs || 55) : 28;
+            const remAfterShield = Math.max(0, prev.dmg - effShield);
+            const willStagger = !isKill && !occ.coralBarrier && !occ.staggered && remAfterShield > 0 && (occ.acs + acsGain >= occ.acsMax);
+
+            const line1 = `-${prev.dmg}${isKill ? ' KILL!' : willStagger ? ' STUN!' : ''}`;
+            const line2 = prev.notes.length > 0 ? prev.notes[0] : '';
+            ctx.font = 'bold 9px monospace';
+            const w1 = ctx.measureText(line1).width;
+            ctx.font = '8px "BIZ UDPGothic", sans-serif';
+            const w2 = line2 ? ctx.measureText(line2).width : 0;
+            const boxW = Math.max(52, Math.ceil(Math.max(w1, w2)) + 10);
+            const boxH = line2 ? 24 : 14;
+            const center = this.tileCenter(occ.x, occ.y);
+            const bx = Math.max(4, Math.min(this.W - boxW - 4, Math.round(center.cx - boxW / 2)));
+            const by = Math.max(4, Math.round(center.cy - 20 - boxH));
+
+            ctx.fillStyle = isKill ? 'rgba(42, 8, 16, 0.94)' : 'rgba(9, 14, 24, 0.94)';
+            ctx.fillRect(bx, by, boxW, boxH);
+            ctx.strokeStyle = isKill ? '#ff475e' : willStagger ? '#f0c24b' : '#48e5ff';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(bx + 0.5, by + 0.5, boxW - 1, boxH - 1);
+            ctx.lineWidth = 1;
+
+            ctx.font = 'bold 9px monospace';
+            ctx.fillStyle = isKill ? '#ff6b7f' : willStagger ? '#ffe28a' : '#ffffff';
+            ctx.fillText(line1, bx + 5, by + 10);
+            if (line2) {
+              ctx.font = '8px "BIZ UDPGothic", sans-serif';
+              ctx.fillStyle = '#9fe8ff';
+              ctx.fillText(line2, bx + 5, by + 20);
+            }
+          });
         }
       }
 

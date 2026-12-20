@@ -20,7 +20,8 @@
     bgmVolume: 65,
     sfxVolume: 85,
     crtOverlay: true,
-    screenShake: true
+    screenShake: true,
+    fastEnemyTurn: false
   };
 
   function formatRubiconDate(dayOffset) {
@@ -171,9 +172,27 @@
         });
         if (tabKey === 'endings') this.renderGalleryEndings();
         else if (tabKey === 'ach') this.renderGalleryAchievements();
+        else if (tabKey === 'sound') this.renderGallerySoundTest();
         else this.renderGalleryUnits(this.galleryUnitFilter || 'all');
         document.getElementById('modal-gallery').classList.remove('hidden');
       };
+      document.getElementById('btn-sound-stop').addEventListener('click', () => {
+        ACGame.audio.stopBgmLoop();
+        ACGame.audio.click();
+        this.renderGallerySoundTest();
+      });
+      document.getElementById('btn-sound-restore').addEventListener('click', () => {
+        ACGame.audio.click();
+        if (!ACGame.settings.bgmEnabled) {
+          ACGame.settings.bgmEnabled = true;
+          this.applySettings();
+          this.saveSettings();
+        }
+        const inStrategy = document.getElementById('screen-strategy').classList.contains('active');
+        const inEnding = document.getElementById('screen-ending').classList.contains('active');
+        ACGame.audio.playBgm(inStrategy ? 'strategy' : inEnding ? 'ending' : 'title');
+        this.renderGallerySoundTest();
+      });
       document.getElementById('btn-gallery').addEventListener('click', () => {
         ACGame.audio.click();
         openGallery('endings');
@@ -494,7 +513,8 @@
         });
       });
 
-      // Economy & Covert Ops
+      // Economy & Covert Ops & Bulk Repair
+      document.getElementById('btn-repair-all').addEventListener('click', () => this.repairAllDamagedUnits());
       document.getElementById('btn-sell-10').addEventListener('click', () => this.sellSupplies(10));
       document.getElementById('btn-sell-30').addEventListener('click', () => this.sellSupplies(30));
       document.getElementById('btn-plunder').addEventListener('click', () => this.plunderTerritories());
@@ -651,11 +671,20 @@
       });
       document.getElementById('btn-end-turn').addEventListener('click', () => this.combat.endPlayerPhase());
       document.getElementById('btn-combat-abort').addEventListener('click', () => this.combat.abortBattle());
+      document.getElementById('btn-combat-fast').addEventListener('click', () => {
+        ACGame.settings.fastEnemyTurn = !ACGame.settings.fastEnemyTurn;
+        this.applySettings();
+        this.saveSettings();
+        ACGame.audio.click();
+      });
       document.getElementById('btn-skill-pa').addEventListener('click', () => this.combat.activatePulseArmor());
       document.getElementById('btn-skill-orc').addEventListener('click', () => this.combat.setActionMode('orc'));
 
-      // SPACE key pauses/resumes Strategy Clock; ESC closes optional modals
+      // SPACE key pauses/resumes Strategy Clock; ESC closes optional modals; Combat Hotkeys (1-6, Tab, Q, R, E)
       window.addEventListener('keydown', (e) => {
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
         if (e.code === 'Escape') {
           const closable = ['modal-unit-detail', 'modal-settings', 'modal-gallery', 'modal-assemble', 'modal-lore', 'modal-manual', 'modal-deploy', 'modal-garrison'];
           for (const id of closable) {
@@ -675,6 +704,27 @@
           e.preventDefault();
           this.setGameSpeed(this.gameSpeed === 0 ? 1 : 0);
           ACGame.audio.click();
+          return;
+        }
+        if (
+          document.getElementById('screen-combat').classList.contains('active') &&
+          !this.isModalOpen() &&
+          this.combat &&
+          this.combat.running &&
+          !this.combat.finished &&
+          this.combat.phase === 'player' &&
+          !this.combat.busy
+        ) {
+          if (e.key === '1') { e.preventDefault(); this.combat.setActionMode('move'); }
+          else if (e.key === '2') { e.preventDefault(); this.combat.setActionMode('attack'); }
+          else if (e.key === '3') { e.preventDefault(); this.combat.setActionMode('skill'); }
+          else if (e.key === '4') { e.preventDefault(); this.combat.setActionMode('scan'); }
+          else if (e.key === '5') { e.preventDefault(); this.combat.setActionMode('guard'); }
+          else if (e.key === '6') { e.preventDefault(); this.combat.setActionMode('retreat'); }
+          else if (e.code === 'Tab') { e.preventDefault(); this.combat.cycleNextReadyUnit(); }
+          else if (e.code === 'KeyQ') { e.preventDefault(); this.combat.activatePulseArmor(); }
+          else if (e.code === 'KeyR') { e.preventDefault(); this.combat.setActionMode('orc'); }
+          else if (e.code === 'KeyE') { e.preventDefault(); this.combat.endPlayerPhase(); }
         }
       });
     }
@@ -708,6 +758,12 @@
       if (hudSfx) hudSfx.textContent = st.sfxEnabled !== false ? 'SFX: ON' : 'SFX: OFF';
       const hudBgm = document.getElementById('btn-bgm-toggle');
       if (hudBgm) hudBgm.textContent = st.bgmEnabled !== false ? 'BGM: ON' : 'BGM: OFF';
+      const fastBtn = document.getElementById('btn-combat-fast');
+      if (fastBtn) {
+        const isFast = !!st.fastEnemyTurn;
+        fastBtn.textContent = isFast ? '敵ターン: 高速2.5x' : '敵ターン: 通常';
+        fastBtn.classList.toggle('gold-outline', isFast);
+      }
       this.syncSettingsUI();
     }
 
@@ -1983,6 +2039,51 @@
       });
     }
 
+    renderGallerySoundTest() {
+      const listEl = document.getElementById('gallery-sound-list');
+      const nowEl = document.getElementById('sound-test-now');
+      if (!listEl || !ACGame.audio || !ACGame.audio.getTrackList) return;
+      const tracks = ACGame.audio.getTrackList();
+      const curKey = ACGame.audio.getCurrentTrackKey();
+      const playing = ACGame.audio.isBgmPlaying();
+      if (nowEl) {
+        nowEl.textContent = playing
+          ? `再生中: ${ACGame.audio.getCurrentTrackTitle()}`
+          : ACGame.settings && !ACGame.settings.bgmEnabled
+            ? 'BGMがOFFになっています（再生を押すと自動でBGMがONになります）'
+            : '再生停止中';
+      }
+      listEl.innerHTML = '';
+      tracks.forEach((tr, idx) => {
+        const isThisPlaying = playing && curKey === tr.key;
+        const card = document.createElement('div');
+        card.className = `sound-card ${isThisPlaying ? 'playing' : ''}`;
+        card.innerHTML = `
+          <div style="flex:1;min-width:0;">
+            <div class="sound-card-title">
+              <span class="badge ${isThisPlaying ? 'gold' : 'cyan'}">TRACK 0${idx + 1}</span>
+              <span>${tr.title}</span>
+              <span class="muted-note" style="font-size:11px;">BPM ${tr.bpm}</span>
+              ${isThisPlaying ? '<span class="badge gold">♪ NOW PLAYING</span>' : ''}
+            </div>
+            <div class="sound-card-desc">${tr.desc}</div>
+          </div>
+          <button class="ac-btn mini ${isThisPlaying ? 'gold-outline' : 'primary'}">${isThisPlaying ? '♪ 再生中' : '▶ 再生'}</button>
+        `;
+        card.querySelector('button').addEventListener('click', () => {
+          ACGame.audio.unlock();
+          if (ACGame.settings && !ACGame.settings.bgmEnabled) {
+            ACGame.settings.bgmEnabled = true;
+            this.applySettings();
+            this.saveSettings();
+          }
+          ACGame.audio.playBgm(tr.key);
+          this.renderGallerySoundTest();
+        });
+        listEl.appendChild(card);
+      });
+    }
+
     // ========== AC ASSEMBLE & MT FIELD MODIFICATION ==========
     openAssembleModal(rosterUid) {
       const u = this.state && this.state.roster.find((x) => x.rosterUid === rosterUid);
@@ -2093,6 +2194,7 @@
       this.state.supplies -= p.costSup;
       u.mods.push(partId);
       ACGame.audio.confirm();
+      this.unlockAchievement('ace_mechanic');
       this.addSitrep(`【${ct === 'ac' ? 'ACガレージ換装' : 'MT現地改修'}】${u.name}に「${p.name}」を搭載！→ 結果：${p.effectText}。`, 'gold');
       this.renderAssembleModal();
       this.renderStrategyUI();
@@ -2146,6 +2248,7 @@
       s.unrest = Math.max(0, s.unrest - 6);
       const fName = (ACGame.FACTION_INFO[fk] || {}).name || fk;
       ACGame.audio.confirm();
+      this.unlockAchievement('master_diplomat');
       this.addSitrep(`【外交・一時停戦締結】${fName}と21日間の一時停戦協定を締結（交渉費 ${cost.toLocaleString()} COAM）。→ 結果：期間中は同勢力からの拠点襲撃が停止する！`, 'gold');
       this.renderStrategyUI();
       this.saveCampaign();
@@ -3140,6 +3243,25 @@
       this.renderStrategyUI();
     }
 
+    repairAllDamagedUnits() {
+      if (!this.state) return;
+      const targets = this.state.roster.filter((u) => !u.destroyed && u.currentAp < u.ap);
+      if (targets.length === 0) return;
+      const totalCost = targets.reduce((sum, u) => sum + this.getUnitRepairCost(u), 0);
+      if (this.state.coam < totalCost) {
+        ACGame.audio.alert();
+        return;
+      }
+      this.state.coam -= totalCost;
+      targets.forEach((u) => {
+        u.currentAp = u.ap;
+      });
+      ACGame.audio.confirm();
+      this.addSitrep(`【整備班・一括整備】損傷中の生存機体 ${targets.length}機を一括修理（合計 ${totalCost.toLocaleString()} COAM）。→ 結果：全機AP全回復！`, 'cyan');
+      this.renderStrategyUI();
+      this.saveCampaign();
+    }
+
     // ========== 1-MISSION SPOT MERCENARIES & COVERT OPS ==========
     refreshMercPool(paid) {
       if (paid) {
@@ -3840,8 +3962,8 @@
       setBtn('cmd-attack', isPlayer && !sel.acted && !sel.staggered, c.actionMode === 'attack');
       const skBtn = document.getElementById('cmd-skill');
       skBtn.innerHTML = sel && sel.skill
-        ? `<span class="cmd-skill-tag">固有スキル</span><span class="cmd-skill-name">${sel.skill.name}</span>`
-        : '固有スキル';
+        ? `<span class="cmd-skill-tag"><span class="kbd-hint">[3]</span>固有スキル</span><span class="cmd-skill-name">${sel.skill.name}</span>`
+        : '<span class="kbd-hint">[3]</span>固有スキル';
       skBtn.title = sel && sel.skill ? `${sel.skill.name}: ${sel.skill.desc}` : '';
       setBtn('cmd-skill', isPlayer && !sel.acted && !sel.staggered && sel.skill && sel.skillCd === 0, c.actionMode === 'skill');
       setBtn('cmd-scan', isPlayer && !sel.acted && !sel.staggered, false);
@@ -4067,6 +4189,10 @@
         if (summary.icewormSlain) this.unlockAchievement('iceworm_slayer');
         if (summary.hadBoss && lostNames.length === 0) this.unlockAchievement('flawless_boss');
         if (summary.onlyMtAllies) this.unlockAchievement('mt_pride');
+        const pfAch = this.state.playerFaction || 'arquebus';
+        if (this.state.nodes.filter((n) => !n.isFinalNode && n.owner !== pfAch).length === 0) {
+          this.unlockAchievement('total_domination');
+        }
       }
 
       const netProfit = grossReward + mercBounty + sRankBonus - ammoCost - repairCost;
@@ -4338,9 +4464,25 @@
               ? 'allmind_victory'
               : endingId
       );
-      document.getElementById('ending-code').textContent = data.code;
-      document.getElementById('ending-title').textContent = data.title;
-      document.getElementById('ending-text').textContent = data.text;
+      let dispCode = data.code;
+      let dispTitle = data.title;
+      let dispText = data.text;
+      if (endingId === 'rad_fires_victory' && this.state && this.state.flags) {
+        if (this.state.flags.rad_621_ally && !this.state.flags.rad_621_defect) {
+          dispCode = 'ENDING A-O // FIRES OF RAVEN (WITH C4-621)';
+          dispTitle = 'レイヴンの火 — 仲間と共に打ち上げた花火';
+          dispText =
+            '軌道上の死闘の末、シンダー・カーラ、チャティ、ハンドラー・ウォルター、そして真実を共有した相棒 C4-621（レイヴン）は、アーキバスと解放戦線の防衛網をすべて突破した。\n\n巨大戦艦ザイレムがバスキュラープラントへ激突した瞬間、星系全体を包み込む深紅の炎——「レイヴンの火」が夜空を焼き尽くす。\n\n燃えゆく空の彼方で、カーラは晴れやかに笑った——「よくやってくれたな、ビジター……あんたと打ち上げた花火、一生忘れやしないぜ」。傍らでウォルターが静かに呟く。「……よくやったな、621。これで、お前も自由だ」';
+        } else {
+          dispCode = 'ENDING A-O // FIRES OF RAVEN (LONE OVERSEER)';
+          dispTitle = 'レイヴンの火 — 離反した猟犬を越えて';
+          dispText =
+            '軌道上の最終決戦にて、シンダー・カーラ、チャティ、そしてハンドラー・ウォルターは、エアと共鳴し立ち塞がった C4-621 とラスティ、さらにはアーキバスの防衛網を血の滲む死闘の末に打ち破った。\n\n巨大戦艦ザイレムがバスキュラープラントへと激突した瞬間、星系全体を包み込む深紅の炎——「レイヴンの火」が夜空を焼き尽くす。\n\n「……すまなかったな、621。お前にはお前の空があったのだろうが……」ウォルターの静かな独白の隣で、カーラは微笑んだ——「悪くない花火だったろ、チャティ？」';
+        }
+      }
+      document.getElementById('ending-code').textContent = dispCode;
+      document.getElementById('ending-title').textContent = dispTitle;
+      document.getElementById('ending-text').textContent = dispText;
 
       const owned = this.state.nodes.filter((n) => n.owner === (this.state.playerFaction || 'arquebus')).length;
       const sCount = Object.keys(this.state.sRankNodes || {}).length;
@@ -4358,6 +4500,14 @@
         ACGame.audio.victory();
         this.unlockAchievement('true_stargazer');
         if (this.state.hardMode) this.unlockAchievement('hard_clear');
+        if (this.state.strictEcon) this.unlockAchievement('strict_survivor');
+        if (endingId === 'rad_fires_victory') {
+          if (this.state.flags && this.state.flags.rad_621_ally && !this.state.flags.rad_621_defect) {
+            this.unlockAchievement('overseer_with_621');
+          } else {
+            this.unlockAchievement('overseer_lone_wolf');
+          }
+        }
       }
     }
 
@@ -4409,7 +4559,20 @@
         autoDefBtn.classList.add('hidden');
       }
 
-      // Left Panel: Roster
+      // Left Panel: Roster & Bulk Repair Button
+      const repAllBtn = document.getElementById('btn-repair-all');
+      if (repAllBtn) {
+        const dmgUnits = s.roster.filter((u) => !u.destroyed && u.currentAp < u.ap);
+        if (dmgUnits.length > 0) {
+          const totalRep = dmgUnits.reduce((sum, u) => sum + this.getUnitRepairCost(u), 0);
+          repAllBtn.textContent = `🔧 全機一括修理 (${dmgUnits.length}機 / ${totalRep.toLocaleString()} COAM)`;
+          repAllBtn.disabled = s.coam < totalRep;
+        } else {
+          repAllBtn.textContent = '🔧 全機一括修理 (損傷機なし)';
+          repAllBtn.disabled = true;
+        }
+      }
+
       const rosterEl = document.getElementById('roster-list');
       rosterEl.innerHTML = '';
       let totalPower = 0;

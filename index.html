@@ -10,7 +10,7 @@
   <meta property="og:description" content="AC6非公式ファンメイド二次創作ストラテジーゲーム（非営利・無料・PC/スマホ対応）。全6勢力・9×9戦術バトル・オリジナルシンセBGM搭載。制作：葱鴨　草餅 (@Negi_kamo1020)" />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary" />
-  <title>ARMORED CORE: VISION OF STARGAZER // ver.3.0.3</title>
+  <title>ARMORED CORE: VISION OF STARGAZER // ver.3.1.1</title>
   <link rel="icon" href="assets/icon_v5.ico" sizes="any" />
   <link rel="icon" type="image/png" href="assets/icon.png?v=5" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -28,7 +28,7 @@
     </div>
     <div class="title-hud">
       <div class="title-top-bar">
-        <span id="game-version-top">ALLMIND // TACTICAL SIMULATION — ver.3.0.3</span>
+        <span id="game-version-top">ALLMIND // TACTICAL SIMULATION — ver.3.1.1</span>
         <span class="title-live-pill"><span class="live-dot"></span> RUBICON III ORBITAL UPLINK : ACTIVE</span>
       </div>
 
@@ -87,7 +87,7 @@
                 <span class="btn-tag">05</span>
                 <div>
                   <div class="title-mini-main">GALLERY</div>
-                  <div class="title-mini-sub" id="title-ending-progress">ED(0/14)・実績(0/12)・機体</div>
+                  <div class="title-mini-sub" id="title-ending-progress">ED(0/14)・実績(0/18)・機体</div>
                 </div>
               </button>
               <button id="btn-title-settings" class="ac-btn title-mini-btn">
@@ -117,7 +117,7 @@
       </div>
 
       <div class="title-footer">
-        <span id="game-version-footer">ARMORED CORE: VISION OF STARGAZER // ver.3.0.3 // 9×9 GRID STRATEGY</span>
+        <span id="game-version-footer">ARMORED CORE: VISION OF STARGAZER // ver.3.1.1 // 9×9 GRID STRATEGY</span>
         <span>UNOFFICIAL FAN-MADE STRATEGY // CREATED BY 葱鴨　草餅 (@Negi_kamo1020)</span>
       </div>
     </div>
@@ -228,6 +228,9 @@
         <div class="panel-header">
           <span>DEPLOYABLE FORCES</span>
           <span id="roster-count" class="badge">0 UNITS</span>
+        </div>
+        <div class="roster-quick-bar">
+          <button id="btn-repair-all" class="ac-btn mini cyan-outline full" disabled title="大破エースを除く、損傷中の生存機体を一括修理します">🔧 全機一括修理 (損傷なし)</button>
         </div>
         <div class="panel-body scrollable" id="roster-list"></div>
         <div class="panel-footer">
@@ -388,6 +391,7 @@
         <span>推定補給費: <strong id="combat-expense" class="warn">0</strong></span>
       </div>
       <div class="combat-speed-controls">
+        <button id="btn-combat-fast" class="ac-btn mini" title="敵フェーズの移動・攻撃演出を高速化します">敵ターン: 通常</button>
         <button id="btn-combat-settings" class="ac-btn mini" title="音量・フルスクリーン設定">SETTINGS</button>
         <button id="btn-combat-tutorial" class="ac-btn mini cyan-outline" title="戦闘コマンド・地形ガイド">GUIDE</button>
         <button id="btn-combat-abort" class="ac-btn mini danger">作戦中止(撤退)</button>
@@ -441,18 +445,18 @@
         </div>
 
         <div class="cmd-grid">
-          <button class="ac-btn cmd-btn" id="cmd-move" data-mode="move" disabled>移動 [MOVE]</button>
-          <button class="ac-btn cmd-btn" id="cmd-attack" data-mode="attack" disabled>攻撃 [ATTACK]</button>
-          <button class="ac-btn cmd-btn gold-outline" id="cmd-skill" data-mode="skill" disabled>固有スキル</button>
-          <button class="ac-btn cmd-btn cyan-outline" id="cmd-scan" data-mode="scan" disabled>索敵 [SCAN]</button>
-          <button class="ac-btn cmd-btn" id="cmd-guard" data-mode="guard" disabled>防御待機</button>
-          <button class="ac-btn cmd-btn danger" id="cmd-retreat" data-mode="retreat" disabled>撤退離脱</button>
+          <button class="ac-btn cmd-btn" id="cmd-move" data-mode="move" disabled><span class="kbd-hint">[1]</span>移動 [MOVE]</button>
+          <button class="ac-btn cmd-btn" id="cmd-attack" data-mode="attack" disabled><span class="kbd-hint">[2]</span>攻撃 [ATTACK]</button>
+          <button class="ac-btn cmd-btn gold-outline" id="cmd-skill" data-mode="skill" disabled><span class="kbd-hint">[3]</span>固有スキル</button>
+          <button class="ac-btn cmd-btn cyan-outline" id="cmd-scan" data-mode="scan" disabled><span class="kbd-hint">[4]</span>索敵 [SCAN]</button>
+          <button class="ac-btn cmd-btn" id="cmd-guard" data-mode="guard" disabled><span class="kbd-hint">[5]</span>防御待機</button>
+          <button class="ac-btn cmd-btn danger" id="cmd-retreat" data-mode="retreat" disabled><span class="kbd-hint">[6]</span>撤退離脱</button>
         </div>
 
-        <button id="btn-end-turn" class="ac-btn primary hero-btn-side">▶ ターン終了 [END PHASE]</button>
+        <button id="btn-end-turn" class="ac-btn primary hero-btn-side">▶ ターン終了 [E]</button>
 
         <div class="sub-block">
-          <div class="sub-title">戦術支援 [THEATER SUPPORT]</div>
+          <div class="sub-title">戦術支援 [THEATER SUPPORT — Q / R]</div>
           <button id="btn-skill-pa" class="ac-btn mini cyan-outline full">
             <span id="label-skill-pa">パルスアーマー展開</span><span id="cd-pa">READY</span>
           </button>
@@ -654,7 +658,7 @@
             <h4>■ 戦域マップの操作と下部アクションボタン</h4>
             <div class="guide-table">
               <div class="guide-row"><span class="guide-key cyan">ホイール / 左ドラッグ（スマホは指操作）</span><span>地図の<strong>ズームイン・ズームアウト（1.0x〜3.0x）</strong>と<strong>自由移動（パン）</strong>ができます（スマホは1本指ドラッグ移動・2本指ピンチ拡縮）。右上の <code>＋ / － / 全体・視点</code> ボタンでも操作可能です。</span></div>
-              <div class="guide-row"><span class="guide-key">マップ記号</span><span>自軍拠点の右上 <span class="badge cyan">G2</span> は駐留守備隊の機数、赤点滅の <strong class="coral">RAID!</strong> は敵襲撃中、黄点滅枠は侵攻可能な敵拠点を示します。</span></div>
+              <div class="guide-row"><span class="guide-key">マップ記号</span><span>自軍拠点の右上 <span class="badge cyan">G2</span> は駐留守備隊の機数、左上 <span class="badge gold">★</span> はSランク制圧済み、敵本拠点の右上 <span class="badge coral">HQ</span> は本拠点増援あり、赤点滅の <strong class="coral">RAID!</strong> は敵襲撃中、黄点滅枠は侵攻可能な敵拠点を示します。</span></div>
               <div class="guide-row"><span class="guide-key gold">▶ 作戦開始 [DEPLOY] / 🌊 海越え作戦</span><span>隣接する敵拠点へ9×9戦術バトルを仕掛けます。敵の<strong>本拠点</strong>は他の敵拠点が残っていると増援が押し寄せるため、周辺拠点を先に落として孤立させると有利！特定勢力の全拠点を制圧すると<strong>勢力壊滅</strong>となり以後の襲撃が止まります。また、勢力固有の<strong>「🌊 海越え作戦」</strong>でグリッド086以外の方法でも中央氷原へ進出できます。</span></div>
               <div class="guide-row"><span class="guide-key cyan">🛡 守備隊配備 [GARRISON]</span><span>自軍支配拠点を選択時に出現。予備・量産機を最大6機まで駐留させ、敵の襲撃に備えます（駐留中は通常侵攻へ出撃不可）。</span></div>
               <div class="guide-row"><span class="guide-key coral">⚠ 緊急防衛出撃 / 🛡 自動迎撃</span><span>敵襲撃発生時に出現。期限内に手動防衛戦（現地守備隊＋主力共闘）で撃退するか、守備隊のみで自動迎撃させます。放置すると拠点が奪われます。</span></div>
@@ -670,7 +674,7 @@
               <div class="guide-row"><span class="guide-key gold">🔧 AC換装 / MT改修 / 専用規格</span><span>・<strong>AC規格機体（最大2枠）</strong>：高推力ブースター / 長距離FCS / 外付けPA拡張 / 増加装甲フレーム / <strong>補助サブジェネレーター増設</strong> / 広域光学スキャナーの全6種を換装可能。<br>・<strong>MT・量産兵器（最大1枠）</strong>：ACパーツは装着不可。代わりに<strong>溶接式増加装甲・外付け補助サブジェネレーター・簡易照準センサー</strong>の現地改修キット3種のみ搭載可能。<br>・<strong>専用規格（バルテウス・LC/HC・大型兵器・C兵器等）</strong>：独自構造のため汎用パーツ換装不可（解除時は50%返還）。</span></div>
               <div class="guide-row"><span class="guide-key gold">熟練度（撃墜数昇格）＆ Sランク評価</span><span>戦場で敵を撃破した味方機は撃墜数に応じて <strong>VETERAN (2撃墜) → ACE (5撃墜) → LEGEND (10撃墜)</strong> へ昇格し攻防が成長します！また作戦勝利時はターン数・損害・収支から <strong>RANK S〜D</strong> が判定され、Sランクで特別報奨金＋実績解除対象になります。</span></div>
               <div class="guide-row"><span class="guide-key cyan">右クリックで機体詳細表示</span><span>戦略画面の部隊リスト・生産・傭兵・出撃編成・守備隊、さらに9×9戦闘中の盤面ユニットや右リストを<strong>右クリック</strong>すると、見切れたフルネームや全ステータス・搭載パーツ・固有スキル詳細をいつでも確認できます。</span></div>
-              <div class="guide-row"><span class="guide-key">修理 / 修復ボタン</span><span>損傷機体を即時全回復します。ネームドエースは大破しても高額費用で修復復帰できますが、量産機や傭兵は大破すると完全ロストします。</span></div>
+              <div class="guide-row"><span class="guide-key">修理 / 全機一括修理ボタン</span><span>損傷機体を即時全回復します。左パネル上部の<strong>「全機一括修理」</strong>で生存中の軽傷機をまとめて修理可能（高額な大破エース修復は誤爆防止のため個別操作）。量産機や傭兵は大破すると完全ロストします。</span></div>
               <div class="guide-row"><span class="guide-key warn">使い捨て囮ボタン</span><span>契約した傭兵のみ指定可能。戦闘中に敵の攻撃を最優先で引きつける「肉壁・囮」として運用できます。</span></div>
               <div class="guide-row"><span class="guide-key cyan">🛡拠点名バッジ</span><span>その拠点に守備隊として駐留中であることを示します。</span></div>
             </div>
@@ -691,10 +695,10 @@
         <div id="tut-pane-combat" class="tut-pane">
           <div class="manual-section">
             <h4>■ 9×9グリッド戦術バトルの操作手順</h4>
-            <p>ターン制のコマンドバトルです。1ターン中に各味方機は<strong>「移動 1回」＋「攻撃 / スキル / 索敵 / 防御のうち 1回」</strong>を実行できます。右クリックでコマンド選択をキャンセルできます。</p>
+            <p>ターン制のコマンドバトルです。1ターン中に各味方機は<strong>「移動 1回」＋「攻撃 / スキル / 索敵 / 防御のうち 1回」</strong>を実行できます。右クリックでキャンセル／機体詳細表示。キーボード操作：<strong><code>1〜6</code></strong> コマンド選択、<strong><code>Tab</code></strong> 次の機体へ切替、<strong><code>Q</code></strong> 戦術支援、<strong><code>R</code></strong> オーバードレールキャノン、<strong><code>E</code></strong> ターン終了。右上の<strong>「敵ターン: 高速」</strong>で敵フェーズ演出を高速化できます。</p>
             <div class="guide-table">
               <div class="guide-row"><span class="guide-key cyan">移動 [MOVE]</span><span>青枠の到達可能マスをクリックして移動します（障害物は通行不可、遮蔽・高台・氷は移動コスト2）。</span></div>
-              <div class="guide-row"><span class="guide-key coral">攻撃 [ATTACK]</span><span>赤枠の射程内かつ射線（LoS）が通る敵をクリックして攻撃。カーソルを合わせると<strong>画面下に予測ダメージと補正理由</strong>が表示されます。</span></div>
+              <div class="guide-row"><span class="guide-key coral">攻撃 [ATTACK]</span><span>赤枠の射程内かつ射線（LoS）が通る敵をクリックして攻撃。カーソルを合わせると<strong>敵の頭上と画面下に予測ダメージ・KILL!(撃破確定)・STUN!(スタッガー確定)</strong>が表示されます。</span></div>
               <div class="guide-row"><span class="guide-key gold">固有スキル</span><span>機体ごとの強力な必殺技（曲射・装甲貫通・高ACS衝撃・再行動・シールド再生・スキャン等）。使用後はクールダウンが発生します。</span></div>
               <div class="guide-row"><span class="guide-key cyan">索敵 [SCAN]</span><span>半径4マスのステルス機（ゴースト等）を完全に炙り出してロックオン状態にします。</span></div>
               <div class="guide-row"><span class="guide-key">防御待機</span><span>その場で行動を終え、次ターンまで被ダメージ-35%＆APを8%回復します。</span></div>
@@ -952,10 +956,11 @@
         <span>ALLMIND ARCHIVE // エンディング回収図鑑 ＆ 機体ギャラリー</span>
         <button id="btn-close-gallery" class="ac-btn mini">閉じる</button>
       </div>
-      <div class="gallery-tab-bar three">
-        <button class="gal-tab-btn active" data-gal="endings">1. エンディング図鑑 (<span id="gal-ed-count">0/14</span>)</button>
-        <button class="gal-tab-btn" data-gal="units">2. 機体ドット絵ギャラリー</button>
-        <button class="gal-tab-btn" data-gal="ach">3. 実績・トロフィー (<span id="gal-ach-count">0/12</span>)</button>
+      <div class="gallery-tab-bar four">
+        <button class="gal-tab-btn active" data-gal="endings">1. ED図鑑 (<span id="gal-ed-count">0/14</span>)</button>
+        <button class="gal-tab-btn" data-gal="units">2. 機体ドット絵</button>
+        <button class="gal-tab-btn" data-gal="ach">3. 実績 (<span id="gal-ach-count">0/18</span>)</button>
+        <button class="gal-tab-btn" data-gal="sound">4. SOUND TEST (5曲)</button>
       </div>
       <div class="modal-body scrollable tut-body">
         <div id="gal-pane-endings" class="gal-pane active">
@@ -976,6 +981,19 @@
         </div>
         <div id="gal-pane-ach" class="gal-pane">
           <div id="gallery-ach-list" class="ach-grid"></div>
+        </div>
+        <div id="gal-pane-sound" class="gal-pane">
+          <div class="sound-test-header">
+            <div>
+              <div class="sub-title" style="margin-bottom:2px;">ORIGINAL SYNTH BGM JUKEBOX // 全5曲</div>
+              <div id="sound-test-now" class="muted-note">再生中: 待機中</div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button id="btn-sound-stop" class="ac-btn mini danger">■ BGM停止</button>
+              <button id="btn-sound-restore" class="ac-btn mini cyan-outline">↺ 元の画面BGMへ戻す</button>
+            </div>
+          </div>
+          <div id="gallery-sound-list" class="sound-grid"></div>
         </div>
       </div>
       <div class="modal-footer">

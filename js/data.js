@@ -7,7 +7,7 @@
 (function () {
   const ACGame = (window.ACGame = window.ACGame || {});
 
-  ACGame.VERSION = '3.0.3';
+  ACGame.VERSION = '3.1.1';
 
   ACGame.FACTION_INFO = {
     arquebus: { name: 'アーキバス', color: '#48e5ff', accent: '#f0c24b' },
@@ -798,7 +798,7 @@
     rad_defeat: 'RaD / オーバーシアールートで敗北条件に達する'
   };
 
-  // Mission Achievements / Trophies (12 Trophies — Persisted & Exported with Save Codes!)
+  // Mission Achievements / Trophies (18 Trophies — Persisted & Exported with Save Codes!)
   ACGame.ACHIEVEMENTS = [
     { id: 'first_win', name: '初陣突破', desc: 'いずれかの作戦で初勝利を収める', icon: '★' },
     { id: 's_rank_first', name: '完璧なる作戦遂行', desc: '作戦評価で初の「RANK S」を獲得する', icon: 'S' },
@@ -810,7 +810,13 @@
     { id: 'flawless_boss', name: '無傷の制圧', desc: '味方大破ゼロでボス戦（ボス機体を含む作戦）に勝利する', icon: '🛡' },
     { id: 'mt_pride', name: '名もなき兵士の意地', desc: 'ACを1機も入れず、MT・量産兵器のみで出撃して作戦勝利する', icon: '⚙' },
     { id: 'tycoon', name: '星外メガコーポ級の財力', desc: '保有資金 300,000 COAM 以上を達成する', icon: '¥' },
+    { id: 'ace_mechanic', name: '熟練ガレージ技師', desc: 'ACパーツ換装またはMT現地改修で自軍機体を強化する', icon: '🔧' },
+    { id: 'master_diplomat', name: '戦場の外交官', desc: '他勢力と一時停戦協定を締結し、戦火を交渉で制御する', icon: '⚖' },
+    { id: 'total_domination', name: 'ルビコン完全制覇', desc: '1つのキャンペーン内で通常拠点（全18拠点）をすべて制圧する', icon: '♛' },
     { id: 'true_stargazer', name: '星を見上げる者', desc: 'いずれかの勢力で勝利エンディングに到達する', icon: '✦' },
+    { id: 'overseer_with_621', name: '共に見上げた花火', desc: 'RaD / オーバーシアールートでC4-621と仲間として共闘し、「レイヴンの火」を完遂する', icon: '◈' },
+    { id: 'overseer_lone_wolf', name: 'さらば、621', desc: 'RaD / オーバーシアールートで離反したC4-621を退け、「レイヴンの火」を完遂する', icon: '✖' },
+    { id: 'strict_survivor', name: '緊縮財政の覇者', desc: '「資金厳格縛り」モードで勝利エンディングに到達する', icon: '¥+' },
     { id: 'hard_clear', name: 'ルビコンの頂点', desc: 'ハードモード（NEW GAME+）で勝利エンディングに到達する', icon: '👑' }
   ];
 

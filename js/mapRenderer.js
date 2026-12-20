@@ -553,6 +553,26 @@
             ctx.font = 'bold 7px monospace';
             ctx.fillText(`G${garrCount}`, node.x + 8, node.y - 4);
           }
+        } else if (node.unlocked && ACGame.FACTION_HQ_NODES && ACGame.FACTION_HQ_NODES[node.owner] === node.id) {
+          // Enemy Faction HQ Badge (warns player that surviving bases send reinforcements!)
+          ctx.fillStyle = '#240b12';
+          ctx.fillRect(node.x + 6, node.y - 11, 16, 9);
+          ctx.strokeStyle = '#ff475e';
+          ctx.strokeRect(node.x + 6.5, node.y - 10.5, 15, 8);
+          ctx.fillStyle = '#ffe28a';
+          ctx.font = 'bold 7px monospace';
+          ctx.fillText('HQ', node.x + 8, node.y - 4);
+        }
+
+        // S-Rank Conquest Golden Star Badge!
+        if (state.sRankNodes && state.sRankNodes[node.id]) {
+          ctx.fillStyle = '#1a1406';
+          ctx.fillRect(node.x - 16, node.y - 11, 10, 9);
+          ctx.strokeStyle = '#f0c24b';
+          ctx.strokeRect(node.x - 15.5, node.y - 10.5, 9, 8);
+          ctx.fillStyle = '#ffe28a';
+          ctx.font = 'bold 8px sans-serif';
+          ctx.fillText('★', node.x - 15, node.y - 3.5);
         }
 
         // Bribed covert-ops pip

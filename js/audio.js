@@ -312,6 +312,30 @@
       return this.bgmEnabled ? BGM_TRACKS[key].title : `${BGM_TRACKS[key].title} (OFF)`;
     }
 
+    getCurrentTrackKey() {
+      return this.desiredTrackKey || this.currentTrackKey;
+    }
+
+    isBgmPlaying() {
+      return !!(this.bgmEnabled && this.schedulerTimer);
+    }
+
+    getTrackList() {
+      const descMap = {
+        title: '灰の舞う軌道上空をイメージしたダーク・アンビエント（Dドリアン）',
+        strategy: 'ルビコン戦域の冷徹な戦況監視と謀略を彩る戦術シンセ（Cマイナー）',
+        combat: '9×9グリッド戦の緊張感と機体駆動を刻むインダストリアル・ビート（Eマイナー）',
+        boss: '強敵エース・C兵器・軌道最終決戦で響く高速コーラル共鳴曲（F#フリジアン）',
+        ending: '戦役の果てに夜明けを見上げる静謐な終幕シンセ（Aマイナー）'
+      };
+      return Object.keys(BGM_TRACKS).map((key) => ({
+        key,
+        title: BGM_TRACKS[key].title,
+        bpm: BGM_TRACKS[key].bpm,
+        desc: descMap[key] || ''
+      }));
+    }
+
     // ========== PROCEDURAL BGM SEQUENCER ==========
     playBgm(trackKey) {
       if (!BGM_TRACKS[trackKey]) return;
