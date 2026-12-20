@@ -7,7 +7,7 @@
 (function () {
   const ACGame = (window.ACGame = window.ACGame || {});
 
-  ACGame.VERSION = '3.2.1';
+  ACGame.VERSION = '3.2.2';
 
   ACGame.FACTION_INFO = {
     arquebus: { name: 'アーキバス', color: '#48e5ff', accent: '#f0c24b' },
@@ -2805,11 +2805,11 @@
     boss_nineball: {
       id: 'boss_nineball', name: 'ナインボール', role: '【演習・敵専用】伝説の深紅AC',
       sprite: 'ac_nineball', factionPal: 'pal_nineball',
-      power: 150, ap: 6800, atk: 420, def: 52, move: 5, range: 4, vision: 6, shieldMax: 1200,
+      power: 180, ap: 9200, atk: 490, def: 62, move: 6, range: 5, vision: 6, shieldMax: 1800,
       weaponType: 'plasma_burst', isBoss: true, isFinalBoss: true, isCustomEnemyOnly: true,
       bossSkill: 'パルスライフル＆肩部グレネード超機動連撃',
-      gimmickHint: '演習・敵専用SUPER BOSS：毎ターン2回連続行動＋PA1200＋超火力！6対1でも油断すれば殲滅される！',
-      desc: 'カスタム演習にのみ敵専用として出現する、正体不明の伝説の赤いAC。圧倒的な機動・装甲・2回連続行動で6機編成すら単騎で蹂躙する。撃破すると実績「ナインブレイカー」を解除！'
+      gimmickHint: '演習・敵専用SUPER BOSS：毎T PA+450再生・第1形態2回行動／AP半減で第2形態3回行動＋スタッガー即復帰！',
+      desc: 'カスタム演習にのみ敵専用として出現する、正体不明の伝説の赤いAC。圧倒的な機動・耐久・PA自動再生・最大3回連続行動で最強6機編成すら単騎で蹂躙する。撃破すると実績「ナインブレイカー」を解除！'
     }
   };
 

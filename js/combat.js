@@ -411,7 +411,7 @@
         skill: data.skill || null,
         skillCd: 0,
         acs: 0,
-        acsMax: data.isFinalBoss ? 220 : (data.isBoss ? 170 : 100),
+        acsMax: data.id === 'boss_nineball' ? 340 : (data.isFinalBoss ? 220 : (data.isBoss ? 170 : 100)),
         staggered: false,
         guarding: false,
         moved: false,
@@ -1250,12 +1250,17 @@
       // Final Boss Phase 2 Overdrive at <= 50% AP!
       if (unit.alive && unit.ap > 0 && (unit.isFinalBoss || unit.templateId === 'cel240') && !unit.phase2Triggered && unit.ap <= unit.maxAp * 0.5) {
         unit.phase2Triggered = true;
-        unit.shield = Math.max(unit.shield, Math.round((unit.shieldMax || 500) * 0.75));
-        unit.atk = Math.round(unit.atk * 1.18);
-        this.shakeTimer = 20;
+        const isNB = unit.templateId === 'boss_nineball';
+        unit.shield = Math.max(unit.shield, Math.round((unit.shieldMax || 500) * (isNB ? 1.0 : 0.75)));
+        unit.atk = Math.round(unit.atk * (isNB ? 1.22 : 1.18));
+        this.shakeTimer = 24;
         ACGame.audio.coralBeam();
-        this.showBanner(`PHASE 2 OVERDRIVE // ${unit.name}`, 2.2);
-        this.pushFeed(`警告！${unit.name} の出力が臨界突破！シールド再展開＆火力上昇！`);
+        this.showBanner(isNB ? 'LIMITER RELEASE // ナインボール第2形態（3回行動解放！）' : `PHASE 2 OVERDRIVE // ${unit.name}`, 2.4);
+        this.pushFeed(
+          isNB
+            ? '緊急警告！ナインボールがリミッター完全解除！PA全回復・火力+22%・毎ターン3回連続行動へ移行！！'
+            : `警告！${unit.name} の出力が臨界突破！シールド再展開＆火力上昇！`
+        );
       }
 
       // Mid-battle half-AP character quote!
@@ -1342,8 +1347,9 @@
               this.effects.push({ type: 'burst', x: tc.cx, y: tc.cy, color: '#ff475e', life: 18 });
               const victim = this.getUnitAt(pt.x, pt.y);
               if (victim && victim.side === 'ally') {
-                const dmg = victim.guarding ? 215 : 330;
-                this.applyDamage(victim, dmg, 65, 1.2);
+                const isNB = boss.templateId === 'boss_nineball';
+                const dmg = isNB ? (victim.guarding ? 300 : 460) : (victim.guarding ? 215 : 330);
+                this.applyDamage(victim, dmg, isNB ? 85 : 65, 1.2);
               }
             });
             this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
@@ -1365,15 +1371,27 @@
             e.ap = Math.max(1, e.ap - curTile.hazardDmg);
           }
 
-          if (e.staggered) {
-            e.staggered = false;
-            this.addFloatText(e.x, e.y, 'RECOVERED', '#ffaa44');
-            await this.sleep(320);
-            continue;
+          const isNineball = e.templateId === 'boss_nineball';
+          if (isNineball && e.shield < e.shieldMax) {
+            const regen = Math.min(450, e.shieldMax - e.shield);
+            e.shield += regen;
+            this.addFloatText(e.x, e.y, `PA +${regen}`, '#ff6b7f');
+            this.pushFeed(`ナインボールのパルスアーマー自動再生（+${regen}）！`);
           }
 
-          // NINE-BALL acts TWICE per Enemy Phase so he truly dominates even 1v6!
-          const actionCount = e.templateId === 'boss_nineball' ? 2 : 1;
+          let wasStaggered = false;
+          if (e.staggered) {
+            e.staggered = false;
+            wasStaggered = true;
+            this.addFloatText(e.x, e.y, isNineball ? '緊急復帰!' : 'RECOVERED', '#ffaa44');
+            await this.sleep(320);
+            if (!isNineball) continue;
+            // Nine-Ball shakes off stagger quickly and still retains 1 counter-action!
+            this.pushFeed('警告：ナインボールがACS過負荷から緊急復帰し反撃へ転じた！');
+          }
+
+          // NINE-BALL acts TWICE in Phase 1 and THREE TIMES in Phase 2 (or 1 action if recovering from stagger)!
+          const actionCount = isNineball ? (wasStaggered ? 1 : (e.phase2Triggered ? 3 : 2)) : 1;
           for (let actIdx = 0; actIdx < actionCount; actIdx++) {
             if (!this.running || this.finished || !e.alive) return;
             const allies = this.units.filter((a) => a.side === 'ally' && a.alive && !a.escaped);
@@ -1464,22 +1482,25 @@
 
               const { dmg } = this.computeDamagePreview(e, victim, false);
               this.checkRivalBanter(e, victim);
-              // Nine-Ball 2nd action fires shoulder grenade AoE; other bosses fire AoE on even turns!
+              // Nine-Ball 2nd action fires shoulder grenade AoE; 3rd action in Phase 2 fires Moonlight Slash; other bosses fire AoE on even turns!
               const isNineballGrenade = e.templateId === 'boss_nineball' && actIdx === 1;
-              if (isNineballGrenade || (e.isBoss && this.turn % 2 === 0 && e.uid !== telegraphedBossUid && (e.weaponType === 'coral' || e.weaponType === 'missile_swarm' || e.weaponType === 'plasma_burst'))) {
+              const isNineballMoonlight = e.templateId === 'boss_nineball' && actIdx === 2;
+              if (isNineballGrenade || isNineballMoonlight || (e.isBoss && this.turn % 2 === 0 && e.uid !== telegraphedBossUid && (e.weaponType === 'coral' || e.weaponType === 'missile_swarm' || e.weaponType === 'plasma_burst'))) {
                 this.pushFeed(
-                  isNineballGrenade
-                    ? `ナインボールの連続行動【肩部グレネードキャノン掃射】！`
-                    : `${e.name} の必殺攻撃【${e.bossSkill || '広範囲掃射'}】！`
+                  isNineballMoonlight
+                    ? `ナインボール第2形態・3連撃【月光レーザーブレード光波】！`
+                    : isNineballGrenade
+                      ? `ナインボールの連続行動【肩部グレネードキャノン掃射】！`
+                      : `${e.name} の必殺攻撃【${e.bossSkill || '広範囲掃射'}】！`
                 );
                 allies.forEach((a) => {
                   if (Math.abs(a.x - victim.x) + Math.abs(a.y - victim.y) <= 1) {
                     const { dmg: aoeDmg } = this.computeDamagePreview(e, a, false);
-                    this.applyDamage(a, Math.round(aoeDmg * 0.9), 38, 1.0, e);
+                    this.applyDamage(a, Math.round(aoeDmg * (isNineballMoonlight ? 1.05 : 0.92)), 42, 1.15, e);
                   }
                 });
               } else {
-                this.applyDamage(victim, dmg, e.templateId === 'boss_nineball' ? 38 : 28, 1.0, e);
+                this.applyDamage(victim, dmg, e.templateId === 'boss_nineball' ? 42 : 28, 1.0, e);
                 this.pushFeed(`${e.name} が ${victim.name} へ攻撃（${dmg}ダメージ）！`);
               }
 
