@@ -250,6 +250,15 @@
       });
 
       // Custom Free Battle Simulator Modal Controls
+      document.getElementById('btn-post-x').addEventListener('click', () => {
+        ACGame.audio.confirm();
+        const postText =
+          '『ARMORED CORE: VISION OF STARGAZER』をプレイ中！\n' +
+          '（非公式ファンメイド / 制作：葱鴨 草餅 @Negi_kamo1020）\n\n' +
+          '#ACVIOSfanmade';
+        const url = `https://x.com/intent/tweet?text=${encodeURIComponent(postText)}`;
+        window.open(url, '_blank', 'noopener,noreferrer');
+      });
       document.getElementById('btn-custom-battle').addEventListener('click', () => {
         ACGame.audio.confirm();
         this.openCustomBattleModal();
