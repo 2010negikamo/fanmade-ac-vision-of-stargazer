@@ -417,28 +417,51 @@
       const nodeById = {};
       state.nodes.forEach((n) => (nodeById[n.id] = n));
 
-      // 4. Cargo Launcher Trajectory Arc (Full arc once Ice Field revealed; short dotted hint before)
+      // 4. Sea Crossing Trajectory Arc (Dynamic per Faction Sea-Crossing Method!)
       const grid086 = nodeById.grid086;
       const bertram = nodeById.bertram_port;
       if (grid086 && bertram && rev.ice) {
-        const activeArc = grid086.owner === pf || bertram.unlocked;
+        const methodKey = (state.flags && state.flags.sea_crossing_method) || 'cargo_launcher';
+        const mInfo = ACGame.SEA_CROSSING_METHODS && ACGame.SEA_CROSSING_METHODS[pf];
+        const useFactionArc = methodKey !== 'cargo_launcher' && mInfo && nodeById[mInfo.originNode];
+        const origNode = useFactionArc ? nodeById[mInfo.originNode] : grid086;
+        const arcLabel = useFactionArc ? mInfo.arcLabel : 'カーゴランチャー軌道';
+        const arcColor =
+          methodKey === 'pca_native'
+            ? '#7d92ff'
+            : methodKey === 'raven_contract'
+              ? '#48e5ff'
+              : methodKey === 'pca_breakthrough'
+                ? '#7ce677'
+                : methodKey === 'rad_pact'
+                  ? '#f2a649'
+                  : methodKey === 'satellite_hijack'
+                    ? '#38ffc4'
+                    : '#ff475e';
+
+        const activeArc = origNode.owner === pf || bertram.unlocked;
+        const sx = origNode.x + 2, sy = origNode.y - 6;
+        const ex = bertram.x - 10, ey = bertram.y - 2;
+        const cx = Math.round((sx + ex) * 0.45);
+        const cy = Math.min(sy, ey) - 48;
+
         ctx.save();
         ctx.beginPath();
-        ctx.moveTo(grid086.x + 2, grid086.y - 6);
-        ctx.quadraticCurveTo(174, 114, 314, 88);
-        ctx.strokeStyle = activeArc ? '#ff475e' : 'rgba(224, 78, 70, 0.6)';
+        ctx.moveTo(sx, sy);
+        ctx.quadraticCurveTo(cx, cy, ex, ey);
+        ctx.strokeStyle = activeArc ? arcColor : 'rgba(224, 78, 70, 0.6)';
         ctx.lineWidth = activeArc ? 2 : 1.5;
         ctx.setLineDash([6, 4]);
         ctx.lineDashOffset = -(this.tick * 0.35);
         ctx.stroke();
         ctx.setLineDash([]);
-        ctx.fillStyle = '#ff475e';
+        ctx.fillStyle = arcColor;
         ctx.beginPath();
-        ctx.moveTo(318, 87); ctx.lineTo(309, 84); ctx.lineTo(310, 91); ctx.closePath();
+        ctx.moveTo(ex + 4, ey - 1); ctx.lineTo(ex - 5, ey - 4); ctx.lineTo(ex - 4, ey + 3); ctx.closePath();
         ctx.fill();
         ctx.font = 'bold 8px "BIZ UDPGothic", sans-serif';
-        ctx.fillStyle = '#ff7b8b';
-        ctx.fillText('カーゴランチャー軌道', 176, 112);
+        ctx.fillStyle = arcColor;
+        ctx.fillText(arcLabel, Math.max(120, cx - 34), Math.max(48, cy + 16));
         ctx.restore();
       }
 

@@ -10,7 +10,7 @@
   <meta property="og:description" content="AC6非公式ファンメイド二次創作ストラテジーゲーム（非営利・無料・PC/スマホ対応）。全5勢力・9×9戦術バトル・オリジナルシンセBGM搭載。制作：葱鴨　草餅 (@Negi_kamo1020)" />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary" />
-  <title>ARMORED CORE: VISION OF STARGAZER // ver.2.0.2</title>
+  <title>ARMORED CORE: VISION OF STARGAZER // ver.2.2.0</title>
   <link rel="icon" href="assets/icon_v5.ico" sizes="any" />
   <link rel="icon" type="image/png" href="assets/icon.png?v=5" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -28,7 +28,7 @@
     </div>
     <div class="title-hud">
       <div class="title-top-bar">
-        <span id="game-version-top">ALLMIND // TACTICAL SIMULATION — ver.2.0.2</span>
+        <span id="game-version-top">ALLMIND // TACTICAL SIMULATION — ver.2.2.0</span>
         <span class="title-live-pill"><span class="live-dot"></span> RUBICON III ORBITAL UPLINK : ACTIVE</span>
       </div>
 
@@ -116,7 +116,7 @@
       </div>
 
       <div class="title-footer">
-        <span id="game-version-footer">ARMORED CORE: VISION OF STARGAZER // ver.2.0.2 // 9×9 GRID STRATEGY</span>
+        <span id="game-version-footer">ARMORED CORE: VISION OF STARGAZER // ver.2.2.0 // 9×9 GRID STRATEGY</span>
         <span>UNOFFICIAL FAN-MADE STRATEGY // CREATED BY 葱鴨　草餅 (@Negi_kamo1020)</span>
       </div>
     </div>
@@ -252,6 +252,7 @@
           </div>
           <div class="map-actions">
             <button id="btn-deploy-mission" class="ac-btn primary hero-btn" disabled>▶ 作戦開始 [DEPLOY]</button>
+            <button id="btn-sea-crossing" class="ac-btn gold-outline hidden">🌊 海越え作戦</button>
             <button id="btn-garrison-node" class="ac-btn cyan-outline hidden">🛡 守備隊配備 [GARRISON]</button>
             <button id="btn-defend-raid" class="ac-btn danger hero-btn hidden">⚠ 緊急防衛出撃 [INTERCEPT]</button>
             <button id="btn-auto-defend" class="ac-btn gold-outline hidden">🛡 守備隊のみで自動迎撃</button>
@@ -381,6 +382,23 @@
       <div class="combat-canvas-wrap">
         <canvas id="combat-canvas" width="486" height="342"></canvas>
         <div id="combat-banner" class="combat-banner hidden"></div>
+        <div id="combat-merc-cutin" class="merc-cutin hidden" title="クリックでスキップ">
+          <div class="merc-cutin-inner">
+            <div class="merc-cutin-kicker">⚠ ALLMIND COMBAT ALERT // INDEPENDENT MERCENARY DETECTED</div>
+            <div class="merc-cutin-body">
+              <canvas id="cutin-canvas" class="merc-cutin-canvas" width="64" height="64"></canvas>
+              <div class="merc-cutin-text">
+                <div class="merc-cutin-head">
+                  <span id="cutin-rank" class="badge coral">RANK S</span>
+                  <span id="cutin-role" class="badge gold">独立傭兵</span>
+                </div>
+                <div id="cutin-line" class="merc-cutin-line">独立傭兵を確認！</div>
+                <div id="cutin-sub" class="merc-cutin-sub"></div>
+              </div>
+            </div>
+            <div class="merc-cutin-hint">クリックで即閉じる / 自動消去</div>
+          </div>
+        </div>
         <div id="boss-hud" class="boss-hud hidden">
           <div class="boss-hud-top">
             <span id="boss-name">TARGET</span>
@@ -584,7 +602,7 @@
             <h4>■ 戦域の段階的開示（全19拠点）</h4>
             <div class="guide-grid">
               <div class="guide-item"><span class="badge cyan">STAGE 1</span><strong>ベリウス地方</strong><br>最初はベリウス地方のみ表示されます。周辺拠点を制圧し、<strong>グリッド086</strong>の攻略を目指しましょう。</div>
-              <div class="guide-item"><span class="badge gold">STAGE 2</span><strong>大洋越え → 中央氷原</strong><br>グリッド086を制圧するとカーゴランチャー軌道が開通し、封鎖ジャミングが晴れて<strong>中央氷原</strong>が出現します。</div>
+              <div class="guide-item"><span class="badge gold">STAGE 2</span><strong>勢力別の海越え → 中央氷原</strong><br>カーゴランチャー（グリッド086制圧）以外にも勢力固有の海越え手段があります！<br>・<strong>封鎖機構</strong>：開始時から開通済<br>・<strong>ベイラム</strong>：WPデルタで封鎖機構を殲滅し強行揚陸<br>・<strong>アーキバス</strong>：レイヴンへ大洋突破依頼<br>・<strong>解放戦線</strong>：RaDとの友好協定／WPデルタ制圧<br>・<strong>ALLMIND</strong>：衛星ハッキング＆無人輸送</div>
               <div class="guide-item"><span class="badge coral">STAGE 3</span><strong>軌道空間 → 真のラスボス戦</strong><br><strong>ウォッチポイント・アルファ</strong>制圧後、洋上都市ザイレムと<strong>上空・軌道空間（バスキュラープラント）</strong>が開示され最終決戦へ突入します。</div>
             </div>
           </div>
@@ -617,7 +635,7 @@
             <div class="guide-table">
               <div class="guide-row"><span class="guide-key cyan">ホイール / 左ドラッグ（スマホは指操作）</span><span>地図の<strong>ズームイン・ズームアウト（1.0x〜3.0x）</strong>と<strong>自由移動（パン）</strong>ができます（スマホは1本指ドラッグ移動・2本指ピンチ拡縮）。右上の <code>＋ / － / 全体・視点</code> ボタンでも操作可能です。</span></div>
               <div class="guide-row"><span class="guide-key">マップ記号</span><span>自軍拠点の右上 <span class="badge cyan">G2</span> は駐留守備隊の機数、赤点滅の <strong class="coral">RAID!</strong> は敵襲撃中、黄点滅枠は侵攻可能な敵拠点を示します。</span></div>
-              <div class="guide-row"><span class="guide-key gold">▶ 作戦開始 [DEPLOY]</span><span>隣接する敵拠点を選んでクリックすると、出撃編成ブリーフィングを経て9×9戦術バトルを開始します。</span></div>
+              <div class="guide-row"><span class="guide-key gold">▶ 作戦開始 [DEPLOY] / 🌊 海越え作戦</span><span>隣接する敵拠点へ9×9戦術バトルを仕掛けます。敵の<strong>本拠点</strong>は他の敵拠点が残っていると増援が押し寄せるため、周辺拠点を先に落として孤立させると有利！特定勢力の全拠点を制圧すると<strong>勢力壊滅</strong>となり以後の襲撃が止まります。また、勢力固有の<strong>「🌊 海越え作戦」</strong>でグリッド086以外の方法でも中央氷原へ進出できます。</span></div>
               <div class="guide-row"><span class="guide-key cyan">🛡 守備隊配備 [GARRISON]</span><span>自軍支配拠点を選択時に出現。予備・量産機を最大6機まで駐留させ、敵の襲撃に備えます（駐留中は通常侵攻へ出撃不可）。</span></div>
               <div class="guide-row"><span class="guide-key coral">⚠ 緊急防衛出撃 / 🛡 自動迎撃</span><span>敵襲撃発生時に出現。期限内に手動防衛戦（現地守備隊＋主力共闘）で撃退するか、守備隊のみで自動迎撃させます。放置すると拠点が奪われます。</span></div>
             </div>
@@ -630,6 +648,7 @@
             <h4>■ 左パネル：出撃可能部隊（DEPLOYABLE FORCES）</h4>
             <div class="guide-table">
               <div class="guide-row"><span class="guide-key gold">🔧 AC換装 / MT改修 / 専用規格</span><span>・<strong>AC規格機体（最大2枠）</strong>：高推力ブースター / 長距離FCS / 外付けPA拡張 / 増加装甲フレーム / <strong>補助サブジェネレーター増設</strong> / 広域光学スキャナーの全6種を換装可能。<br>・<strong>MT・量産兵器（最大1枠）</strong>：ACパーツは装着不可。代わりに<strong>溶接式増加装甲・外付け補助サブジェネレーター・簡易照準センサー</strong>の現地改修キット3種のみ搭載可能。<br>・<strong>専用規格（バルテウス・LC/HC・大型兵器・C兵器等）</strong>：独自構造のため汎用パーツ換装不可（解除時は50%返還）。</span></div>
+              <div class="guide-row"><span class="guide-key cyan">右クリックで機体詳細表示</span><span>戦略画面の部隊リスト・生産・傭兵・出撃編成・守備隊、さらに9×9戦闘中の盤面ユニットや右リストを<strong>右クリック</strong>すると、見切れたフルネームや全ステータス・搭載パーツ・固有スキル詳細をいつでも確認できます。</span></div>
               <div class="guide-row"><span class="guide-key">修理 / 修復ボタン</span><span>損傷機体を即時全回復します。ネームドエースは大破しても高額費用で修復復帰できますが、量産機や傭兵は大破すると完全ロストします。</span></div>
               <div class="guide-row"><span class="guide-key warn">使い捨て囮ボタン</span><span>契約した傭兵のみ指定可能。戦闘中に敵の攻撃を最優先で引きつける「肉壁・囮」として運用できます。</span></div>
               <div class="guide-row"><span class="guide-key cyan">🛡拠点名バッジ</span><span>その拠点に守備隊として駐留中であることを示します。</span></div>
@@ -639,7 +658,7 @@
             <h4>■ 右パネル：5つの司令部タブ</h4>
             <div class="guide-table">
               <div class="guide-row"><span class="guide-key gold">① 補給・生産</span><span>・<strong>物資10/30売却</strong>：変動相場と会計係補正でCOAMへ換金（高騰時が狙い目）。<br>・<strong>支配地から強徴</strong>：即時COAM＆物資を獲得しますが、警戒度上昇＆評価低下。<br>・<strong>機体生産</strong>：勢力固有の量産機・エース機・終盤解放の決戦兵器に加え、現地調達（BAWS / ファーロン）も生産可能。</span></div>
-              <div class="guide-row"><span class="guide-key cyan">② 人材・諜報</span><span>全12種の専門スタッフ・幹部人材（会計係・諜報員・整備士・渉外担当・戦術管制官・バイヤー・宣撫工作員・ブローカー・防衛要塞技師・研究員・監査顧問・手術主任）を雇用／解雇できます。下部には<strong>諜報員が事前傍受した敵の襲撃計画</strong>が表示されます。</span></div>
+              <div class="guide-row"><span class="guide-key cyan">② 人材・諜報</span><span>全12種の共通スタッフ・幹部に加え、<strong>各勢力専用の固有スタッフ各2種</strong>（再教育センター所長、レッドガン鬼教官、コーラルの語り部、封鎖システム統括官、傭兵戦闘データ解析ノード等）を採用できます。下部には<strong>諜報員が事前傍受した敵の襲撃計画</strong>が表示されます。</span></div>
               <div class="guide-row"><span class="guide-key">③ 傭兵・工作</span><span>・<strong>1作戦契約</strong>：独立傭兵（ランクD〜S / ネームド / イレギュラー C4-621）を<strong>1ミッション限り</strong>で雇用します（作戦終了後に解散）。<br>・<strong>リスト更新</strong>：新しい野良・ネームド傭兵を再抽選します。<br>・<strong>選択拠点で寝返り工作</strong>：資金を投じて敵守備隊を買収し、次の戦闘開始時に味方へ寝返らせます（諜報員で成功率UP）。</span></div>
               <div class="guide-row"><span class="guide-key green">④ 外交・停戦</span><span>AC6の世界観に沿った初期関係（企業⇔封鎖機構・解放戦線は強硬敵対、解放戦線⇔RaDは比較的友好、ALLMINDは表向き中立など）から始まり、外交交渉を行えます。<br>・<strong>21日停戦（18,000 COAM）</strong>：期間中は対象勢力からの<strong>拠点襲撃が完全停止</strong>します。<br>・<strong>親善・交易（12,000 COAM）</strong>：関係値上昇＆警戒低下。関係値+35以上の友好状態なら<strong>物資+12</strong>の交易ボーナス！<br>・<strong>停戦破棄・奇襲</strong>：評価と関係が大きく下がる代わり、次の同勢力拠点攻略戦で<strong>敵戦力を15%弱体化</strong>できます。</span></div>
               <div class="guide-row"><span class="guide-key">⑤ 戦況報告</span><span>現在の最優先目標と、これまでの戦況報告・イベント結果の履歴ログを確認できます。</span></div>
@@ -675,6 +694,7 @@
             <div class="guide-table">
               <div class="guide-row"><span class="guide-key coral">ボス必殺予告 (WARN マス)</span><span>偶数ターンにボスが強力な広域砲撃／掃射をチャージし、着弾予定マスが赤く点滅します。<strong>範囲外へ回避</strong>するか、敵フェーズ前にボスを<strong>スタッガー（ACS過負荷）／撃破すると発射を阻止</strong>できます！</span></div>
               <div class="guide-row"><span class="guide-key coral">コーラル嵐 (RED STORM)</span><span>コーラル・氷原系戦場の3ターン目に2ターン間発生。深紅の粒子が舞い、<strong>全機の攻撃力が+15%上昇</strong>する代わりに遠距離視界が低下します。</span></div>
+              <div class="guide-row"><span class="guide-key warn">敵勢力雇用の独立傭兵（カットイン）</span><span>他勢力も拠点防衛や襲撃部隊へ<strong>独立傭兵（ランクD〜S／ネームド）</strong>を雇用して投入してきます。戦場に独立傭兵が存在すると戦闘開始時に<strong>警告カットイン</strong>が発生し、撃破すれば追加報奨金を獲得できます！</span></div>
               <div class="guide-row"><span class="guide-key warn">敵軍増援ドロップ</span><span>ボス戦の3ターン目に敵勢力が戦場東端から増援部隊を降下投入します。孤立しないよう陣形を意識しましょう。</span></div>
             </div>
           </div>
@@ -848,6 +868,33 @@
       </div>
       <div class="modal-footer">
         <span class="muted-note">※勢力選択画面やプレイ中（右上「LORE」ボタン）からもいつでも閲覧できます。</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== UNIT DETAIL INSPECTOR MODAL (RIGHT-CLICK ANY UNIT) ========== -->
+  <div id="modal-unit-detail" class="modal-backdrop hidden">
+    <div class="ac-modal udetail-modal">
+      <div class="modal-header">
+        <span id="udetail-header">UNIT INSPECTION // 機体詳細スペック</span>
+        <button id="btn-close-udetail" class="ac-btn mini">閉じる</button>
+      </div>
+      <div class="modal-body scrollable">
+        <div class="udetail-hero">
+          <canvas id="udetail-canvas" class="udetail-canvas" width="64" height="64"></canvas>
+          <div class="udetail-title-block">
+            <div id="udetail-name" class="udetail-name">UNIT NAME</div>
+            <div id="udetail-badges" class="udetail-badges"></div>
+          </div>
+        </div>
+        <div id="udetail-stats" class="udetail-stats-grid"></div>
+        <div id="udetail-mods" class="udetail-section hidden"></div>
+        <div id="udetail-skill" class="udetail-section hidden"></div>
+        <div id="udetail-traits" class="udetail-section hidden"></div>
+        <div id="udetail-desc" class="udetail-desc"></div>
+      </div>
+      <div class="modal-footer">
+        <span class="muted-note">※どの画面でもユニットカードや盤面上の機体を右クリックすると詳細を確認できます（ESCまたは背景クリックで閉じる）。</span>
       </div>
     </div>
   </div>

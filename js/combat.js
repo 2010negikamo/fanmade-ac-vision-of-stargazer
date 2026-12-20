@@ -98,12 +98,24 @@
 
       this.canvas.addEventListener('contextmenu', (e) => {
         e.preventDefault();
-        if (!this.running || this.phase !== 'player' || this.busy) return;
+        if (!this.running) return;
+        const t = this.clientToTile(e.clientX, e.clientY);
+        const occ = t ? this.getUnitAt(t.x, t.y) : null;
+        if (occ && (occ.side === 'ally' || occ.spotted) && this.callbacks.onInspectUnit) {
+          this.callbacks.onInspectUnit(occ);
+          return;
+        }
+        if (this.phase !== 'player' || this.busy) return;
         this.actionMode = null;
         this.reachableMap.clear();
         this.targetTiles.clear();
         this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
       });
+
+      const cutinEl = document.getElementById('combat-merc-cutin');
+      if (cutinEl) {
+        cutinEl.addEventListener('click', () => this.hideMercCutin());
+      }
     }
 
     clientToTile(clientX, clientY) {
@@ -163,6 +175,10 @@
       this.coralStormTurns = 0;
       this.activeTelegraph = null; // { bossUid, bossName, tiles: [{x,y}], label }
       this.reinforcementTriggered = false;
+      this.hqSupportCount = missionConfig.hqSupportCount || 0;
+      this.hqOwnerFaction = missionConfig.hqOwnerFaction || null;
+      this.hqSupportNames = missionConfig.hqSupportNames || [];
+      this.hqReinfWavesDone = 0;
       this.playerFaction = missionConfig.playerFaction || 'arquebus';
       this.operatorAtkMult = missionConfig.operatorAtkMult || 1.0;
       this.doctorApMult = missionConfig.doctorApMult || 1.0;
@@ -222,14 +238,66 @@
           clone.ap = Math.round(clone.ap * 0.85);
           clone.atk = Math.round(clone.atk * 0.90);
         }
+        if (this.hqSupportCount > 0) {
+          const hqMult = 1 + Math.min(0.32, this.hqSupportCount * 0.08);
+          clone.ap = Math.round(clone.ap * hqMult);
+        }
         this.units.push(this.createUnit(clone, 'enemy', spot.x, spot.y, idx));
       });
 
+      // Spawn Enemy-Hired Independent Mercenary (if enemy faction hired one!)
+      if (missionConfig.enemyMerc) {
+        const em = Object.assign({}, missionConfig.enemyMerc);
+        const openMercSpot = this.findOpenSpawns(6, 8, 18).find((sp) => !this.getUnitAt(sp.x, sp.y)) || { x: 7, y: 4 };
+        if (missionConfig.softened) {
+          em.ap = Math.round(em.ap * 0.85);
+          em.atk = Math.round(em.atk * 0.90);
+        }
+        em.isMerc = true;
+        em.isEnemyMerc = true;
+        em.mercRank = em.rank || 'B';
+        em.role = `敵雇用・独立傭兵 [RANK ${em.mercRank}]`;
+        em.bossSkill = em.skill ? em.skill.name : '独立傭兵・精密連射';
+        em.desc = em.desc || `${em.employerName || '敵勢力'}に高額報酬で雇われた独立傭兵（ランク${em.mercRank}）。撃破すると追加報奨金を獲得できる。`;
+        this.units.push(this.createUnit(em, 'enemy', openMercSpot.x, openMercSpot.y, 95));
+      }
+
       this.recomputeVision();
       this.pushFeed(`作戦開始: ${missionConfig.title}`);
+      if (this.hqSupportCount > 0) {
+        this.pushFeed(`警告：敵本拠点防衛網が稼働中！残存拠点（${this.hqSupportNames.slice(0, 3).join('・')}）から増援部隊が投入されます！`);
+      }
       if (missionConfig.softened) this.pushFeed('奇襲・事前工作成功！敵部隊の初動が乱れ弱体化している（AP-15% / 攻-10%）！');
       if (defectedName) this.pushFeed(`工作成功！敵の ${defectedName} が自軍へ寝返りました！`);
       if (missionConfig.gimmickNotice) this.pushFeed(`警告: ${missionConfig.gimmickNotice}`);
+
+      // Trigger Independent Mercenary Cut-In at Battle Start!
+      const knownEnemyMercRanks = {
+        sulla: 'A',
+        nightfall: 'S',
+        branch_king: 'S',
+        branch_chartreuse: 'A',
+        boss_621_enemy: 'IRREGULAR',
+        rummy: 'D',
+        brute: 'B'
+      };
+      const mercEnemy = this.units.find(
+        (u) => u.side === 'enemy' && u.alive && (u.isEnemyMerc || !!knownEnemyMercRanks[u.templateId])
+      );
+      const mercAlly = this.units.find((u) => u.side === 'ally' && u.alive && (u.isMerc || u.isIrregular));
+      if (mercEnemy) {
+        const rk = mercEnemy.mercRank || knownEnemyMercRanks[mercEnemy.templateId] || 'A';
+        mercEnemy.mercRank = rk;
+        mercEnemy.spotted = true;
+        this.pushFeed(`⚠ 独立傭兵を確認！ランク【${rk}】、「${mercEnemy.name}」です！`);
+        this.showMercCutin(mercEnemy, rk, true);
+      } else if (mercAlly) {
+        const rk = mercAlly.mercRank || (mercAlly.isIrregular ? 'IRREGULAR' : 'B');
+        this.pushFeed(`通信：契約独立傭兵・ランク【${rk}】、「${mercAlly.name}」が作戦宙域へ展開！`);
+        this.showMercCutin(mercAlly, rk, false);
+      } else {
+        this.hideMercCutin();
+      }
 
       // Auto-select first ally
       const firstAlly = this.units.find((u) => u.side === 'ally' && u.alive);
@@ -273,6 +341,16 @@
         rosterUid: data.rosterUid || null,
         templateId: data.id || data.templateId,
         name: data.name,
+        role: data.role || (side === 'enemy' ? '敵戦術機' : '戦術機'),
+        desc: data.desc || '',
+        power: eff ? eff.power : (data.power || 30),
+        sortieCost: data.sortieCost || 0,
+        mods: Array.isArray(data.mods) ? data.mods.slice() : [],
+        bossSkill: data.bossSkill || null,
+        gimmickHint: data.gimmickHint || null,
+        isMerc: !!data.isMerc,
+        isEnemyMerc: !!data.isEnemyMerc,
+        mercRank: data.mercRank || data.rank || null,
         side,
         sprite: data.sprite || 'mt_biped',
         factionPal: data.factionPal || (side === 'ally' ? 'arquebus' : 'balam'),
@@ -318,10 +396,52 @@
 
     stop() {
       this.running = false;
+      this.hideMercCutin();
       if (this.rafId) {
         cancelAnimationFrame(this.rafId);
         this.rafId = null;
       }
+    }
+
+    showMercCutin(unit, rankLabel, isEnemy) {
+      const box = document.getElementById('combat-merc-cutin');
+      if (!box || !unit) return;
+      const rankEl = document.getElementById('cutin-rank');
+      const roleEl = document.getElementById('cutin-role');
+      const lineEl = document.getElementById('cutin-line');
+      const subEl = document.getElementById('cutin-sub');
+      const cvs = document.getElementById('cutin-canvas');
+
+      ACGame.sprites.renderUnitIcon(cvs, unit.sprite, unit.factionPal || 'merc');
+      if (rankEl) {
+        rankEl.textContent = `RANK ${rankLabel}`;
+        rankEl.className = `badge ${isEnemy ? 'coral' : 'gold'}`;
+      }
+      if (roleEl) {
+        roleEl.textContent = isEnemy
+          ? (unit.isEnemyMerc ? '敵勢力雇用・独立傭兵' : '独立傭兵・確認')
+          : '自軍契約・独立傭兵';
+        roleEl.className = `badge ${isEnemy ? 'gold' : 'cyan'}`;
+      }
+      if (lineEl) {
+        lineEl.textContent = isEnemy
+          ? `「独立傭兵を確認！ ランク【${rankLabel}】、『${unit.name}』です！ 警戒してください！」`
+          : `「独立傭兵を確認！ ランク【${rankLabel}】、『${unit.name}』が戦線へ合流します！」`;
+      }
+      if (subEl) {
+        const sk = unit.skill ? unit.skill.name : (unit.bossSkill || '標準武装');
+        subEl.textContent = `AP:${unit.maxAp} / 攻:${unit.atk} / 防:${unit.def} / 移:${unit.move} / 射:${unit.range} | 警戒武装: ${sk}`;
+      }
+      box.classList.remove('hidden');
+      ACGame.audio.alert();
+      clearTimeout(this.mercCutinTimer);
+      this.mercCutinTimer = setTimeout(() => this.hideMercCutin(), 3600);
+    }
+
+    hideMercCutin() {
+      clearTimeout(this.mercCutinTimer);
+      const box = document.getElementById('combat-merc-cutin');
+      if (box) box.classList.add('hidden');
     }
 
     getUnitAt(x, y) {
@@ -1242,7 +1362,53 @@
         ACGame.audio.coralBeam();
       }
 
-      // Dynamic Environment 2: Enemy Reinforcement Drop on Boss battles at Turn 3!
+      // Dynamic Environment 2a: Enemy HQ Reinforcement Waves from Surviving Support Territories!
+      if (
+        this.hqSupportCount > 0 &&
+        ((this.turn === 2 && this.hqReinfWavesDone === 0) || (this.turn === 4 && this.hqSupportCount >= 2 && this.hqReinfWavesDone === 1))
+      ) {
+        const dropSpots = this.findOpenSpawns(7, 8, 9).filter((sp) => !this.getUnitAt(sp.x, sp.y));
+        const fk = this.hqOwnerFaction || 'rlf';
+        const hqPool =
+          fk === 'arquebus'
+            ? ['enemy_arq_mt', 'enemy_arq_quad']
+            : fk === 'balam'
+              ? ['balam_mt', 'dafeng_quad']
+              : fk === 'pca'
+                ? ['pca_lc', 'pca_hc']
+                : fk === 'rad'
+                  ? ['rad_mt', 'rummy']
+                  : fk === 'allmind'
+                    ? ['ghost_unit', 'baws_quad']
+                    : ['rlf_mt', 'baws_quad'];
+        if (dropSpots.length > 0) {
+          this.hqReinfWavesDone++;
+          const waveCnt = Math.min(dropSpots.length, this.hqSupportCount >= 3 ? 2 : (this.turn === 2 ? Math.min(2, this.hqSupportCount) : 1));
+          const spawnedNames = [];
+          for (let i = 0; i < waveCnt; i++) {
+            const tplId = hqPool[i % hqPool.length];
+            const tpl = ACGame.UNIT_TEMPLATES[tplId];
+            if (!tpl) continue;
+            const sp = dropSpots[i];
+            const nu = this.createUnit(Object.assign({}, tpl), 'enemy', sp.x, sp.y, 80 + this.turn * 4 + i);
+            this.units.push(nu);
+            spawnedNames.push(tpl.name);
+            const tc = this.tileCenter(sp.x, sp.y);
+            this.effects.push({ type: 'burst', x: tc.cx, y: tc.cy, color: '#ffaa44', life: 24 });
+            this.addFloatText(sp.x, sp.y, '本拠点救援!', '#ffaa44');
+          }
+          if (spawnedNames.length > 0) {
+            const fName = (ACGame.FACTION_INFO[fk] || {}).name || fk;
+            const srcBase = this.hqSupportNames[(this.hqReinfWavesDone - 1) % Math.max(1, this.hqSupportNames.length)] || '周辺拠点';
+            specialBannerShown = true;
+            this.showBanner(`HQ REINFORCEMENT // ${srcBase}より${fName}増援到着！`, 2.2);
+            this.pushFeed(`⚠ 本拠点増援：残存拠点「${srcBase}」から${fName}の救援部隊（${spawnedNames.join('・')}）が到着！`);
+            ACGame.audio.alert();
+          }
+        }
+      }
+
+      // Dynamic Environment 2b: Enemy Reinforcement Drop on Boss battles at Turn 3!
       const livingBoss = this.units.find((u) => u.side === 'enemy' && u.alive && u.isBoss);
       const enemyAliveCnt = this.units.filter((u) => u.side === 'enemy' && u.alive).length;
       if (livingBoss && !this.reinforcementTriggered && this.turn === 3 && enemyAliveCnt <= 5) {
@@ -1368,6 +1534,7 @@
       if (this.finished) return;
       this.finished = true;
       this.running = false;
+      this.hideMercCutin();
       if (this.rafId) {
         cancelAnimationFrame(this.rafId);
         this.rafId = null;
@@ -1392,12 +1559,17 @@
           };
         });
 
+      const enemyMercDefeated = this.units
+        .filter((u) => u.side === 'enemy' && u.isEnemyMerc && !u.alive)
+        .map((u) => ({ name: u.name, rank: u.mercRank || 'B' }));
+
       const summary = {
         outcome,
         turns: this.turn,
         ammoExpense: this.ammoExpense,
         repairExpense: repairCost,
         allies: alliesOut,
+        enemyMercDefeated,
         enemiesDestroyed: this.units.filter((u) => u.side === 'enemy' && !u.alive).length,
         enemiesTotal: this.units.filter((u) => u.side === 'enemy').length
       };

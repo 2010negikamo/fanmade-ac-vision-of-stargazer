@@ -7,7 +7,7 @@
 (function () {
   const ACGame = (window.ACGame = window.ACGame || {});
 
-  ACGame.VERSION = '2.0.2';
+  ACGame.VERSION = '2.2.0';
 
   ACGame.FACTION_INFO = {
     arquebus: { name: 'アーキバス', color: '#48e5ff', accent: '#f0c24b' },
@@ -611,6 +611,100 @@
     return stats;
   };
 
+  // Each faction's primary HQ node (if other bases of that faction remain, reinforcements deploy to defend the HQ!)
+  ACGame.FACTION_HQ_NODES = {
+    arquebus: 'arq_hq',
+    balam: 'balam_hq',
+    rlf: 'the_wall',
+    pca: 'wp_delta',
+    rad: 'grid086',
+    allmind: 'baws_2'
+  };
+
+  // Dramatic annihilation reports when a faction loses ALL its map territories!
+  ACGame.FACTION_ELIMINATION_LORE = {
+    arquebus: {
+      title: 'アーキバス・コーポレーション ルビコン派遣部隊 壊滅！',
+      speaker: '戦域統括通信 // 勢力消滅確認',
+      body: 'ルビコン3におけるアーキバス・コーポレーションの全拠点が制圧され、派遣部隊およびヴェスパー部隊の指揮系統は完全に崩壊した！\n\n残存艦隊は星外宙域への撤退を余儀なくされ、アーキバスによるコーラル覇権の野望はここで潰えた。以後、アーキバスからの拠点襲撃は発生しない。'
+    },
+    balam: {
+      title: 'ベイラム工業・レッドガン部隊 ルビコン戦線より完全撤退！',
+      speaker: '戦域統括通信 // 勢力消滅確認',
+      body: 'ベイラム工業と大豊核心工業が築いた全拠点が陥落し、レッドガン部隊はルビコン3での作戦継続能力を完全に喪失した！\n\nベイラム本社はルビコン計画からの全面撤退を正式布告。以後、ベイラム工業からの拠点襲撃は発生しない。'
+    },
+    rlf: {
+      title: 'ルビコン解放戦線 組織的抵抗網の崩壊！',
+      speaker: '戦域統括通信 // 勢力消滅確認',
+      body: 'ルビコン解放戦線の全拠点が制圧され、組織的な抵抗軍としての指揮網は完全に解体された！\n\n「コーラルと共にあれ」の旗印は地下へと消え去り、以後、解放戦線による組織的な拠点襲撃は発生しない。'
+    },
+    pca: {
+      title: '惑星封鎖機構（PCA） ルビコン3地上・軌道執行網 壊滅！',
+      speaker: '戦域統括通信 // 勢力消滅確認',
+      body: '惑星封鎖機構（PCA）の全監視拠点および宇宙港・衛星網が制圧され、ルビコン3の封鎖体制は完全に崩壊した！\n\n「コード78」執行部隊の組織的抵抗は沈黙し、以後、封鎖機構からの拠点襲撃は発生しない。'
+    },
+    rad: {
+      title: 'RaD（ドーザー勢力） グリッド支配網 解体！',
+      speaker: '戦域統括通信 // 勢力消滅確認',
+      body: 'シンダー・カーラ率いるRaDが管理していたグリッド拠点がすべて制圧され、ドーザー勢力の領域支配は完全に解体された！\n\n以後、RaDからの襲撃は発生しない。'
+    },
+    institute: {
+      title: '旧技研自律防衛網 鎮圧完了！',
+      speaker: '戦域統括通信 // 勢力消滅確認',
+      body: '旧ルビコン調査技研の自律兵器群が占拠していた地下・遺構拠点がすべて制圧された！\n\n暴走C兵器の局地的脅威は大きく後退した。'
+    }
+  };
+
+  // Faction-Specific Alea Ocean Sea Crossing Methods (Cargo Launcher at Grid 086 is only ONE of the routes!)
+  ACGame.SEA_CROSSING_METHODS = {
+    arquebus: {
+      id: 'raven_contract',
+      btnLabel: '🌊 海越え作戦：レイヴン(C4-621)に大洋突破を依頼',
+      costCoam: 45000,
+      costSup: 0,
+      arcLabel: 'レイヴン大洋突破航路',
+      originNode: 'arq_hq',
+      desc: '独立傭兵「レイヴン(C4-621)」へ極秘依頼を発注し、封鎖衛星網を突破して中央氷原への進撃路を切り開く（グリッド086のカーゴランチャー制圧でも海越え可）。'
+    },
+    balam: {
+      id: 'pca_breakthrough',
+      btnLabel: '🌊 海越え作戦：封鎖機構殲滅・強行揚陸（WPデルタ制圧で自動開通）',
+      costCoam: 0,
+      costSup: 0,
+      arcLabel: 'ベイラム強行揚陸航路',
+      originNode: 'wp_delta',
+      desc: 'ウォッチポイント・デルタの封鎖機構を正面から殲滅し、大豊強襲揚陸艦でアーレア海を無理やり突破する！（グリッド086制圧でも海越え可）'
+    },
+    rlf: {
+      id: 'rad_pact',
+      btnLabel: '🌊 海越え作戦：RaD協力で秘密ランチャー発射',
+      costCoam: 25000,
+      costSup: 0,
+      minRadRel: 30,
+      arcLabel: 'RaD秘密協力航路',
+      originNode: 'grid086',
+      desc: 'RaD（外交関係値+30以上）の協力を得て戦わずにカーゴランチャーを使用するか、グリッド086またはWPデルタを制圧して中央氷原へ渡る！'
+    },
+    pca: {
+      id: 'pca_native',
+      btnLabel: '🌊 制海・制空権保持（開始時より中央氷原ルート開通済）',
+      costCoam: 0,
+      costSup: 0,
+      arcLabel: 'PCA正規輸送航路',
+      originNode: 'wp_delta',
+      desc: '惑星封鎖機構はアーレア海の制海権を元々掌握しており、ゲーム開始時からバートラム旧宇宙港へ直接出撃できる！'
+    },
+    allmind: {
+      id: 'satellite_hijack',
+      btnLabel: '🌊 海越え作戦：封鎖衛星ハッキング＆無人輸送路開通',
+      costCoam: 35000,
+      costSup: 15,
+      arcLabel: 'ALLMINDステルス航路',
+      originNode: 'baws_2',
+      desc: '封鎖衛星の監視網をハッキングして盲点を作り、BAWS第2工廠から無人ステルス輸送で中央氷原へ侵入する（グリッド086制圧でも可）。'
+    }
+  };
+
   // Spoiler-free hints for Ending Collection Gallery (12 Endings)
   ACGame.ENDING_HINTS = {
     corp_victory: 'アーキバス・コーポレーションで軌道最終決戦を制する',
@@ -752,6 +846,128 @@
       upkeep: 3800,
       effectText: '上限1名：戦闘時の味方最大AP +12% ＆ 大破エース修復費 -30%',
       desc: '強化人間調整と生体保護の権威。出撃部隊の生存性とエース機体の復帰速度を飛躍させる。'
+    },
+
+    // --- FACTION-EXCLUSIVE PERSONNEL UNITS (2 UNIQUE ROLES PER PLAYABLE FACTION!) ---
+    {
+      id: 'arq_reeducator',
+      ownerFaction: 'arquebus',
+      name: '【アーキバス固有】再教育センター所長',
+      icon: 'staff_liaison',
+      factionPal: 'vesper_snail',
+      maxCount: 1,
+      hireCost: 30000,
+      upkeep: 2400,
+      effectText: '上限1名：寝返り工作成功率 +12% / 毎週警戒 -4 / 日次自動修復 +6%',
+      desc: 'アーキバス自慢の「再教育」施設を統括する冷徹な管理官。捕虜・敵兵の思想矯正と統制強化を担う。'
+    },
+    {
+      id: 'arq_schneider_eng',
+      ownerFaction: 'arquebus',
+      name: '【アーキバス固有】シュナイダー先進設計技師',
+      icon: 'staff_mechanic',
+      factionPal: 'schneider',
+      maxCount: 3,
+      hireCost: 16000,
+      upkeep: 1400,
+      effectText: '1名につき戦闘攻撃力 +4% / 機体生産費 -4%（最大3名）',
+      desc: '傘下企業シュナイダーの極限空力・EN兵器チューニング班。ヴェスパーと量産EN機の出力を引き上げる。'
+    },
+    {
+      id: 'balam_drill',
+      ownerFaction: 'balam',
+      name: '【ベイラム固有】レッドガン鬼教官',
+      icon: 'staff_operator',
+      factionPal: 'balam',
+      maxCount: 3,
+      hireCost: 14000,
+      upkeep: 1200,
+      effectText: '1名につき戦闘攻撃力 +4% / 全拠点の守備隊防衛補正 +8%（最大3名）',
+      desc: 'G1ミシガン直伝の「遠足」訓練を叩き込む猛者教官。新兵MT隊ですら強固な防衛線へ鍛え上げる。'
+    },
+    {
+      id: 'balam_dafeng_qm',
+      ownerFaction: 'balam',
+      name: '【ベイラム固有】大豊・弾薬補給主任',
+      icon: 'staff_buyer',
+      factionPal: 'pal_volta',
+      maxCount: 2,
+      hireCost: 18000,
+      upkeep: 1400,
+      effectText: '1名につき週次物資産出 +15% / 戦闘の弾薬・修理経費 -8%（最大2名）',
+      desc: '大豊核心工業の物量兵站を回す現場主任。実弾の雨を降らせても赤字になりにくい補給網を築く。'
+    },
+    {
+      id: 'rlf_preacher',
+      ownerFaction: 'rlf',
+      name: '【解放戦線固有】コーラルの語り部（導師）',
+      icon: 'staff_pr',
+      factionPal: 'rlf',
+      maxCount: 2,
+      hireCost: 11000,
+      upkeep: 900,
+      effectText: '1名につき毎週 民衆支持 +2・企業包囲圧 -4 / 戦闘攻撃力 +3%（最大2名）',
+      desc: '「コーラルと共にあれ」の教えを説き、ルビコンの民と義勇兵の士気を燃え上がらせる精神的支柱。'
+    },
+    {
+      id: 'rlf_elcano_smith',
+      ownerFaction: 'rlf',
+      name: '【解放戦線固有】エルカノ秘密工廠技師',
+      icon: 'staff_engineer',
+      factionPal: 'pal_flatwell',
+      maxCount: 2,
+      hireCost: 15000,
+      upkeep: 1100,
+      effectText: '1名につき機体生産費 -6% / 守備隊防衛補正 +10% / 日次自動修復 +3%（最大2名）',
+      desc: '現地企業エルカノから秘密裏に派遣された熟練技師。限られた資材で高機動ゲリラ機と防壁を整備する。'
+    },
+    {
+      id: 'pca_sys_admin',
+      ownerFaction: 'pca',
+      name: '【封鎖機構固有】封鎖システム統括官',
+      icon: 'staff_intel',
+      factionPal: 'pca',
+      maxCount: 1,
+      hireCost: 28000,
+      upkeep: 2200,
+      effectText: '上限1名：事前察知率 +18% / 週次拠点収入 +10% / 承認度低下を軽減',
+      desc: 'ルビコン封鎖システムの中枢AIと直結する高級統括官。星系全体の監視・予算配分を完全最適化する。'
+    },
+    {
+      id: 'pca_orbital_ops',
+      ownerFaction: 'pca',
+      name: '【封鎖機構固有】軌道封鎖衛星管制官',
+      icon: 'staff_operator',
+      factionPal: 'pca',
+      maxCount: 2,
+      hireCost: 20000,
+      upkeep: 1800,
+      effectText: '1名につき戦闘攻撃力 +5% / 毎週 企業侵入脅威 -4（最大2名）',
+      desc: 'LOCステーション31の軌道レーザー衛星網を常時同期し、地上執行部隊の火力と封鎖抑止力を高める。'
+    },
+    {
+      id: 'am_data_analyst',
+      ownerFaction: 'allmind',
+      name: '【ALLMIND固有】傭兵戦闘データ解析ノード',
+      icon: 'staff_researcher',
+      factionPal: 'allmind',
+      maxCount: 3,
+      hireCost: 15000,
+      upkeep: 1100,
+      effectText: '1名につき戦闘攻撃力 +4% / 傭兵契約費 -5% / 毎週 計画進捗率 +1（最大3名）',
+      desc: '全独立傭兵の戦闘ログをリアルタイム解析し、無人機群の戦術アルゴリズムへ即時反映する演算ノード。'
+    },
+    {
+      id: 'am_ghost_op',
+      ownerFaction: 'allmind',
+      name: '【ALLMIND固有】無人機・潜伏工作AI',
+      icon: 'staff_broker',
+      factionPal: 'allmind',
+      maxCount: 2,
+      hireCost: 18000,
+      upkeep: 1300,
+      effectText: '1名につき毎週 露見度 -5 / 寝返り成功率 +10% / 事前察知率 +10%（最大2名）',
+      desc: '各勢力の通信回線へ静かに潜伏し、システム露見を隠蔽しながら敵守備隊の離反工作を推し進める。'
     }
   ];
 
