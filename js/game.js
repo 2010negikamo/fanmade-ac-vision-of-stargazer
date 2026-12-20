@@ -226,17 +226,26 @@
         this.renderStrategyUI();
       });
 
-      // Unit Detail Inspector Modal (Right-click any unit anywhere)
-      const udetailModal = document.getElementById('modal-unit-detail');
+      // Unit Detail Inspector Modal & Backdrop Click-to-Close for all optional modals
       document.getElementById('btn-close-udetail').addEventListener('click', () => {
         ACGame.audio.click();
-        udetailModal.classList.add('hidden');
+        document.getElementById('modal-unit-detail').classList.add('hidden');
       });
-      udetailModal.addEventListener('click', (e) => {
-        if (e.target === udetailModal) {
+      [
+        'modal-unit-detail', 'modal-settings', 'modal-gallery',
+        'modal-assemble', 'modal-lore', 'modal-manual', 'modal-deploy', 'modal-garrison'
+      ].forEach((mid) => {
+        const mel = document.getElementById(mid);
+        if (!mel) return;
+        mel.addEventListener('click', (e) => {
+          if (e.target !== mel) return;
           ACGame.audio.click();
-          udetailModal.classList.add('hidden');
-        }
+          mel.classList.add('hidden');
+          if (mid === 'modal-garrison' && this.state) this.saveCampaign();
+          if (this.state && document.getElementById('screen-strategy').classList.contains('active')) {
+            this.renderStrategyUI();
+          }
+        });
       });
 
       // Startup Fan-Made Disclaimer Modal
@@ -1871,14 +1880,31 @@
     }
 
     showAchToast(def) {
+      if (!def) return;
+      if (!this.achToastQueue) this.achToastQueue = [];
+      this.achToastQueue.push(def);
+      if (!this.achToastActive) this.flushAchToastQueue();
+    }
+
+    flushAchToastQueue() {
       const box = document.getElementById('ach-toast');
-      if (!box || !def) return;
+      if (!box || !this.achToastQueue || this.achToastQueue.length === 0) {
+        this.achToastActive = false;
+        if (box) box.classList.add('hidden');
+        return;
+      }
+      this.achToastActive = true;
+      const def = this.achToastQueue.shift();
       document.getElementById('ach-toast-icon').textContent = def.icon || '★';
       document.getElementById('ach-toast-name').textContent = `${def.name} — ${def.desc}`;
       box.classList.remove('hidden');
       ACGame.audio.confirm();
       clearTimeout(this.achToastTimer);
-      this.achToastTimer = setTimeout(() => box.classList.add('hidden'), 4200);
+      const showMs = this.achToastQueue.length > 0 ? 2500 : 3800;
+      this.achToastTimer = setTimeout(() => {
+        box.classList.add('hidden');
+        setTimeout(() => this.flushAchToastQueue(), 220);
+      }, showMs);
     }
 
     renderGalleryAchievements() {
@@ -4018,9 +4044,9 @@
         const pct = Math.round((u.ap / u.maxAp) * 100);
         const tag = !u.alive ? '大破' : u.escaped ? '離脱済' : done ? '行動済' : (!u.moved ? '移動可' : '攻撃可');
         row.innerHTML = `
-          <div style="display:flex;justify-content:space-between;">
-            <strong>${u.name.slice(0, 16)}</strong>
-            <span class="${!u.alive ? 'coral' : done ? 'muted-note' : 'gold'}">${tag}</span>
+          <div style="display:flex;justify-content:space-between;gap:6px;align-items:center;">
+            <strong class="combat-unit-name" title="${u.name}">${u.name}</strong>
+            <span class="${!u.alive ? 'coral' : done ? 'muted-note' : 'gold'}" style="flex-shrink:0;">${tag}</span>
           </div>
           <div class="bar-track"><div class="bar-fill ${pct < 35 ? 'coral' : ''}" style="width:${pct}%"></div></div>
         `;

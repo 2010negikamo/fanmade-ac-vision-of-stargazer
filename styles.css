@@ -541,7 +541,10 @@ canvas {
 .scrollable::-webkit-scrollbar-thumb { background: rgba(164, 194, 244, 0.35); }
 
 /* ========== TITLE SCREEN (WIDESCREEN HIGH-IMPACT AC6 HERO) ========== */
-#screen-title { background: #05070c; }
+#screen-title {
+  background: #05070c;
+  overflow-y: auto;
+}
 .title-bg-wrap {
   position: absolute;
   inset: 0;
@@ -864,13 +867,25 @@ canvas {
   .title-hud { padding: 14px 18px; }
   .telem-box { display: none; }
 }
+@media (max-height: 780px) and (min-width: 901px) {
+  .title-hud { padding: 12px 32px; }
+  .title-main { font-size: clamp(34px, 4.6vw, 60px); margin-bottom: 4px; }
+  .title-sub { font-size: clamp(16px, 2vw, 26px); }
+  .title-sub-row { margin-bottom: 8px; }
+  .title-creator-bar { margin-bottom: 10px; padding: 4px 10px; }
+  .title-faction-strip { margin-bottom: 14px; gap: 6px; }
+  .title-play-btn { padding: 13px 20px !important; }
+  .title-sec-btn { padding: 10px 18px !important; }
+  .title-mini-btn { padding: 8px 10px !important; }
+}
 
 /* ========== STRATEGY HUD & REALTIME CLOCK ========== */
 .hud-topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 6px 10px;
   padding: 6px 12px;
   background: #0e1421;
   border-bottom: 1px solid var(--border-bright);
@@ -943,7 +958,14 @@ canvas {
 }
 .hud-sys-btns {
   display: flex;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+@media (max-width: 1380px) and (min-width: 901px) {
+  .hud-topbar { padding: 5px 8px; gap: 5px 8px; }
+  .hud-clock-cluster { padding: 2px 8px; gap: 6px; }
+  .hud-resources { gap: 9px; }
+  .hud-sys-btns .ac-btn.mini { padding: 4px 6px; font-size: 11px; }
 }
 
 /* SITREP Ticker Bar */
@@ -1248,6 +1270,8 @@ canvas {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
   padding: 7px 12px;
   background: #0e1421;
   border-bottom: 1px solid var(--border-bright);
@@ -1257,20 +1281,27 @@ canvas {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
+  flex: 1 1 220px;
 }
 .combat-mission-name {
   font-size: 15px;
   font-weight: 700;
   color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .combat-metrics {
   display: flex;
-  gap: 18px;
+  gap: 14px;
   font-size: 13px;
+  flex-shrink: 0;
 }
 .combat-speed-controls {
   display: flex;
-  gap: 8px;
+  gap: 5px;
+  flex-shrink: 0;
 }
 .combat-body {
   flex: 1;
@@ -1312,9 +1343,11 @@ canvas {
 }
 .combat-banner {
   position: absolute;
-  top: 14%;
+  top: 46%;
   left: 50%;
-  transform: translateX(-50%);
+  transform: translate(-50%, -50%);
+  max-width: 90%;
+  text-align: center;
   padding: 10px 26px;
   background: rgba(10, 14, 24, 0.94);
   border-top: 2px solid var(--gold);
@@ -1324,7 +1357,8 @@ canvas {
   color: #ffe28a;
   letter-spacing: 0.12em;
   pointer-events: none;
-  z-index: 5;
+  z-index: 9;
+  box-shadow: 0 6px 26px rgba(0, 0, 0, 0.78);
 }
 
 /* Combat Tactical Comms Toast (Rival Banter & Mid-Battle Quotes) */
@@ -1471,6 +1505,7 @@ canvas {
   border: 1px solid var(--coral);
   padding: 7px 11px;
   pointer-events: none;
+  z-index: 4;
 }
 .boss-hud-top {
   display: flex;
@@ -1487,6 +1522,7 @@ canvas {
 .combat-sidebar {
   padding: 9px;
   gap: 7px;
+  overflow-y: auto;
 }
 .unit-detail-box {
   background: rgba(18, 26, 42, 0.92);
@@ -1494,23 +1530,30 @@ canvas {
   padding: 8px 10px;
   font-size: 12.5px;
   color: var(--text-ice);
-  min-height: 68px;
+  min-height: 62px;
+  flex-shrink: 0;
 }
 .cmd-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 5px;
+  flex-shrink: 0;
 }
 .cmd-btn {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
+  gap: 3px;
   min-height: 36px;
   padding: 5px 6px;
   line-height: 1.25;
   white-space: normal;
   text-align: center;
+}
+#cmd-skill {
+  flex-direction: column;
+  gap: 1px;
 }
 .cmd-skill-tag {
   font-size: 9.5px;
@@ -1541,10 +1584,16 @@ canvas {
 }
 .combat-unit-list {
   flex: 1;
-  min-height: 0;
+  min-height: 84px;
   display: flex;
   flex-direction: column;
   gap: 5px;
+}
+.combat-unit-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .combat-unit-row {
   padding: 6px 8px;
@@ -1595,6 +1644,7 @@ canvas {
   box-shadow: 0 0 36px rgba(0, 0, 0, 0.88);
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 .ac-modal.wide { width: 820px; }
 .ac-modal.xwide { width: 920px; }
@@ -1690,6 +1740,9 @@ canvas {
 }
 
 /* ========== UNIT DETAIL INSPECTOR MODAL ========== */
+#modal-unit-detail {
+  z-index: 240;
+}
 .ac-modal.udetail-modal {
   width: 560px;
 }
@@ -1994,6 +2047,7 @@ canvas {
   top: 16px;
   right: 16px;
   z-index: 220;
+  max-width: calc(100vw - 24px);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -2104,6 +2158,10 @@ canvas {
   flex-wrap: wrap;
   gap: 6px;
   margin-bottom: 12px;
+}
+.gal-filter-btn.active {
+  background: var(--gold-dim);
+  color: #ffe28a;
 }
 .gallery-units-grid {
   display: grid;
@@ -2600,15 +2658,18 @@ canvas {
 #screen-ending {
   background: #05070c;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   padding: 20px;
+  overflow-y: auto;
 }
 .ending-wrap {
   width: 740px;
   max-width: 96vw;
+  margin: auto;
   background: var(--bg-panel-solid);
   border: 1px solid var(--gold);
   overflow: hidden;
+  flex-shrink: 0;
 }
 #ending-canvas {
   width: 100%;
@@ -2758,6 +2819,16 @@ canvas {
     align-items: flex-start;
     gap: 10px;
   }
+  .faction-select-header > div:last-child {
+    flex-wrap: wrap;
+    width: 100%;
+    gap: 6px !important;
+  }
+  .faction-select-header .ac-btn {
+    flex: 1 1 auto;
+    font-size: 12px;
+    padding: 7px 8px;
+  }
   .faction-select-title {
     font-size: 19px;
   }
@@ -2769,19 +2840,31 @@ canvas {
   .hud-topbar {
     flex-wrap: wrap;
     padding: 6px 8px;
-    gap: 6px;
+    gap: 5px 6px;
   }
   .hud-brand {
     gap: 6px;
+    min-width: 0;
   }
   .hud-faction { font-size: 11px; }
   .hud-sub { font-size: 8.5px; }
   .hud-clock-cluster {
-    margin-left: auto;
+    width: 100%;
+    margin-left: 0;
+    padding: 4px 0 0;
+    border-left: none;
+    border-right: none;
+    border-top: 1px solid rgba(164, 194, 244, 0.14);
+    justify-content: space-between;
     gap: 6px;
   }
   .hud-date-val { font-size: 12px; }
   .hud-phase-tag { display: none; }
+  .speed-btn {
+    min-width: 32px;
+    padding: 4px 6px !important;
+    font-size: 11.5px !important;
+  }
   .hud-resources {
     width: 100%;
     display: grid;
@@ -2833,6 +2916,28 @@ canvas {
   .strategy-grid[data-mobile-view="left"] > .left-panel { display: flex; }
   .strategy-grid[data-mobile-view="right"] > .right-panel { display: flex; }
 
+  .map-stage {
+    flex-direction: column;
+    justify-content: flex-start;
+  }
+  #strategy-map-canvas {
+    flex: 1;
+    min-height: 0;
+  }
+  .map-controls {
+    position: static;
+    order: -1;
+    width: 100%;
+    justify-content: flex-end;
+    border: none;
+    border-bottom: 1px solid var(--border-subtle);
+    padding: 4px 6px;
+    background: rgba(10, 15, 25, 0.96);
+  }
+  .map-controls .ac-btn.mini {
+    padding: 5px 9px;
+    font-size: 12px;
+  }
   .map-bottom-bar {
     flex-direction: column;
     align-items: stretch;
@@ -2841,19 +2946,20 @@ canvas {
   }
   .map-actions {
     width: 100%;
-    display: flex;
+    min-width: 0;
+    flex-direction: row;
     flex-wrap: wrap;
     gap: 6px;
   }
   .map-actions .ac-btn {
-    flex: 1;
-    min-width: 120px;
+    flex: 1 1 130px;
     padding: 10px 10px !important;
-    font-size: 13.5px !important;
+    font-size: 13px !important;
   }
-  .map-controls .ac-btn.mini {
-    padding: 6px 10px;
-    font-size: 13px;
+  .tab-bar.five .tab-btn {
+    font-size: 10px;
+    letter-spacing: -0.04em;
+    padding: 10px 1px;
   }
 
   /* Bottom Navigation Bar */
@@ -2901,6 +3007,16 @@ canvas {
     gap: 6px 12px;
     font-size: 11.5px;
   }
+  .combat-speed-controls {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .combat-speed-controls .ac-btn.mini {
+    flex: 1 1 auto;
+    font-size: 10.5px;
+    padding: 5px 6px;
+  }
   .combat-body {
     display: flex;
     flex-direction: column;
@@ -2919,11 +3035,58 @@ canvas {
     aspect-ratio: 486 / 342;
   }
   .boss-hud {
-    width: 88%;
-    top: 6px;
+    position: static;
+    transform: none;
+    order: -1;
+    width: 100%;
+    max-width: none;
     padding: 5px 8px;
+    border-left: none;
+    border-right: none;
+    border-top: none;
   }
   .boss-hud-top { font-size: 11px; }
+  .combat-banner {
+    font-size: 11.5px;
+    padding: 6px 12px;
+    letter-spacing: 0.06em;
+    top: 48%;
+  }
+  .combat-comms-toast {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    max-width: none;
+    z-index: 210;
+    padding: 7px 10px;
+  }
+  .merc-cutin {
+    position: fixed;
+    inset: 0;
+    z-index: 230;
+    padding: 12px;
+  }
+  .merc-cutin-inner {
+    width: 100%;
+    padding: 10px 12px;
+  }
+  .merc-cutin-canvas {
+    width: 48px;
+    height: 48px;
+  }
+  .merc-cutin-line {
+    font-size: 13px;
+  }
+  .ach-toast {
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    padding: 8px 10px;
+  }
+  .ach-toast-name {
+    font-size: 12px;
+  }
   .tile-info-bar {
     height: auto;
     min-height: 28px;
@@ -2934,6 +3097,10 @@ canvas {
   }
   .combat-sidebar {
     flex-shrink: 0;
+    overflow-y: visible;
+  }
+  .kbd-hint {
+    display: none;
   }
   .cmd-btn {
     min-height: 44px;
@@ -2981,13 +3148,37 @@ canvas {
     grid-template-columns: 1fr;
   }
   .assemble-unit-banner,
-  .udetail-hero,
-  .merc-cutin-body {
+  .udetail-hero {
     flex-direction: column;
     align-items: flex-start;
   }
+  .merc-cutin-body {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+  }
+  .sound-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 9px 10px;
+  }
+  .tut-body {
+    min-height: 0;
+    max-height: none;
+    flex: 1;
+  }
   .udetail-stats-grid {
     grid-template-columns: repeat(2, 1fr);
+  }
+  #ending-canvas {
+    height: 150px;
+  }
+  .ending-box {
+    padding: 14px 16px;
+  }
+  .ending-title {
+    font-size: 18px;
   }
   .intro-hero {
     flex-direction: column;

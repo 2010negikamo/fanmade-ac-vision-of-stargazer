@@ -575,10 +575,12 @@
           ctx.fillText('★', node.x - 15, node.y - 3.5);
         }
 
-        // Bribed covert-ops pip
+        // Bribed covert-ops pip (bottom-right so it never overlaps HQ/Garrison badge)
         if (state.bribedNodes && state.bribedNodes[node.id]) {
+          ctx.fillStyle = '#09101c';
+          ctx.fillRect(node.x + 7, node.y + 3, 6, 6);
           ctx.fillStyle = '#f0c24b';
-          ctx.fillRect(node.x + 6, node.y - 8, 4, 4);
+          ctx.fillRect(node.x + 8, node.y + 4, 4, 4);
         }
 
         if (isSelected || isHover) {
@@ -804,6 +806,9 @@
 
     getViewportRect() {
       const rect = this.canvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) {
+        return { left: rect.left, top: rect.top, drawW: this.W, drawH: this.H, offX: 0, offY: 0 };
+      }
       const aspect = this.W / this.H;
       const rectAspect = rect.width / rect.height;
       let drawW = rect.width, drawH = rect.height, offX = 0, offY = 0;
