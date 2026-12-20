@@ -2,13 +2,15 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="ARMORED CORE VI 非公式ファンメイド（二次創作）ドット絵ストラテジーゲーム。全5勢力対応・9×9コマンド戦術バトル・オリジナルBGM搭載。制作：葱鴨　草餅 (@Negi_kamo1020)" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="description" content="ARMORED CORE VI 非公式ファンメイド（二次創作）ドット絵ストラテジーゲーム。PC・スマホ対応、全5勢力・9×9コマンド戦術バトル・オリジナルBGM搭載。制作：葱鴨　草餅 (@Negi_kamo1020)" />
   <meta property="og:title" content="ARMORED CORE: VISION OF STARGAZER (Fan-Made Strategy)" />
-  <meta property="og:description" content="AC6非公式ファンメイド二次創作ストラテジーゲーム（非営利・無料）。全5勢力・9×9戦術バトル・オリジナルシンセBGM搭載。制作：葱鴨　草餅 (@Negi_kamo1020)" />
+  <meta property="og:description" content="AC6非公式ファンメイド二次創作ストラテジーゲーム（非営利・無料・PC/スマホ対応）。全5勢力・9×9戦術バトル・オリジナルシンセBGM搭載。制作：葱鴨　草餅 (@Negi_kamo1020)" />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary" />
-  <title>ARMORED CORE: VISION OF STARGAZER // ver.1.3.2</title>
+  <title>ARMORED CORE: VISION OF STARGAZER // ver.1.4.0</title>
   <link rel="icon" href="assets/icon_v5.ico" sizes="any" />
   <link rel="icon" type="image/png" href="assets/icon.png?v=5" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -26,7 +28,7 @@
     </div>
     <div class="title-hud">
       <div class="title-top-bar">
-        <span id="game-version-top">ALLMIND // TACTICAL SIMULATION — ver.1.3.2</span>
+        <span id="game-version-top">ALLMIND // TACTICAL SIMULATION — ver.1.4.0</span>
         <span class="title-live-pill"><span class="live-dot"></span> RUBICON III ORBITAL UPLINK : ACTIVE</span>
       </div>
 
@@ -99,7 +101,7 @@
       </div>
 
       <div class="title-footer">
-        <span id="game-version-footer">ARMORED CORE: VISION OF STARGAZER // ver.1.3.2 // 9×9 GRID STRATEGY</span>
+        <span id="game-version-footer">ARMORED CORE: VISION OF STARGAZER // ver.1.4.0 // 9×9 GRID STRATEGY</span>
         <span>UNOFFICIAL FAN-MADE STRATEGY // CREATED BY 葱鴨　草餅 (@Negi_kamo1020)</span>
       </div>
     </div>
@@ -188,8 +190,8 @@
       <div id="sitrep-ticker" class="sitrep-text">ルビコン3全土の通信網を監視中……</div>
     </div>
 
-    <!-- Main 3-Column Strategy Workspace -->
-    <main class="strategy-grid">
+    <!-- Main 3-Column Strategy Workspace (Desktop: 3 columns, Mobile: Bottom-Tab Switcher) -->
+    <main class="strategy-grid" id="strategy-grid" data-mobile-view="center">
       <!-- Left: Roster & Fleet Summary -->
       <aside class="ac-panel left-panel">
         <div class="panel-header">
@@ -321,6 +323,13 @@
         </div>
       </aside>
     </main>
+
+    <!-- Mobile Bottom Navigation Bar (Visible on Smartphone / Tablet <= 900px) -->
+    <nav id="mobile-strat-nav" class="mobile-strat-nav" aria-label="画面切替">
+      <button class="mobile-nav-btn active" data-mpanel="center">🗺 戦域マップ</button>
+      <button class="mobile-nav-btn" data-mpanel="left">🤖 出撃部隊</button>
+      <button class="mobile-nav-btn" data-mpanel="right">⚙ 司令部・補給</button>
+    </nav>
   </section>
 
   <!-- ========== 9x9 GRID TACTICAL COMBAT SCREEN ========== -->

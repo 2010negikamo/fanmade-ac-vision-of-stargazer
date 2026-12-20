@@ -304,6 +304,7 @@ canvas {
   display: none;
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
   position: relative;
 }
 .screen.active {
@@ -920,6 +921,7 @@ canvas {
   height: 100%;
   object-fit: contain;
   cursor: grab;
+  touch-action: none;
 }
 #strategy-map-canvas:active {
   cursor: grabbing;
@@ -1202,6 +1204,7 @@ canvas {
   height: calc(100% - 30px);
   object-fit: contain;
   cursor: pointer;
+  touch-action: none;
 }
 .tile-info-bar {
   width: 100%;
@@ -1852,7 +1855,379 @@ canvas {
   font-size: 13px;
 }
 
+/* Mobile Strategy Bottom Navigation Bar (hidden on Desktop) */
+.mobile-strat-nav {
+  display: none;
+}
+
 @media (max-width: 1120px) {
   .strategy-grid { grid-template-columns: 245px 1fr 295px; }
   .combat-body { grid-template-columns: 1fr 290px; }
+}
+
+/* ========== SMARTPHONE & TABLET RESPONSIVE LAYOUT (<= 900px) ========== */
+@media (max-width: 900px) {
+  html, body {
+    font-size: 13px;
+  }
+
+  /* --- Title Screen --- */
+  #screen-title {
+    overflow-y: auto;
+  }
+  .title-hud {
+    padding: 12px 14px;
+    gap: 10px;
+    min-height: 100dvh;
+  }
+  .title-top-bar, .title-footer {
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    font-size: 9.5px;
+  }
+  .title-hero-stage {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 14px;
+    padding: 6px 0;
+  }
+  .title-hero-left {
+    max-width: 100%;
+    padding-left: 12px;
+  }
+  .title-kicker {
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    margin-bottom: 4px;
+  }
+  .title-main {
+    font-size: clamp(30px, 9vw, 48px);
+    letter-spacing: 0.06em;
+  }
+  .title-sub {
+    font-size: clamp(15px, 4.4vw, 22px);
+    letter-spacing: 0.12em;
+  }
+  .title-slash-bar {
+    width: 24px;
+  }
+  .title-creator-bar {
+    font-size: 11.5px;
+    padding: 4px 8px;
+    margin-bottom: 10px;
+  }
+  .title-faction-strip {
+    gap: 5px;
+    margin-bottom: 12px;
+  }
+  .tf-chip {
+    padding: 3px 7px 3px 4px;
+    font-size: 9px;
+  }
+  .tf-chip canvas {
+    width: 20px;
+    height: 20px;
+  }
+  .title-menu {
+    max-width: 100%;
+    gap: 8px;
+  }
+  .title-play-btn {
+    padding: 13px 14px !important;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+  .title-sec-btn {
+    padding: 11px 14px !important;
+    flex-wrap: wrap;
+    gap: 3px 8px;
+  }
+  .title-play-btn .title-btn-main { font-size: 18px; }
+  .title-btn-main { font-size: 15px; }
+  .title-btn-sub {
+    margin-left: 0;
+    width: 100%;
+    font-size: 11.5px;
+    color: var(--text-muted);
+  }
+  .title-hero-telemetry {
+    align-self: stretch;
+    align-items: stretch;
+    margin-bottom: 4px;
+  }
+  .fanmade-callout {
+    text-align: left;
+    border-right: 1px solid var(--coral);
+    border-left: 4px solid var(--gold);
+  }
+
+  /* --- Faction Select --- */
+  #screen-faction-select {
+    padding: 14px;
+  }
+  .faction-select-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .faction-select-title {
+    font-size: 19px;
+  }
+  .faction-card-grid {
+    grid-template-columns: 1fr;
+  }
+
+  /* --- Strategy Command Screen (Single Active Panel + Bottom Nav) --- */
+  .hud-topbar {
+    flex-wrap: wrap;
+    padding: 6px 8px;
+    gap: 6px;
+  }
+  .hud-brand {
+    gap: 6px;
+  }
+  .hud-faction { font-size: 11px; }
+  .hud-sub { font-size: 8.5px; }
+  .hud-clock-cluster {
+    margin-left: auto;
+    gap: 6px;
+  }
+  .hud-date-val { font-size: 12px; }
+  .hud-phase-tag { display: none; }
+  .hud-resources {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+    padding-top: 4px;
+    border-top: 1px solid rgba(164, 194, 244, 0.14);
+  }
+  .res-item {
+    min-width: 0;
+    align-items: center;
+    text-align: center;
+  }
+  .res-label { font-size: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .res-val { font-size: 12.5px; }
+  .hud-sys-btns {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    justify-content: flex-end;
+  }
+  .hud-sys-btns .ac-btn.mini {
+    font-size: 10.5px;
+    padding: 4px 7px;
+  }
+  .sitrep-bar {
+    padding: 4px 8px;
+    font-size: 11.5px;
+  }
+
+  .strategy-grid {
+    display: flex;
+    flex-direction: column;
+    padding: 6px;
+    gap: 0;
+    flex: 1;
+    min-height: 0;
+  }
+  .strategy-grid > .left-panel,
+  .strategy-grid > .center-panel,
+  .strategy-grid > .right-panel {
+    display: none;
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+  }
+  .strategy-grid[data-mobile-view="center"] > .center-panel { display: flex; }
+  .strategy-grid[data-mobile-view="left"] > .left-panel { display: flex; }
+  .strategy-grid[data-mobile-view="right"] > .right-panel { display: flex; }
+
+  .map-bottom-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 8px;
+  }
+  .map-actions {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .map-actions .ac-btn {
+    flex: 1;
+    min-width: 120px;
+    padding: 10px 10px !important;
+    font-size: 13.5px !important;
+  }
+  .map-controls .ac-btn.mini {
+    padding: 6px 10px;
+    font-size: 13px;
+  }
+
+  /* Bottom Navigation Bar */
+  .mobile-strat-nav {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    background: #0b101d;
+    border-top: 2px solid var(--border-bright);
+    flex-shrink: 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .mobile-nav-btn {
+    font-family: var(--font-ui);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-muted);
+    background: transparent;
+    border: none;
+    border-right: 1px solid var(--border-subtle);
+    padding: 12px 6px;
+    cursor: pointer;
+  }
+  .mobile-nav-btn:last-child { border-right: none; }
+  .mobile-nav-btn.active {
+    background: rgba(72, 229, 255, 0.16);
+    color: var(--gold);
+    box-shadow: inset 0 3px 0 var(--gold);
+  }
+
+  /* --- 9x9 Tactical Combat Screen --- */
+  #screen-combat {
+    overflow-y: auto;
+  }
+  .combat-topbar {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 6px 8px;
+  }
+  .combat-mission-name {
+    font-size: 13px;
+  }
+  .combat-metrics {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    font-size: 11.5px;
+  }
+  .combat-body {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 6px;
+    gap: 8px;
+    flex: 1;
+  }
+  .combat-canvas-wrap {
+    flex-shrink: 0;
+    width: 100%;
+  }
+  #combat-canvas {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 486 / 342;
+  }
+  .boss-hud {
+    width: 88%;
+    top: 6px;
+    padding: 5px 8px;
+  }
+  .boss-hud-top { font-size: 11px; }
+  .tile-info-bar {
+    height: auto;
+    min-height: 28px;
+    line-height: 1.4;
+    padding: 5px 8px;
+    white-space: normal;
+    font-size: 11.5px;
+  }
+  .combat-sidebar {
+    flex-shrink: 0;
+  }
+  .cmd-btn {
+    min-height: 44px;
+    font-size: 13px;
+    padding: 6px 8px;
+  }
+  .hero-btn-side {
+    padding: 13px 14px !important;
+    font-size: 15px !important;
+  }
+  .combat-unit-list {
+    max-height: 170px;
+  }
+
+  /* --- Modals (Mobile-Friendly Stacking) --- */
+  .modal-backdrop {
+    padding: 8px;
+  }
+  .ac-modal, .ac-modal.wide, .ac-modal.xwide, .ac-modal.settings-modal, .ac-modal.disclaimer-modal {
+    width: 100%;
+    max-width: 100%;
+    max-height: 94dvh;
+  }
+  .modal-header {
+    padding: 9px 12px;
+    font-size: 11px;
+    gap: 8px;
+  }
+  .modal-body {
+    padding: 12px;
+  }
+  .modal-footer {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+  .deploy-columns,
+  .intro-directives,
+  .guide-grid {
+    grid-template-columns: 1fr;
+  }
+  .intro-hero {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .tutorial-tab-bar {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .lore-tab-bar {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .tut-tab-btn, .lore-tab-btn {
+    font-size: 11.5px;
+    padding: 8px 4px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .guide-row {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .setting-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .volume-control {
+    min-width: 0;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .ac-range {
+    flex: 1;
+  }
+  .lore-card {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .ending-stats {
+    flex-direction: column;
+    gap: 6px;
+    text-align: left;
+  }
 }

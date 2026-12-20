@@ -79,6 +79,77 @@
       window.addEventListener('mouseup', () => {
         this.isDragging = false;
       });
+
+      // Touch Controls for Smartphones & Tablets (1-finger pan, 2-finger pinch zoom)
+      this.touchPinchDist = 0;
+      this.touchPinchZoom = 1;
+      this.touchTapCallback = null;
+
+      this.canvas.addEventListener(
+        'touchstart',
+        (e) => {
+          if (e.touches.length === 1) {
+            e.preventDefault();
+            const t = e.touches[0];
+            this.isDragging = true;
+            this.dragMoved = false;
+            this.dragStartClientX = t.clientX;
+            this.dragStartClientY = t.clientY;
+            this.dragStartPanX = this.panX;
+            this.dragStartPanY = this.panY;
+          } else if (e.touches.length === 2) {
+            e.preventDefault();
+            this.isDragging = false;
+            this.dragMoved = true;
+            const t0 = e.touches[0], t1 = e.touches[1];
+            this.touchPinchDist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+            this.touchPinchZoom = this.zoom;
+          }
+        },
+        { passive: false }
+      );
+
+      this.canvas.addEventListener(
+        'touchmove',
+        (e) => {
+          if (e.touches.length === 1 && this.isDragging) {
+            e.preventDefault();
+            const t = e.touches[0];
+            const dx = t.clientX - this.dragStartClientX;
+            const dy = t.clientY - this.dragStartClientY;
+            if (Math.hypot(dx, dy) > 8) this.dragMoved = true;
+            if (!this.dragMoved) return;
+
+            const rect = this.getViewportRect();
+            const scaleX = this.W / rect.drawW;
+            const scaleY = this.H / rect.drawH;
+            this.panX = this.dragStartPanX + dx * scaleX;
+            this.panY = this.dragStartPanY + dy * scaleY;
+            this.clampPan();
+          } else if (e.touches.length === 2 && this.touchPinchDist > 0) {
+            e.preventDefault();
+            const t0 = e.touches[0], t1 = e.touches[1];
+            const dist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+            const midX = (t0.clientX + t1.clientX) / 2;
+            const midY = (t0.clientY + t1.clientY) / 2;
+            const anchor = this.screenToWorld(midX, midY);
+            const nextZoom = this.touchPinchZoom * (dist / this.touchPinchDist);
+            this.setZoom(nextZoom, anchor.x, anchor.y);
+          }
+        },
+        { passive: false }
+      );
+
+      this.canvas.addEventListener('touchend', (e) => {
+        if (e.touches.length === 0) {
+          if (this.isDragging && !this.dragMoved && e.changedTouches.length > 0 && this.touchTapCallback) {
+            const t = e.changedTouches[0];
+            this.touchTapCallback(t.clientX, t.clientY);
+          }
+          this.isDragging = false;
+          this.touchPinchDist = 0;
+        }
+      });
     }
 
     focusWorld(wx, wy, newZoom = null) {
@@ -708,10 +779,11 @@
       };
     }
 
-    hitTest(state, clientX, clientY) {
+    hitTest(state, clientX, clientY, isTouch = false) {
       const { x, y } = this.screenToWorld(clientX, clientY);
       let best = null;
-      const maxR = 16 / Math.sqrt(this.zoom);
+      const baseR = isTouch ? 26 : 16;
+      const maxR = baseR / Math.sqrt(this.zoom);
       let bestDist = maxR * maxR;
       for (const n of state.nodes) {
         if (!this.isNodeVisible(state, n)) continue;

@@ -458,9 +458,29 @@
         this.showScreen('title');
       });
 
+      // Mobile Strategy Bottom Navigation Switcher (Map / Roster / Command)
+      document.querySelectorAll('.mobile-nav-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          ACGame.audio.click();
+          document.querySelectorAll('.mobile-nav-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          const grid = document.getElementById('strategy-grid');
+          if (grid) grid.dataset.mobileView = btn.dataset.mpanel;
+        });
+      });
+
       // Strategy Map Canvas
       const mapCanvas = document.getElementById('strategy-map-canvas');
       this.mapRenderer = new ACGame.StrategyMapRenderer(mapCanvas);
+      this.mapRenderer.touchTapCallback = (clientX, clientY) => {
+        if (!this.state) return;
+        const hit = this.mapRenderer.hitTest(this.state, clientX, clientY, true);
+        if (hit) {
+          this.state.selectedNodeId = hit.id;
+          ACGame.audio.click();
+          this.renderStrategyUI();
+        }
+      };
 
       mapCanvas.addEventListener('mousemove', (e) => {
         if (!this.state) return;

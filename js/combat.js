@@ -91,6 +91,8 @@
         if (!this.running || this.finished || this.phase !== 'player' || this.busy) return;
         const t = this.clientToTile(e.clientX, e.clientY);
         if (!t) return;
+        this.hoverTile = t;
+        this.updateTileInfoBar();
         this.handleTileClick(t.x, t.y);
       });
 
@@ -587,6 +589,15 @@
       // Click another ally to select them
       if (clickedUnit && clickedUnit.side === 'ally') {
         this.selectUnit(clickedUnit.uid);
+        return;
+      }
+
+      // On touch/mobile (no right-click), tapping an empty non-target tile cleanly cancels actionMode
+      if (this.actionMode) {
+        this.actionMode = null;
+        this.reachableMap.clear();
+        this.targetTiles.clear();
+        this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
       }
     }
 
