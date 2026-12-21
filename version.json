@@ -1,5 +1,5 @@
 {
-  "version": "3.6.1",
+  "version": "3.6.2",
   "url": "https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases",
-  "notes": "エンディング演出・ギャラリー集計周りの細部調整とシステム安定化"
+  "notes": "設定画面に「セーブデータリセット(実績含む)」ボタン（2段階確認付き）を追加＆削除・リセット時の画面遷移を安定化"
 }

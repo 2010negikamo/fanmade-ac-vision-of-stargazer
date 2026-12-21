@@ -545,6 +545,16 @@ canvas {
   background: rgba(255, 71, 94, 0.3);
   color: #fff;
 }
+.ac-btn.danger-strong {
+  border-color: #ff3b5c;
+  color: #ffd6de;
+  background: rgba(112, 14, 32, 0.92);
+}
+.ac-btn.danger-strong:hover:not(:disabled) {
+  background: rgba(255, 45, 82, 0.48);
+  color: #fff;
+  box-shadow: 0 0 10px rgba(255, 59, 92, 0.35);
+}
 .ac-btn.mini {
   font-size: 12px;
   padding: 4px 8px;
@@ -3015,6 +3025,16 @@ body.hide-kbd-hints .kbd-hint {
   gap: 10px;
   flex-shrink: 0;
 }
+.setting-row.system-data-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.system-data-controls {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
 .volume-control {
   min-width: 245px;
   justify-content: flex-end;
@@ -3934,6 +3954,9 @@ body.hide-kbd-hints .kbd-hint {
     flex-direction: column;
     align-items: stretch;
     gap: 8px;
+  }
+  .system-data-controls {
+    justify-content: flex-start;
   }
   .volume-control {
     min-width: 0;

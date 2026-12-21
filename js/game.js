@@ -14,7 +14,7 @@
   const GALLERY_KEY = 'ac_vos_gallery_v1';
   const ACH_KEY = 'ac_vos_ach_v1';
   const STARGAZER_HINT_KEY = 'ac_vos_stargazer_hint_v1';
-  const APP_VERSION = ACGame.VERSION || '3.6.1';
+  const APP_VERSION = ACGame.VERSION || '3.6.2';
   const UPDATE_RELEASES_URL = 'https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases';
   const UPDATE_GITHUB_API_URL = 'https://api.github.com/repos/2010negikamo/fanmade-ac-vision-of-stargazer/releases/latest';
   const UPDATE_VERSION_JSON_URL = 'https://2010negikamo.github.io/fanmade-ac-vision-of-stargazer/version.json';
@@ -602,6 +602,7 @@
 
       // Generic In-Game Confirm Modal buttons
       this.pendingConfirmAction = null;
+      this.confirmRequireClick = false;
       document.getElementById('btn-confirm-cancel').addEventListener('click', () => {
         ACGame.audio.click();
         this.closeConfirmModal();
@@ -624,19 +625,42 @@
         ACGame.audio.confirm();
       });
       document.getElementById('set-reset-save').addEventListener('click', () => {
-        if (!confirm('保存済みのキャンペーンセーブデータを削除しますか？（この操作は取り消せません）')) return;
+        if (!confirm('保存済みのキャンペーンセーブデータを削除しますか？（実績・ED図鑑は残ります／この操作は取り消せません）')) return;
         try {
           localStorage.removeItem(SAVE_KEY);
         } catch (e) {}
         if (this.combat && this.combat.running) this.combat.stop();
         this.state = null;
+        this.pendingMission = null;
         this.setGameSpeed(0);
-        document.getElementById('modal-settings').classList.add('hidden');
+        this.hideAllGameModals();
         document.getElementById('btn-continue').disabled = true;
         this.showScreen('title');
         ACGame.audio.alert();
         alert('セーブデータを削除しました。');
       });
+      const btnResetAll = document.getElementById('set-reset-all');
+      if (btnResetAll) {
+        btnResetAll.addEventListener('click', () => {
+          this.showConfirmModal(
+            'WARNING // セーブデータリセット（実績含む）',
+            'キャンペーン進行データ・回収済みエンディング・解除済み実績・2周目解放状態（HARD / RaD）をすべて初期化します。\n※音量や表示などの環境設定は保持されます。\n※この操作は取り消せません。',
+            () => {
+              this.showConfirmModal(
+                'FINAL CHECK // 全データ完全リセットの確認',
+                'セーブデータ・ED図鑑・実績がすべて完全に消去されます。\n（残したい場合は先に「セーブコードを書き出し」または「ファイルに保存」でバックアップしてください）\n\n本当にリセットを実行しますか？',
+                () => this.performFullSaveReset(),
+                'すべてリセットする',
+                'danger-strong',
+                true
+              );
+            },
+            '最終確認へ進む',
+            'danger',
+            true
+          );
+        });
+      }
 
       // Cookie-Clicker Style Save Export / Import (Code & .txt File)
       document.getElementById('btn-export-code').addEventListener('click', () => this.exportSaveToCode());
@@ -932,15 +956,16 @@
         const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
-        // In-Game Confirmation Modal keyboard handling (Enter = Confirm, Esc = Cancel)
+        // In-Game Confirmation Modal keyboard handling (Enter = Confirm unless requireClick, Esc = Cancel)
         const confirmModal = document.getElementById('modal-confirm');
         if (confirmModal && !confirmModal.classList.contains('hidden')) {
           if (e.code === 'Escape') {
             e.preventDefault();
             ACGame.audio.click();
             this.closeConfirmModal();
-          } else if (e.code === 'Enter') {
+          } else if (e.code === 'Enter' && !this.confirmRequireClick) {
             e.preventDefault();
+            if (e.repeat) return;
             const fn = this.pendingConfirmAction;
             this.closeConfirmModal();
             if (fn) fn();
@@ -1020,22 +1045,74 @@
       });
     }
 
-    showConfirmModal(title, message, onConfirm, okLabel = '実行する [Enter]', okCls = 'danger') {
+    showConfirmModal(title, message, onConfirm, okLabel = '実行する [Enter]', okCls = 'danger', requireClick = false) {
       this.pendingConfirmAction = onConfirm;
+      this.confirmRequireClick = !!requireClick;
       document.getElementById('confirm-modal-title').textContent = title;
       document.getElementById('confirm-modal-body').textContent = message;
       const okBtn = document.getElementById('btn-confirm-ok');
+      const cancelBtn = document.getElementById('btn-confirm-cancel');
       okBtn.textContent = okLabel;
       okBtn.className = `ac-btn mini ${okCls}`;
       document.getElementById('modal-confirm').classList.remove('hidden');
       ACGame.audio.click();
-      setTimeout(() => okBtn.focus(), 10);
+      setTimeout(() => {
+        if (requireClick && cancelBtn) cancelBtn.focus();
+        else okBtn.focus();
+      }, 10);
     }
 
     closeConfirmModal() {
       this.pendingConfirmAction = null;
+      this.confirmRequireClick = false;
       const m = document.getElementById('modal-confirm');
       if (m) m.classList.add('hidden');
+    }
+
+    hideAllGameModals() {
+      [
+        'modal-confirm', 'modal-unit-detail', 'modal-custom-battle', 'modal-deploy',
+        'modal-event', 'modal-result', 'modal-manual', 'modal-garrison',
+        'modal-intro', 'modal-lore', 'modal-settings', 'modal-assemble', 'modal-gallery'
+      ].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.classList.add('hidden');
+      });
+      this.pendingConfirmAction = null;
+      this.confirmRequireClick = false;
+    }
+
+    performFullSaveReset() {
+      try {
+        localStorage.removeItem(SAVE_KEY);
+        localStorage.removeItem(GALLERY_KEY);
+        localStorage.removeItem(ACH_KEY);
+        localStorage.removeItem(STARGAZER_HINT_KEY);
+      } catch (e) {}
+      if (this.combat && this.combat.running) this.combat.stop();
+      this.state = null;
+      this.pendingMission = null;
+      this.pendingStargazerHint = false;
+      this.achToastQueue = [];
+      this.achToastActive = false;
+      clearTimeout(this.achToastTimer);
+      const toastEl = document.getElementById('ach-toast');
+      if (toastEl) toastEl.classList.add('hidden');
+      this.setGameSpeed(0);
+      const ta = document.getElementById('save-code-textarea');
+      if (ta) ta.value = '';
+      this.setSaveTransferStatus('', '');
+      this.hideAllGameModals();
+      const btnContinue = document.getElementById('btn-continue');
+      if (btnContinue) btnContinue.disabled = true;
+      this.updateTitleEndingProgress();
+      this.renderFactionSelect();
+      this.showScreen('title');
+      ACGame.audio.alert();
+      if (ACGame.showVisualAlert) {
+        ACGame.showVisualAlert('★ 全セーブデータ・実績・ED図鑑をリセットしました', 'coral');
+      }
+      alert('セーブデータ（実績・ED図鑑含む）をすべてリセットしました。');
     }
 
     requestEndPlayerPhase() {

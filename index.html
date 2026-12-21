@@ -10,7 +10,7 @@
   <meta property="og:description" content="AC6非公式ファンメイド二次創作ストラテジーゲーム（非営利・無料・PC/スマホ対応）。全6勢力・9×9戦術バトル・オリジナルシンセBGM搭載。制作：葱鴨　草餅 (@Negi_kamo1020)" />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary" />
-  <title>ARMORED CORE: VISION OF STARGAZER // ver.3.6.1</title>
+  <title>ARMORED CORE: VISION OF STARGAZER // ver.3.6.2</title>
   <link rel="icon" href="assets/icon_v5.ico" sizes="any" />
   <link rel="icon" type="image/png" href="assets/icon.png?v=5" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -30,7 +30,7 @@
     </div>
     <div class="title-hud">
       <div class="title-top-bar">
-        <span id="game-version-top">ALLMIND // TACTICAL SIMULATION — ver.3.6.1</span>
+        <span id="game-version-top">ALLMIND // TACTICAL SIMULATION — ver.3.6.2</span>
         <span class="title-live-pill"><span class="live-dot"></span> RUBICON III ORBITAL UPLINK : ACTIVE</span>
       </div>
 
@@ -143,7 +143,7 @@
       </div>
 
       <div class="title-footer">
-        <span id="game-version-footer">ARMORED CORE: VISION OF STARGAZER // ver.3.6.1 // 9×9 GRID STRATEGY</span>
+        <span id="game-version-footer">ARMORED CORE: VISION OF STARGAZER // ver.3.6.2 // 9×9 GRID STRATEGY</span>
         <span>UNOFFICIAL FAN-MADE STRATEGY // CREATED BY 葱鴨　草餅 (@Negi_kamo1020)</span>
       </div>
     </div>
@@ -1294,7 +1294,7 @@
           <div class="sub-title">アップデート確認 [UPDATE CHECKER — GitHub Releases連携]</div>
           <div class="setting-row">
             <div class="setting-info">
-              <div class="setting-label">現在のバージョン：<span id="set-current-version" class="gold">ver.3.6.1</span></div>
+              <div class="setting-label">現在のバージョン：<span id="set-current-version" class="gold">ver.3.6.2</span></div>
               <div id="set-update-status" class="setting-desc">起動時にアプリ版は自動で最新版をチェックします（オフライン時はスキップ）。</div>
             </div>
             <div class="setting-control" style="gap:6px;flex-wrap:wrap;justify-content:flex-end;">
@@ -1306,14 +1306,15 @@
 
         <div class="settings-section">
           <div class="sub-title">データ管理 [SYSTEM DATA]</div>
-          <div class="setting-row">
+          <div class="setting-row system-data-row">
             <div class="setting-info">
-              <div class="setting-label">設定リセット / セーブ削除</div>
-              <div class="setting-desc">環境設定の初期化、または保存済みキャンペーンデータの削除を行います。</div>
+              <div class="setting-label">設定リセット / セーブデータ管理</div>
+              <div class="setting-desc">環境設定の初期化、キャンペーンデータのみの削除、または実績・ED図鑑を含む全データの完全リセットを行います。</div>
             </div>
-            <div class="setting-control" style="gap:6px;">
+            <div class="setting-control system-data-controls">
               <button id="set-reset-defaults" class="ac-btn mini">設定を初期値へ</button>
               <button id="set-reset-save" class="ac-btn mini danger">セーブ削除</button>
+              <button id="set-reset-all" class="ac-btn mini danger-strong">セーブデータリセット(実績含む)</button>
             </div>
           </div>
         </div>
