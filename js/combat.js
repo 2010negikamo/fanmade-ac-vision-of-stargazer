@@ -494,7 +494,12 @@
       el.appendChild(document.createTextNode(text));
 
       const isMobile = window.innerWidth <= 900;
-      const lanes = isMobile ? [12, 38, 64, 90] : [68, 102, 136, 170];
+      const bossHud = document.getElementById('boss-hud');
+      const bossOffset = (bossHud && !bossHud.classList.contains('hidden') && bossHud.offsetHeight > 0)
+        ? (bossHud.offsetHeight + 8)
+        : (isMobile ? 10 : 14);
+      const laneStep = isMobile ? 24 : 32;
+      const lanes = [bossOffset, bossOffset + laneStep, bossOffset + laneStep * 2, bossOffset + laneStep * 3];
       const laneTop = lanes[(this.commsLaneIdx || 0) % lanes.length];
       this.commsLaneIdx = ((this.commsLaneIdx || 0) + 1) % lanes.length;
       el.style.top = `${laneTop}px`;
@@ -585,6 +590,8 @@
         subEl.textContent = `AP:${unit.maxAp} / 攻:${unit.atk} / 防:${unit.def} / 移:${unit.move} / 射:${unit.range} | 警戒武装: ${sk}`;
       }
       box.classList.remove('hidden');
+      const bannerEl = document.getElementById('combat-banner');
+      if (bannerEl) bannerEl.classList.add('hidden');
       try {
         ACGame.audio.alert();
       } catch (err) {}
@@ -1670,7 +1677,6 @@
             });
             if (spawnedUnits.length > 0) {
               specialBannerShown = true;
-              this.showBanner('⚠ THIRD-PARTY INTRUSION // ブランチ戦場乱入！', 2.2);
               this.pushFeed(`⚠ 緊急事態：第三勢力「ブランチ」（${spawnedUnits.map((u) => u.name).join('・')}）が戦場へ突如乱入！（撃破で高額報奨金！）`);
               this.showMercCutin(spawnedUnits[0], 'S', true);
               this.showCommsToast('ブランチ・オペレーター', '「……戦況が面白いことになっていますね。レイヴンの翼、ここでお相手願います」');

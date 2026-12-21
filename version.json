@@ -1,5 +1,5 @@
 {
-  "version": "3.2.9",
+  "version": "3.2.10",
   "url": "https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases",
-  "notes": "タイトル・フッターのバージョン表記が古いままになっていた不具合を修正"
+  "notes": "PC・スマホ双方のUI重なり8件修正（ボスバー×弾幕・ギャラリー4タブ・モーダル見切れ等）＆戦闘後イベント連続発火対策"
 }

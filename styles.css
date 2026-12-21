@@ -951,15 +951,17 @@ canvas {
   .telem-box { display: none; }
 }
 @media (max-height: 780px) and (min-width: 901px) {
-  .title-hud { padding: 12px 32px; }
-  .title-main { font-size: clamp(34px, 4.6vw, 60px); margin-bottom: 4px; }
-  .title-sub { font-size: clamp(16px, 2vw, 26px); }
+  .title-hud { padding: 10px 28px; min-height: 100%; }
+  .title-update-banner { margin-top: 6px; padding: 6px 12px; }
+  .title-main { font-size: clamp(32px, 4.4vw, 56px); margin-bottom: 4px; }
+  .title-sub { font-size: clamp(15px, 1.9vw, 24px); }
   .title-sub-row { margin-bottom: 8px; }
-  .title-creator-bar { margin-bottom: 10px; padding: 4px 10px; }
-  .title-faction-strip { margin-bottom: 14px; gap: 6px; }
-  .title-play-btn { padding: 13px 20px !important; }
-  .title-sec-btn { padding: 10px 18px !important; }
-  .title-mini-btn { padding: 8px 10px !important; }
+  .title-creator-bar { margin-bottom: 8px; padding: 4px 10px; }
+  .title-faction-strip { margin-bottom: 10px; gap: 6px; }
+  .title-play-btn { padding: 11px 18px !important; }
+  .title-sec-btn { padding: 9px 16px !important; }
+  .title-mini-btn { padding: 7px 10px !important; }
+  .title-x-btn { padding: 8px 14px !important; }
 }
 
 /* ========== STRATEGY HUD & REALTIME CLOCK ========== */
@@ -1767,6 +1769,7 @@ canvas {
   grid-template-columns: repeat(5, 1fr);
   border-bottom: 1px solid var(--border-subtle);
   background: rgba(14, 20, 32, 0.96);
+  flex-shrink: 0;
 }
 .tut-tab-btn {
   font-family: var(--font-ui);
@@ -2817,6 +2820,7 @@ canvas {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-shrink: 0;
   padding: 11px 16px;
   background: rgba(24, 34, 54, 0.98);
   border-bottom: 1px solid var(--gold);
@@ -2825,10 +2829,13 @@ canvas {
   color: #ffe28a;
 }
 .modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 16px;
   overflow-y: auto;
 }
 .modal-footer {
+  flex-shrink: 0;
   padding: 11px 16px;
   border-top: 1px solid var(--border-subtle);
   display: flex;
@@ -3003,6 +3010,22 @@ canvas {
     gap: 4px 10px;
     font-size: 9.5px;
   }
+  .title-update-banner {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+  .update-banner-left {
+    align-items: flex-start;
+  }
+  .update-banner-notes {
+    white-space: normal;
+    max-width: none;
+    line-height: 1.4;
+  }
+  .update-banner-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
   .title-hero-stage {
     flex-direction: column;
     align-items: stretch;
@@ -3138,8 +3161,8 @@ canvas {
   .hud-resources {
     width: 100%;
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 4px;
+    grid-template-columns: 1.35fr 0.85fr 0.9fr 0.9fr 0.9fr;
+    gap: 3px;
     padding-top: 4px;
     border-top: 1px solid rgba(164, 194, 244, 0.14);
   }
@@ -3148,8 +3171,8 @@ canvas {
     align-items: center;
     text-align: center;
   }
-  .res-label { font-size: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-  .res-val { font-size: 12.5px; }
+  .res-label { font-size: 8.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .res-val { font-size: 11.5px; white-space: nowrap; }
   .hud-sys-btns {
     width: 100%;
     display: flex;
@@ -3207,6 +3230,9 @@ canvas {
   .map-controls .ac-btn.mini {
     padding: 5px 9px;
     font-size: 12px;
+  }
+  .map-tooltip {
+    display: none !important;
   }
   .map-bottom-bar {
     flex-direction: column;
@@ -3459,10 +3485,11 @@ canvas {
   .tutorial-tab-bar {
     grid-template-columns: repeat(3, 1fr);
   }
-  .lore-tab-bar {
+  .lore-tab-bar,
+  .gallery-tab-bar.four {
     grid-template-columns: repeat(2, 1fr);
   }
-  .tut-tab-btn, .lore-tab-btn {
+  .tut-tab-btn, .lore-tab-btn, .gal-tab-btn {
     font-size: 11.5px;
     padding: 8px 4px;
     border-bottom: 1px solid var(--border-subtle);

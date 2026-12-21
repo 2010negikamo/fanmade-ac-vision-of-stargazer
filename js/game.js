@@ -13,7 +13,7 @@
   const SETTINGS_KEY = 'ac_vos_settings_v1';
   const GALLERY_KEY = 'ac_vos_gallery_v1';
   const ACH_KEY = 'ac_vos_ach_v1';
-  const APP_VERSION = ACGame.VERSION || '3.2.9';
+  const APP_VERSION = ACGame.VERSION || '3.2.10';
   const UPDATE_RELEASES_URL = 'https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases';
   const UPDATE_GITHUB_API_URL = 'https://api.github.com/repos/2010negikamo/fanmade-ac-vision-of-stargazer/releases/latest';
   const UPDATE_VERSION_JSON_URL = 'https://2010negikamo.github.io/fanmade-ac-vision-of-stargazer/version.json';
@@ -767,8 +767,8 @@
         const tip = document.getElementById('map-tooltip');
         if (hit) {
           const rect = mapCanvas.parentElement.getBoundingClientRect();
-          tip.style.left = Math.min(rect.width - 240, e.clientX - rect.left + 12) + 'px';
-          tip.style.top = Math.min(rect.height - 95, e.clientY - rect.top + 12) + 'px';
+          tip.style.left = Math.max(8, Math.min(rect.width - 250, e.clientX - rect.left + 12)) + 'px';
+          tip.style.top = Math.max(44, Math.min(rect.height - 105, e.clientY - rect.top + 12)) + 'px';
           const fName = (ACGame.FACTION_INFO[hit.owner] || {}).name || hit.owner;
           const isRaided = this.state.activeRaid && this.state.activeRaid.nodeId === hit.id;
           tip.innerHTML = hit.unlocked
@@ -2091,6 +2091,8 @@
       if (paLabel) paLabel.textContent = fDef.supportSkillName;
 
       document.getElementById('modal-custom-battle').classList.add('hidden');
+      const udetCb = document.getElementById('modal-unit-detail');
+      if (udetCb) udetCb.classList.add('hidden');
       this.showScreen('combat');
       const hasBoss = cb.enemies.some((id) => ACGame.UNIT_TEMPLATES[id] && ACGame.UNIT_TEMPLATES[id].isBoss);
       ACGame.audio.playBgm(hasBoss ? 'boss' : 'combat');
@@ -3761,8 +3763,10 @@
       btn.addEventListener('click', () => {
         ACGame.audio.confirm();
         document.getElementById('modal-event').classList.add('hidden');
-        this.renderStrategyUI();
-        this.saveCampaign();
+        if (!this.triggerNextPostBattleEvent()) {
+          this.renderStrategyUI();
+          this.saveCampaign();
+        }
       });
       box.appendChild(btn);
 
@@ -4064,8 +4068,10 @@
           if (ev.id === 'oev_xylem_launch' && this.state.flags.rad_621_ally && Array.isArray(this.state.mercPool)) {
             this.state.mercPool = this.state.mercPool.filter((m) => m.poolId !== 'merc_raven_621' && m.templateId !== 'raven_621');
           }
-          this.renderStrategyUI();
-          this.saveCampaign();
+          if (!this.triggerNextPostBattleEvent()) {
+            this.renderStrategyUI();
+            this.saveCampaign();
+          }
         });
         box.appendChild(btn);
       });
@@ -4312,6 +4318,19 @@
         if (m.mode === 'raid') return !u.garrisonNodeId || u.garrisonNodeId === m.nodeId;
         return !u.garrisonNodeId;
       });
+      if (avail.length === 0) {
+        const garrCnt = this.state.roster.filter((u) => !u.destroyed && !!u.garrisonNodeId).length;
+        const destCnt = this.state.roster.filter((u) => u.destroyed).length;
+        const tipLines = [];
+        if (garrCnt > 0) tipLines.push(`・他拠点に駐留中の守備隊が ${garrCnt}機 います（拠点の「🛡 守備隊編成」から解除すると出撃可能）。`);
+        if (destCnt > 0) tipLines.push(`・大破中の機体が ${destCnt}機 います（左の部隊一覧から修復してください）。`);
+        if (garrCnt === 0 && destCnt === 0) tipLines.push('・「補給・生産」タブで量産MTを生産するか、傭兵タブで1作戦契約の傭兵を雇用してください。');
+        const emptyBox = document.createElement('div');
+        emptyBox.className = 'briefing-box';
+        emptyBox.style.borderLeftColor = 'var(--coral)';
+        emptyBox.innerHTML = `<strong class="coral">⚠ 出撃可能な遊撃部隊がいません</strong><br>${tipLines.join('<br>')}`;
+        picker.appendChild(emptyBox);
+      }
       avail.forEach((u) => {
         const selected = this.selectedDeployUids.has(u.rosterUid);
         const isLocalGarr = m.mode === 'raid' && u.garrisonNodeId === m.nodeId;
@@ -4416,6 +4435,8 @@
       if (allies.length === 0) return;
 
       document.getElementById('modal-deploy').classList.add('hidden');
+      const udet = document.getElementById('modal-unit-detail');
+      if (udet) udet.classList.add('hidden');
       this.showScreen('combat');
       const hasBoss =
         m.mode === 'final' ||
@@ -4988,56 +5009,13 @@
         return;
       }
 
-      // Show Faction Elimination Popup immediately if a faction just lost its last territory!
-      if (this.pendingEliminatedFaction) {
-        const elimFk = this.pendingEliminatedFaction;
-        this.pendingEliminatedFaction = null;
-        this.showFactionEliminatedModal(elimFk);
-        this.renderStrategyUI();
-        this.saveCampaign();
+      // Run mandatory post-battle story events (Faction Elimination -> ORC -> RaD 621 Crossroads -> Climax)
+      if (this.triggerNextPostBattleEvent()) {
         return;
       }
 
-      // If player reached Ice Field early, immediately fire RaD ORC / PCA C-Weapon event!
-      const pf = this.state.playerFaction || 'arquebus';
-      const orcEvId = pf === 'balam' ? 'bev_rad_orc' : pf === 'rlf' ? 'rev_rad_orc' : pf === 'pca' ? 'pev_cweapon_protocol' : pf === 'allmind' ? 'aev_orc_hijack' : pf === 'rad' ? 'oev_orc_complete' : 'ev_rad_orc';
-      if (this.state.flags.force_orc_event && !this.state.firedEvents[orcEvId]) {
-        this.state.flags.force_orc_event = false;
-        const ev = this.getFactionEvents().find((e) => e.id === orcEvId);
-        if (ev) {
-          this.openEventModal(ev);
-          this.renderStrategyUI();
-          this.saveCampaign();
-          return;
-        }
-      }
-
-      // For RaD / Overseer: ensure the 621 hidden crossroads event ALWAYS fires before Xylem Launch (even on fast playthroughs!)
-      const alphaNode = this.state.nodes.find((n) => n.id === 'wp_alpha');
-      const plant = this.state.nodes.find((n) => n.id === 'vascular_plant');
-      if (pf === 'rad' && !this.state.firedEvents.oev_621_crossroads && ((alphaNode && alphaNode.owner === 'rad') || (plant && plant.unlocked))) {
-        const crossEv = this.getFactionEvents().find((e) => e.id === 'oev_621_crossroads');
-        if (crossEv) {
-          this.openEventModal(crossEv);
-          this.renderStrategyUI();
-          this.saveCampaign();
-          return;
-        }
-      }
-
-      // If player unlocked Final Boss, fire climax event if not yet fired!
-      const climaxId = pf === 'balam' ? 'bev_retreat_order' : pf === 'rlf' ? 'rev_uprising_rusty' : pf === 'pca' ? 'pev_final_closure' : pf === 'allmind' ? 'aev_release_climax' : pf === 'rad' ? 'oev_xylem_launch' : 'ev_vascular_climax';
-      if (plant && plant.unlocked && !this.state.firedEvents[climaxId]) {
-        const ev = this.getFactionEvents().find((e) => e.id === climaxId);
-        if (ev) {
-          this.openEventModal(ev);
-          this.renderStrategyUI();
-          this.saveCampaign();
-          return;
-        }
-      }
-
       // Post-mission enemy counter-raid check (~1 raid every 2 missions on average!)
+      const pf = this.state.playerFaction || 'arquebus';
       if (this.pendingMission && this.pendingMission.mode === 'attack' && !this.state.activeRaid) {
         this.state.missionsSinceRaid = (this.state.missionsSinceRaid || 0) + 1;
         const mCnt = this.state.missionsSinceRaid;
@@ -5068,6 +5046,55 @@
       this.setGameSpeed(1);
       this.renderStrategyUI();
       this.saveCampaign();
+    }
+
+    triggerNextPostBattleEvent() {
+      if (!this.state) return false;
+      if (this.pendingEliminatedFaction) {
+        const elimFk = this.pendingEliminatedFaction;
+        this.pendingEliminatedFaction = null;
+        this.showFactionEliminatedModal(elimFk);
+        this.renderStrategyUI();
+        this.saveCampaign();
+        return true;
+      }
+
+      const pf = this.state.playerFaction || 'arquebus';
+      const orcEvId = pf === 'balam' ? 'bev_rad_orc' : pf === 'rlf' ? 'rev_rad_orc' : pf === 'pca' ? 'pev_cweapon_protocol' : pf === 'allmind' ? 'aev_orc_hijack' : pf === 'rad' ? 'oev_orc_complete' : 'ev_rad_orc';
+      if (this.state.flags.force_orc_event && !this.state.firedEvents[orcEvId]) {
+        this.state.flags.force_orc_event = false;
+        const ev = this.getFactionEvents().find((e) => e.id === orcEvId);
+        if (ev) {
+          this.openEventModal(ev);
+          this.renderStrategyUI();
+          this.saveCampaign();
+          return true;
+        }
+      }
+
+      const alphaNode = this.state.nodes.find((n) => n.id === 'wp_alpha');
+      const plant = this.state.nodes.find((n) => n.id === 'vascular_plant');
+      if (pf === 'rad' && !this.state.firedEvents.oev_621_crossroads && ((alphaNode && alphaNode.owner === 'rad') || (plant && plant.unlocked))) {
+        const crossEv = this.getFactionEvents().find((e) => e.id === 'oev_621_crossroads');
+        if (crossEv) {
+          this.openEventModal(crossEv);
+          this.renderStrategyUI();
+          this.saveCampaign();
+          return true;
+        }
+      }
+
+      const climaxId = pf === 'balam' ? 'bev_retreat_order' : pf === 'rlf' ? 'rev_uprising_rusty' : pf === 'pca' ? 'pev_final_closure' : pf === 'allmind' ? 'aev_release_climax' : pf === 'rad' ? 'oev_xylem_launch' : 'ev_vascular_climax';
+      if (plant && plant.unlocked && !this.state.firedEvents[climaxId]) {
+        const ev = this.getFactionEvents().find((e) => e.id === climaxId);
+        if (ev) {
+          this.openEventModal(ev);
+          this.renderStrategyUI();
+          this.saveCampaign();
+          return true;
+        }
+      }
+      return false;
     }
 
     triggerEnding(endingId) {
