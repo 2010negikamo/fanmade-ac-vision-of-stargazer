@@ -1616,6 +1616,15 @@ body.hide-kbd-hints .kbd-hint {
   color: #ffe89c;
   background: rgba(240, 194, 75, 0.22);
 }
+.ach-card.secret-ach {
+  border-color: #f0c24b;
+  background: linear-gradient(135deg, rgba(14, 24, 48, 0.96), rgba(28, 22, 42, 0.94));
+  box-shadow: 0 0 14px rgba(240, 194, 75, 0.22), inset 0 0 10px rgba(72, 229, 255, 0.14);
+}
+.ach-card.secret-ach .ach-icon {
+  border-color: #f0c24b;
+  color: #8ef0ff;
+}
 .unit-icon-canvas {
   width: 38px;
   height: 38px;

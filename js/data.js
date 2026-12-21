@@ -1043,7 +1043,8 @@
     { id: 'overseer_lone_wolf', name: 'さらば、621', desc: 'RaD / オーバーシアールートで離反したC4-621を退け、「レイヴンの火」を完遂する', icon: '✖' },
     { id: 'strict_survivor', name: '緊縮財政の覇者', desc: '「資金厳格縛り」モードで勝利エンディングに到達する', icon: '¥+' },
     { id: 'hard_clear', name: 'ルビコンの頂点', desc: 'ハードモード（NEW GAME+）で勝利エンディングに到達する', icon: '👑' },
-    { id: 'vision_of_stargazer', name: '星の観測者（スターゲイザー）', desc: '全エンディング（全14種）をすべて回収・クリアする', icon: '✧' }
+    { id: 'vision_of_stargazer', name: '星の観測者（スターゲイザー）', desc: '全エンディング（全14種）をすべて回収・クリアする', icon: '✧' },
+    { id: 'quiet_star', isSecret: true, name: '静寂の観測者', desc: 'コーラルの性質を調律し、記録なき第四の結末「静寂の星」へ到達する', icon: '✴' }
   ];
 
   // Combat Rival Banter & Mid-Battle Character Quotes (Authentic AC6 Tone!)

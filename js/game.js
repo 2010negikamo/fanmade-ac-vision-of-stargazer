@@ -2790,13 +2790,21 @@
       }, showMs);
     }
 
+    getStandardAchievements() {
+      return (ACGame.ACHIEVEMENTS || []).filter((a) => !a.isSecret);
+    }
+
+    getSecretAchievements() {
+      return (ACGame.ACHIEVEMENTS || []).filter((a) => !!a.isSecret);
+    }
+
     renderGalleryAchievements() {
       const box = document.getElementById('gallery-ach-list');
       if (!box) return;
       const unlocked = new Set(this.getUnlockedAchievements());
       this.updateTitleEndingProgress();
       box.innerHTML = '';
-      (ACGame.ACHIEVEMENTS || []).forEach((a) => {
+      this.getStandardAchievements().forEach((a) => {
         const isOpen = unlocked.has(a.id);
         const card = document.createElement('div');
         card.className = `ach-card ${isOpen ? '' : 'locked'}`;
@@ -2822,6 +2830,24 @@
             this.tryShowStargazerHintModal(true);
           });
         }
+        box.appendChild(card);
+      });
+
+      // Secret Achievement(s): Completely hidden with ZERO hint until unlocked!
+      this.getSecretAchievements().forEach((a) => {
+        if (!unlocked.has(a.id)) return;
+        const card = document.createElement('div');
+        card.className = 'ach-card secret-ach';
+        card.innerHTML = `
+          <div class="ach-icon">${a.icon}</div>
+          <div style="flex:1;min-width:0;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <strong style="color:#8ef0ff;">${a.name}</strong>
+              <span class="badge gold">★ SECRET</span>
+            </div>
+            <div class="unit-sub" style="margin-top:3px;">${a.desc}</div>
+          </div>
+        `;
         box.appendChild(card);
       });
     }
@@ -2861,27 +2887,42 @@
     }
 
     updateTitleEndingProgress() {
-      const unlocked = this.getUnlockedEndings();
-      const stdKeys = this.getStandardEndingKeys();
-      const secKeys = this.getSecretEndingKeys();
-      const stdUnlockedCount = stdKeys.filter((k) => unlocked.includes(k)).length;
-      const secUnlockedCount = secKeys.filter((k) => unlocked.includes(k)).length;
-      const total = stdKeys.length;
-      let achUnlocked = this.getUnlockedAchievements();
-      if (total > 0 && stdUnlockedCount >= total && !achUnlocked.includes('vision_of_stargazer')) {
-        this.unlockAchievement('vision_of_stargazer');
-        achUnlocked = this.getUnlockedAchievements();
-      } else if (achUnlocked.includes('vision_of_stargazer') && !this.hasSeenStargazerHint()) {
-        this.pendingStargazerHint = true;
+      if (this._updatingProgress) return;
+      this._updatingProgress = true;
+      try {
+        const unlocked = this.getUnlockedEndings();
+        const stdKeys = this.getStandardEndingKeys();
+        const secKeys = this.getSecretEndingKeys();
+        const stdUnlockedCount = stdKeys.filter((k) => unlocked.includes(k)).length;
+        const secUnlockedCount = secKeys.filter((k) => unlocked.includes(k)).length;
+        const total = stdKeys.length;
+        let achUnlocked = this.getUnlockedAchievements();
+        if (total > 0 && stdUnlockedCount >= total && !achUnlocked.includes('vision_of_stargazer')) {
+          this.unlockAchievement('vision_of_stargazer');
+          achUnlocked = this.getUnlockedAchievements();
+        } else if (achUnlocked.includes('vision_of_stargazer') && !this.hasSeenStargazerHint()) {
+          this.pendingStargazerHint = true;
+        }
+        if (unlocked.includes('stargazer_true') && !achUnlocked.includes('quiet_star')) {
+          this.unlockAchievement('quiet_star', true);
+          achUnlocked = this.getUnlockedAchievements();
+        }
+        const stdAchList = this.getStandardAchievements();
+        const secAchList = this.getSecretAchievements();
+        const stdAchUnlocked = stdAchList.filter((a) => achUnlocked.includes(a.id)).length;
+        const secAchUnlocked = secAchList.filter((a) => achUnlocked.includes(a.id)).length;
+        const achTotal = stdAchList.length;
+        const secTag = secUnlockedCount > 0 ? '+★' : '';
+        const secAchTag = secAchUnlocked > 0 ? '+★' : '';
+        const titleSub = document.getElementById('title-ending-progress');
+        if (titleSub) titleSub.textContent = `ED(${stdUnlockedCount}/${total}${secTag})・実績(${stdAchUnlocked}/${achTotal}${secAchTag})・機体`;
+        const galCnt = document.getElementById('gal-ed-count');
+        if (galCnt) galCnt.textContent = secUnlockedCount > 0 ? `${stdUnlockedCount}/${total} + ★SECRET` : `${stdUnlockedCount}/${total}`;
+        const achCnt = document.getElementById('gal-ach-count');
+        if (achCnt) achCnt.textContent = secAchUnlocked > 0 ? `${stdAchUnlocked}/${achTotal} + ★SECRET` : `${stdAchUnlocked}/${achTotal}`;
+      } finally {
+        this._updatingProgress = false;
       }
-      const achTotal = (ACGame.ACHIEVEMENTS || []).length;
-      const secTag = secUnlockedCount > 0 ? '+★' : '';
-      const titleSub = document.getElementById('title-ending-progress');
-      if (titleSub) titleSub.textContent = `ED(${stdUnlockedCount}/${total}${secTag})・実績(${achUnlocked.length}/${achTotal})・機体`;
-      const galCnt = document.getElementById('gal-ed-count');
-      if (galCnt) galCnt.textContent = secUnlockedCount > 0 ? `${stdUnlockedCount}/${total} + ★SECRET` : `${stdUnlockedCount}/${total}`;
-      const achCnt = document.getElementById('gal-ach-count');
-      if (achCnt) achCnt.textContent = `${achUnlocked.length}/${achTotal}`;
     }
 
     renderGalleryEndings() {
@@ -5727,6 +5768,9 @@
         this.unlockAchievement('true_stargazer');
         if (this.state.hardMode) this.unlockAchievement('hard_clear');
         if (this.state.strictEcon) this.unlockAchievement('strict_survivor');
+        if (endingId === 'stargazer_true') {
+          this.unlockAchievement('quiet_star');
+        }
         if (endingId === 'rad_fires_victory') {
           if (this.state.flags && this.state.flags.rad_621_ally && !this.state.flags.rad_621_defect) {
             this.unlockAchievement('overseer_with_621');
