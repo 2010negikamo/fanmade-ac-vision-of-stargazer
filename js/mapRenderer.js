@@ -540,7 +540,7 @@
           ctx.strokeRect(sn.x - 11, sn.y - 11, 22, 22);
           ctx.fillStyle = '#ff6b81';
           ctx.font = 'bold 6.5px monospace';
-          ctx.fillText('SUP', sn.x - 8, sn.y - 13);
+          ctx.fillText('SUP', sn.x + 12, sn.y + 3);
           ctx.restore();
         });
       }
@@ -571,6 +571,7 @@
         };
         const col = node.unlocked ? (cbMode ? (cbColors[node.owner] || fInfo.color) : fInfo.color) : '#495b73';
 
+        const showAtkHighlight = !ACGame.settings || ACGame.settings.highlightAttackable !== false;
         if (isRaided) {
           const rp = reducedMotion ? 0.2 : ((this.tick % 28) / 28);
           const rr = reducedMotion ? 11 : (8 + Math.floor(rp * 13));
@@ -581,15 +582,29 @@
           ctx.fillStyle = cbMode ? '#ffb347' : '#ff475e';
           ctx.font = 'bold 8px monospace';
           ctx.fillText('RAID!', node.x - 12, node.y - 11);
-        } else if (canAttack) {
-          const p = reducedMotion ? 0.25 : ((this.tick % 42) / 42);
-          const r = reducedMotion ? 10 : (7 + Math.floor(p * 8));
-          ctx.strokeStyle = `rgba(240, 194, 75, ${reducedMotion ? 0.9 : (1 - p)})`;
+        } else if (canAttack && showAtkHighlight) {
+          const p = reducedMotion ? 0.22 : ((this.tick % 44) / 44);
+          const r = reducedMotion ? 11 : (8 + Math.floor(p * 10));
+          const alpha = reducedMotion ? 0.9 : (1 - p);
+          // Outer expanding radar pulse ring
+          ctx.save();
+          ctx.strokeStyle = cbMode ? `rgba(255, 224, 77, ${alpha})` : `rgba(240, 194, 75, ${alpha})`;
+          ctx.lineWidth = 1.6;
           ctx.strokeRect(node.x - r, node.y - r, r * 2, r * 2);
-          if (cbMode) {
-            ctx.strokeStyle = '#ffffff';
-            ctx.strokeRect(node.x - 10, node.y - 10, 20, 20);
-          }
+          // Inner steady target corner frame + ATK badge for instant readability
+          const ir = 10;
+          ctx.strokeStyle = cbMode ? '#ffffff' : 'rgba(72, 229, 255, 0.85)';
+          ctx.lineWidth = 1.1;
+          ctx.strokeRect(node.x - ir, node.y - ir, ir * 2, ir * 2);
+          ctx.fillStyle = 'rgba(10, 16, 28, 0.88)';
+          ctx.fillRect(node.x - 10, node.y - 19, 20, 8);
+          ctx.strokeStyle = cbMode ? '#ffe44d' : '#f0c24b';
+          ctx.lineWidth = 0.8;
+          ctx.strokeRect(node.x - 9.5, node.y - 18.5, 19, 7);
+          ctx.fillStyle = cbMode ? '#fff2a6' : '#ffe28a';
+          ctx.font = 'bold 6.5px monospace';
+          ctx.fillText('ATK', node.x - 6, node.y - 12.5);
+          ctx.restore();
         }
 
         this.drawNodeSymbol(ctx, node, col);

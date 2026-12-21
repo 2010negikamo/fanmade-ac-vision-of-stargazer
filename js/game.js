@@ -12,11 +12,13 @@
   const SAVE_KEY = 'ac_vos_multi_v6';
   const SAVE_SLOTS_KEY = 'ac_vos_slots_v1';
   const CB_PRESETS_KEY = 'ac_vos_cb_presets_v1';
+  const CB_RECORDS_KEY = 'ac_vos_cb_records_v1';
+  const DEPLOY_PRESETS_KEY = 'ac_vos_deploy_presets_v1';
   const SETTINGS_KEY = 'ac_vos_settings_v1';
   const GALLERY_KEY = 'ac_vos_gallery_v1';
   const ACH_KEY = 'ac_vos_ach_v1';
   const STARGAZER_HINT_KEY = 'ac_vos_stargazer_hint_v1';
-  const APP_VERSION = ACGame.VERSION || '3.8.7';
+  const APP_VERSION = ACGame.VERSION || '3.8.8';
   const UPDATE_RELEASES_URL = 'https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases';
   const UPDATE_GITHUB_API_URL = 'https://api.github.com/repos/2010negikamo/fanmade-ac-vision-of-stargazer/releases/latest';
   const UPDATE_VERSION_JSON_URL = 'https://2010negikamo.github.io/fanmade-ac-vision-of-stargazer/version.json';
@@ -62,6 +64,7 @@
     confirmActions: true,
     keyboardHints: true,
     visualAlerts: true,
+    highlightAttackable: true,
     nowPlayingToast: true
   };
 
@@ -203,7 +206,10 @@
 
       this.selectedDeployUids = new Set();
       this.pendingMission = null; // { mode: 'attack'|'raid'|'final'|'custom', nodeId, enemies, title, terrain, raidInfo, finalRoute }
-      this.customBattle = { allies: [], enemies: [], addSide: 'ally', cat: 'all', role: 'all' };
+      this.customBattle = { allies: [], enemies: [], addSide: 'ally', cat: 'all', role: 'all', activePresetId: null };
+      this.lastCustomBattleConfig = null;
+      this.lastCustomShareText = '';
+      this.deployPresetMsg = '';
       this.currentEndingBgmKey = 'ending';
       this.saveSlotsMode = 'load';
       this.prodRoleFilter = 'all';
@@ -393,11 +399,13 @@
       });
       document.getElementById('btn-cb-clear-ally').addEventListener('click', () => {
         this.customBattle.allies = [];
+        this.customBattle.activePresetId = null;
         ACGame.audio.click();
         this.renderCustomBattleModal();
       });
       document.getElementById('btn-cb-clear-enemy').addEventListener('click', () => {
         this.customBattle.enemies = [];
+        this.customBattle.activePresetId = null;
         ACGame.audio.click();
         this.renderCustomBattleModal();
       });
@@ -720,6 +728,15 @@
           ACGame.showVisualAlert('★ 視覚アラートガイド：ON（重要通知がここに表示されます）', 'cyan');
         }
       });
+      const atkHlBtn = document.getElementById('set-attackable-highlight-toggle');
+      if (atkHlBtn) {
+        atkHlBtn.addEventListener('click', () => {
+          ACGame.settings.highlightAttackable = ACGame.settings.highlightAttackable === false;
+          this.applySettings();
+          this.saveSettings();
+          ACGame.audio.click();
+        });
+      }
 
       // Generic In-Game Confirm Modal buttons
       this.pendingConfirmAction = null;
@@ -1037,6 +1054,24 @@
         document.getElementById('modal-result').classList.add('hidden');
         this.afterBattleReturn();
       });
+      const btnResRetry = document.getElementById('btn-result-retry');
+      if (btnResRetry) {
+        btnResRetry.addEventListener('click', () => {
+          if (!this.lastCustomBattleConfig) return;
+          ACGame.audio.confirm();
+          document.getElementById('modal-result').classList.add('hidden');
+          this.launchCustomBattle(this.lastCustomBattleConfig);
+        });
+      }
+      const btnResShare = document.getElementById('btn-result-share-x');
+      if (btnResShare) {
+        btnResShare.addEventListener('click', () => {
+          ACGame.audio.confirm();
+          const text = this.lastCustomShareText || '「ARMORED CORE: VISION OF STARGAZER」カスタム演習をクリアしました！ #ACVIOSfanmade https://2010negikamo.github.io/fanmade-ac-vision-of-stargazer/';
+          const intentUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`;
+          window.open(intentUrl, '_blank', 'noopener,noreferrer');
+        });
+      }
 
       // Ending buttons
       const btnEndingShare = document.getElementById('btn-ending-share-x');
@@ -1313,6 +1348,7 @@
         localStorage.removeItem(GALLERY_KEY);
         localStorage.removeItem(ACH_KEY);
         localStorage.removeItem(STARGAZER_HINT_KEY);
+        localStorage.removeItem(CB_RECORDS_KEY);
       } catch (e) {}
       if (this.combat && this.combat.running) this.combat.stop();
       this.state = null;
@@ -1467,6 +1503,7 @@
       setToggleBtn('set-confirm-actions-toggle', st.confirmActions !== false);
       setToggleBtn('set-kbd-hints-toggle', st.keyboardHints !== false);
       setToggleBtn('set-visual-alerts-toggle', st.visualAlerts !== false);
+      setToggleBtn('set-attackable-highlight-toggle', st.highlightAttackable !== false);
       const commsSel = document.getElementById('set-comms-mode');
       if (commsSel) commsSel.value = st.commsMode || 'danmaku';
 
@@ -2709,7 +2746,8 @@
       try {
         const exportPayload = Object.assign({}, st, {
           _unlockedEndings: this.getUnlockedEndings(),
-          _unlockedAchievements: this.getUnlockedAchievements()
+          _unlockedAchievements: this.getUnlockedAchievements(),
+          _customPresetRecords: this.loadCustomPresetRecords()
         });
         const code = encodeSaveCode(exportPayload);
         const ta = document.getElementById('save-code-textarea');
@@ -2746,7 +2784,8 @@
       try {
         const exportPayload = Object.assign({}, st, {
           _unlockedEndings: this.getUnlockedEndings(),
-          _unlockedAchievements: this.getUnlockedAchievements()
+          _unlockedAchievements: this.getUnlockedAchievements(),
+          _customPresetRecords: this.loadCustomPresetRecords()
         });
         const code = encodeSaveCode(exportPayload);
         document.getElementById('save-code-textarea').value = code;
@@ -2781,6 +2820,10 @@
         if (Array.isArray(parsed._unlockedAchievements)) {
           parsed._unlockedAchievements.forEach((aid) => this.unlockAchievement(aid, true));
           delete parsed._unlockedAchievements;
+        }
+        if (parsed._customPresetRecords && typeof parsed._customPresetRecords === 'object') {
+          this.mergeCustomPresetRecords(parsed._customPresetRecords);
+          delete parsed._customPresetRecords;
         }
         this.hydrateLoadedState(parsed);
         this.saveCampaign();
@@ -2823,6 +2866,88 @@
     }
 
     // ========== CUSTOM FREE BATTLE SIMULATOR ==========
+    loadCustomPresetRecords() {
+      try {
+        const raw = localStorage.getItem(CB_RECORDS_KEY);
+        const obj = raw ? JSON.parse(raw) : {};
+        return obj && typeof obj === 'object' && !Array.isArray(obj) ? obj : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    saveCustomPresetRecords(map) {
+      try {
+        localStorage.setItem(CB_RECORDS_KEY, JSON.stringify(map || {}));
+      } catch (e) {}
+    }
+
+    mergeCustomPresetRecords(incoming) {
+      if (!incoming || typeof incoming !== 'object') return;
+      const cur = this.loadCustomPresetRecords();
+      Object.keys(incoming).forEach((pid) => {
+        const inc = incoming[pid];
+        if (!inc || typeof inc !== 'object') return;
+        const prev = cur[pid];
+        if (!prev) {
+          cur[pid] = {
+            clears: Number(inc.clears) || 1,
+            bestTurns: Number(inc.bestTurns) || 99,
+            maxSurvivors: Number(inc.maxSurvivors) || 0,
+            totalAllies: Number(inc.totalAllies) || 6
+          };
+        } else {
+          cur[pid] = {
+            clears: Math.max(Number(prev.clears) || 0, Number(inc.clears) || 0),
+            bestTurns: Math.min(Number(prev.bestTurns) || 99, Number(inc.bestTurns) || 99),
+            maxSurvivors: Math.max(Number(prev.maxSurvivors) || 0, Number(inc.maxSurvivors) || 0),
+            totalAllies: Number(inc.totalAllies) || Number(prev.totalAllies) || 6
+          };
+        }
+      });
+      this.saveCustomPresetRecords(cur);
+    }
+
+    recordCustomPresetClear(presetId, turns, survivors, totalAllies) {
+      if (!presetId) return null;
+      const map = this.loadCustomPresetRecords();
+      const prev = map[presetId];
+      const next = {
+        clears: ((prev && prev.clears) || 0) + 1,
+        bestTurns: prev ? Math.min(prev.bestTurns, turns) : turns,
+        maxSurvivors: prev ? Math.max(prev.maxSurvivors, survivors) : survivors,
+        totalAllies: totalAllies || (prev && prev.totalAllies) || 6
+      };
+      const isNewBestTurns = !prev || turns < prev.bestTurns;
+      map[presetId] = next;
+      this.saveCustomPresetRecords(map);
+      return { record: next, isFirstClear: !prev, isNewBestTurns };
+    }
+
+    renderCustomPresetBar() {
+      const pBar = document.getElementById('cb-preset-bar');
+      if (!pBar) return;
+      const records = this.loadCustomPresetRecords();
+      pBar.innerHTML = '';
+      (ACGame.CUSTOM_BATTLE_PRESETS || []).forEach((pr) => {
+        const rec = records[pr.id];
+        const b = document.createElement('button');
+        b.className = `ac-btn mini gold-outline cb-preset-btn${rec ? ' cleared' : ''}`;
+        const recTag = rec
+          ? `<span class="cb-preset-rec">★CLEAR 最速${rec.bestTurns}T / 生存${rec.maxSurvivors}/${rec.totalAllies || 6}</span>`
+          : '';
+        b.innerHTML = `<span>${pr.name}</span>${recTag}`;
+        b.title = rec
+          ? `${pr.desc}\n【クリア記録】撃破${rec.clears}回 / 最速${rec.bestTurns}ターン / 最大生存${rec.maxSurvivors}機`
+          : pr.desc;
+        b.addEventListener('click', () => {
+          ACGame.audio.confirm();
+          this.applyCustomPreset(pr);
+        });
+        pBar.appendChild(b);
+      });
+    }
+
     loadCustomMyPresets() {
       try {
         const raw = localStorage.getItem(CB_PRESETS_KEY);
@@ -2897,7 +3022,7 @@
           `;
           card.querySelector('[data-act="load"]').addEventListener('click', () => {
             ACGame.audio.confirm();
-            this.applyCustomPreset(pr);
+            this.applyCustomPreset(pr, false);
             const wEl = document.getElementById('cb-ai-watch');
             if (wEl) wEl.checked = !!pr.aiWatch;
           });
@@ -2927,20 +3052,7 @@
           tSel.appendChild(opt);
         });
       }
-      const pBar = document.getElementById('cb-preset-bar');
-      if (pBar && pBar.children.length === 0) {
-        (ACGame.CUSTOM_BATTLE_PRESETS || []).forEach((pr) => {
-          const b = document.createElement('button');
-          b.className = 'ac-btn mini gold-outline cb-preset-btn';
-          b.textContent = pr.name;
-          b.title = pr.desc;
-          b.addEventListener('click', () => {
-            ACGame.audio.confirm();
-            this.applyCustomPreset(pr);
-          });
-          pBar.appendChild(b);
-        });
-      }
+      this.renderCustomPresetBar();
       if (this.customBattle.allies.length === 0 && this.customBattle.enemies.length === 0 && ACGame.CUSTOM_BATTLE_PRESETS && ACGame.CUSTOM_BATTLE_PRESETS[0]) {
         this.applyCustomPreset(ACGame.CUSTOM_BATTLE_PRESETS[0]);
       } else {
@@ -2950,10 +3062,11 @@
       document.getElementById('modal-custom-battle').classList.remove('hidden');
     }
 
-    applyCustomPreset(pr) {
+    applyCustomPreset(pr, isOfficial = true) {
       if (!pr) return;
       this.customBattle.allies = pr.allies.slice(0, 6);
       this.customBattle.enemies = pr.enemies.slice(0, 6);
+      this.customBattle.activePresetId = isOfficial && pr.id ? pr.id : null;
       const tSel = document.getElementById('cb-terrain');
       const sSel = document.getElementById('cb-support');
       if (tSel) tSel.value = pr.terrain || 'grid';
@@ -2965,6 +3078,7 @@
     }
 
     randomizeCustomBattle() {
+      this.customBattle.activePresetId = null;
       const terrains = Object.keys(ACGame.BATTLE_MAPS || { grid: 1 });
       const supports = ['arquebus', 'balam', 'rlf', 'pca', 'allmind', 'rad'];
       document.getElementById('cb-terrain').value = terrains[Math.floor(Math.random() * terrains.length)];
@@ -3017,6 +3131,7 @@
           this.bindUnitInspect(chip, tpl, '演習編成機体');
           chip.addEventListener('click', () => {
             arr.splice(idx, 1);
+            this.customBattle.activePresetId = null;
             ACGame.audio.click();
             this.renderCustomBattleModal();
           });
@@ -3102,6 +3217,7 @@
             return;
           }
           targetArr.push(u.id);
+          this.customBattle.activePresetId = null;
           ACGame.audio.confirm();
           this.renderCustomBattleModal();
         });
@@ -3114,18 +3230,44 @@
       document.getElementById('btn-cb-launch').disabled = cb.allies.length === 0 || cb.enemies.length === 0;
     }
 
-    launchCustomBattle() {
+    launchCustomBattle(overrideCfg = null) {
       const cb = this.customBattle;
-      if (cb.allies.length === 0 || cb.enemies.length === 0) return;
-      const terrain = document.getElementById('cb-terrain').value || 'grid';
-      const supportFaction = document.getElementById('cb-support').value || 'arquebus';
-      const hardMode = !!document.getElementById('cb-hard').checked;
-      const orcUnlocked = !!document.getElementById('cb-orc').checked;
-      const startStorm = !!document.getElementById('cb-storm').checked;
-      const aiWatch = !!(document.getElementById('cb-ai-watch') && document.getElementById('cb-ai-watch').checked);
+      const allyIds = overrideCfg ? overrideCfg.allies.slice(0, 6) : cb.allies.slice(0, 6);
+      const enemyIds = overrideCfg ? overrideCfg.enemies.slice(0, 6) : cb.enemies.slice(0, 6);
+      if (allyIds.length === 0 || enemyIds.length === 0) return;
+      const terrain = overrideCfg ? overrideCfg.terrain : (document.getElementById('cb-terrain').value || 'grid');
+      const supportFaction = overrideCfg ? overrideCfg.supportFaction : (document.getElementById('cb-support').value || 'arquebus');
+      const hardMode = overrideCfg ? !!overrideCfg.hardMode : !!document.getElementById('cb-hard').checked;
+      const orcUnlocked = overrideCfg ? !!overrideCfg.orcUnlocked : !!document.getElementById('cb-orc').checked;
+      const startStorm = overrideCfg ? !!overrideCfg.startStorm : !!document.getElementById('cb-storm').checked;
+      const aiWatch = overrideCfg ? !!overrideCfg.aiWatch : !!(document.getElementById('cb-ai-watch') && document.getElementById('cb-ai-watch').checked);
       const tLabel = (ACGame.TERRAIN_LABELS && ACGame.TERRAIN_LABELS[terrain]) || terrain;
 
-      const allies = cb.allies.map((tid, i) => {
+      // Resolve official preset match (only when terrain & enemy roster match an official preset, or activePresetId set)
+      let presetId = overrideCfg ? (overrideCfg.presetId || null) : (cb.activePresetId || null);
+      if (!presetId && Array.isArray(ACGame.CUSTOM_BATTLE_PRESETS)) {
+        const matched = ACGame.CUSTOM_BATTLE_PRESETS.find(
+          (pr) => pr.terrain === terrain && pr.enemies.length === enemyIds.length && pr.enemies.every((id, i) => id === enemyIds[i])
+        );
+        if (matched) presetId = matched.id;
+      }
+      const presetObj = presetId && Array.isArray(ACGame.CUSTOM_BATTLE_PRESETS)
+        ? ACGame.CUSTOM_BATTLE_PRESETS.find((pr) => pr.id === presetId)
+        : null;
+
+      this.lastCustomBattleConfig = {
+        allies: allyIds.slice(),
+        enemies: enemyIds.slice(),
+        terrain,
+        supportFaction,
+        hardMode,
+        orcUnlocked,
+        startStorm,
+        aiWatch,
+        presetId
+      };
+
+      const allies = allyIds.map((tid, i) => {
         const tpl = ACGame.UNIT_TEMPLATES[tid];
         const fallbackSkill = tpl.skill || {
           name: tpl.bossSkill || '高出力武装展開',
@@ -3150,9 +3292,11 @@
 
       this.pendingMission = {
         mode: 'custom',
-        title: `${aiWatch ? '🤖AI観戦：' : 'カスタム演習：'}${tLabel}`,
+        title: presetObj ? `${aiWatch ? '🤖AI観戦：' : ''}${presetObj.name}` : `${aiWatch ? '🤖AI観戦：' : 'カスタム演習：'}${tLabel}`,
+        presetId,
+        presetName: presetObj ? presetObj.name : null,
         terrain,
-        enemies: cb.enemies.slice(),
+        enemies: enemyIds.slice(),
         supportFaction,
         hardMode,
         aiWatch
@@ -3166,18 +3310,18 @@
       const udetCb = document.getElementById('modal-unit-detail');
       if (udetCb) udetCb.classList.add('hidden');
       this.showScreen('combat');
-      const customBgm = this.resolveBattleBgmKey(cb.enemies, 'custom', false);
+      const customBgm = this.resolveBattleBgmKey(enemyIds, 'custom', false);
       if (customBgm) ACGame.audio.playBgm(customBgm);
       else ACGame.audio.playRandomCombatBgm();
       document.getElementById('combat-mission-name').textContent = this.pendingMission.title;
       this.updateCombatEnvBadge(terrain);
 
-      const bossTpl = cb.enemies.map((id) => ACGame.UNIT_TEMPLATES[id]).find((t) => t && t.gimmickHint);
+      const bossTpl = enemyIds.map((id) => ACGame.UNIT_TEMPLATES[id]).find((t) => t && t.gimmickHint);
       this.combat.start({
         title: this.pendingMission.title,
         terrain,
         allies,
-        enemies: cb.enemies.slice(),
+        enemies: enemyIds.slice(),
         hardMode,
         startStorm,
         orcUnlocked,
@@ -3854,7 +3998,8 @@
     resolveBattleBgmKey(enemies, missionMode = 'attack', isSecretFinal = false) {
       if (isSecretFinal) return 'boss_quiet_star';
       const list = Array.isArray(enemies) ? enemies : [];
-      if (list.includes('boss_nineball') || list.includes('boss_nineball_seraph') || list.includes('boss_white_glint')) return 'boss_nineball';
+      if (list.includes('boss_white_glint')) return 'boss_white_glint';
+      if (list.includes('boss_nineball') || list.includes('boss_nineball_seraph')) return 'boss_nineball';
       if (list.includes('boss_allmind_final')) return 'boss_allmind';
       if (list.includes('boss_sol644')) return 'boss_sol';
       if (list.includes('boss_snail_final')) return 'boss_snail';
@@ -6020,6 +6165,7 @@
         };
       }
 
+      this.deployPresetMsg = '';
       this.autoPickDeploy(false);
       this.renderDeployModal();
       document.getElementById('modal-deploy').classList.remove('hidden');
@@ -6061,6 +6207,148 @@
         if (m.mode === 'raid') return !u.garrisonNodeId || u.garrisonNodeId === m.nodeId;
         return !u.garrisonNodeId;
       });
+    }
+
+    loadDeployMyPresets() {
+      const fk = (this.state && this.state.playerFaction) || 'arquebus';
+      try {
+        const raw = localStorage.getItem(DEPLOY_PRESETS_KEY);
+        const all = raw ? JSON.parse(raw) : {};
+        const arr = all && Array.isArray(all[fk]) ? all[fk] : [];
+        return arr;
+      } catch (e) {
+        return [];
+      }
+    }
+
+    saveDeployMyPresetsList(list) {
+      const fk = (this.state && this.state.playerFaction) || 'arquebus';
+      try {
+        const raw = localStorage.getItem(DEPLOY_PRESETS_KEY);
+        const all = raw ? JSON.parse(raw) : {};
+        const safeAll = all && typeof all === 'object' && !Array.isArray(all) ? all : {};
+        safeAll[fk] = list;
+        localStorage.setItem(DEPLOY_PRESETS_KEY, JSON.stringify(safeAll));
+      } catch (e) {}
+    }
+
+    saveDeployMyPreset(idx) {
+      if (!this.state) return;
+      const uids = Array.from(this.selectedDeployUids).slice(0, 6);
+      if (uids.length === 0) {
+        ACGame.audio.alert();
+        this.deployPresetMsg = '⚠ 1機以上選択してからプリセット保存してください。';
+        this.renderDeployMyPresets();
+        return;
+      }
+      const picked = uids
+        .map((uid) => this.state.roster.find((u) => u.rosterUid === uid))
+        .filter(Boolean);
+      const list = this.loadDeployMyPresets();
+      while (list.length < 3) list.push(null);
+      list[idx] = {
+        uids: picked.map((u) => u.rosterUid),
+        templateIds: picked.map((u) => u.templateId),
+        leadName: (picked[0] && picked[0].name) || '編成',
+        count: picked.length
+      };
+      this.saveDeployMyPresetsList(list);
+      this.deployPresetMsg = `★ 出撃プリセット #${idx + 1} に現在の ${picked.length}機 を保存しました。`;
+      ACGame.audio.confirm();
+      this.renderDeployMyPresets();
+    }
+
+    applyDeployMyPreset(idx) {
+      const list = this.loadDeployMyPresets();
+      const pr = list[idx];
+      if (!pr) return;
+      const avail = this.getAvailableDeployUnits();
+      const availByUid = new Map(avail.map((u) => [u.rosterUid, u]));
+      const chosen = [];
+      const used = new Set();
+      (pr.uids || []).forEach((uid) => {
+        if (chosen.length >= 6) return;
+        const u = availByUid.get(uid);
+        if (u && !used.has(u.rosterUid)) {
+          chosen.push(u.rosterUid);
+          used.add(u.rosterUid);
+        }
+      });
+      if (chosen.length < (pr.count || 0) && Array.isArray(pr.templateIds)) {
+        pr.templateIds.forEach((tid) => {
+          if (chosen.length >= 6 || chosen.length >= (pr.count || 6)) return;
+          const match = avail.find((u) => u.templateId === tid && !used.has(u.rosterUid));
+          if (match) {
+            chosen.push(match.rosterUid);
+            used.add(match.rosterUid);
+          }
+        });
+      }
+      if (chosen.length === 0) {
+        ACGame.audio.alert();
+        this.deployPresetMsg = `⚠ プリセット #${idx + 1} の機体は現在出撃できません（大破または他拠点駐留中）。`;
+        this.renderDeployMyPresets();
+        return;
+      }
+      this.selectedDeployUids.clear();
+      chosen.forEach((id) => this.selectedDeployUids.add(id));
+      const skipped = Math.max(0, (pr.count || chosen.length) - chosen.length);
+      this.deployPresetMsg = skipped > 0
+        ? `プリセット #${idx + 1} を読込（${chosen.length}機 / 出撃不可 ${skipped}機を除外）。`
+        : `プリセット #${idx + 1} を読込（${chosen.length}機）。`;
+      ACGame.audio.confirm();
+      this.renderDeployModal();
+    }
+
+    deleteDeployMyPreset(idx) {
+      const list = this.loadDeployMyPresets();
+      while (list.length < 3) list.push(null);
+      list[idx] = null;
+      this.saveDeployMyPresetsList(list);
+      this.deployPresetMsg = `プリセット #${idx + 1} を削除しました。`;
+      ACGame.audio.click();
+      this.renderDeployMyPresets();
+    }
+
+    renderDeployMyPresets() {
+      const box = document.getElementById('deploy-my-presets');
+      if (!box) return;
+      const list = this.loadDeployMyPresets();
+      box.innerHTML = '';
+      for (let i = 0; i < 3; i++) {
+        const pr = list[i] || null;
+        const slot = document.createElement('div');
+        slot.className = `deploy-preset-slot ${pr ? 'has-data' : ''}`;
+        if (pr) {
+          const shortLead = String(pr.leadName || '編成').slice(0, 9);
+          slot.innerHTML = `
+            <div class="deploy-preset-head" title="プリセット #${i + 1}: ${pr.leadName || ''} ほか計${pr.count || 0}機"><strong>#${i + 1}</strong> <span>${shortLead}(${pr.count || 0}機)</span></div>
+            <div class="deploy-preset-btns">
+              <button class="ac-btn mini cyan-outline" data-act="load">読込</button>
+              <button class="ac-btn mini gold-outline" data-act="save">上書</button>
+              <button class="ac-btn mini danger" data-act="del" title="削除">×</button>
+            </div>
+          `;
+          slot.querySelector('[data-act="load"]').addEventListener('click', () => this.applyDeployMyPreset(i));
+          slot.querySelector('[data-act="save"]').addEventListener('click', () => this.saveDeployMyPreset(i));
+          slot.querySelector('[data-act="del"]').addEventListener('click', () => this.deleteDeployMyPreset(i));
+        } else {
+          slot.innerHTML = `
+            <div class="deploy-preset-head"><strong>#${i + 1}</strong> <span class="muted-note" style="margin:0;">空きスロット</span></div>
+            <div class="deploy-preset-btns">
+              <button class="ac-btn mini gold-outline" data-act="save">💾 保存</button>
+            </div>
+          `;
+          slot.querySelector('[data-act="save"]').addEventListener('click', () => this.saveDeployMyPreset(i));
+        }
+        box.appendChild(slot);
+      }
+      if (this.deployPresetMsg) {
+        const msgEl = document.createElement('div');
+        msgEl.className = 'deploy-preset-msg';
+        msgEl.textContent = this.deployPresetMsg;
+        box.appendChild(msgEl);
+      }
     }
 
     restoreLastDeploy() {
@@ -6112,6 +6400,7 @@
         `${m.briefing}${bribed ? '<br><strong class="gold">★ 工作済み: 戦闘開始時に敵の一部が寝返ります！</strong>' : ''}${hqSupportWarn}${truceBreakWarn}${defectWarn}${envHtml}${facHtml}`;
 
       // Ally Picker (Max 6 units on 9x9 grid; excludes units stationed at OTHER bases)
+      this.renderDeployMyPresets();
       const picker = document.getElementById('deploy-roster-picker');
       picker.innerHTML = '';
       const avail = this.getAvailableDeployUnits();
@@ -6481,7 +6770,10 @@
       // Custom Free Battle Simulator Result (Zero impact on campaign save!)
       if (m && m.mode === 'custom') {
         const lostNames = summary.allies.filter((a) => !a.alive).map((a) => a.name);
+        const survivors = summary.allies.filter((a) => a.alive && !a.escaped).length;
+        const totalAllies = summary.allies.length;
         let missionRank = null;
+        let presetRecResult = null;
         if (summary.outcome === 'victory') {
           const totalMaxAp = summary.allies.reduce((acc, a) => acc + (a.maxAp || 1), 0);
           const totalRemAp = summary.allies.reduce((acc, a) => acc + (a.alive ? a.ap : 0), 0);
@@ -6497,6 +6789,9 @@
             if (summary.nineballSlain) this.unlockAchievement('nine_breaker');
             if (summary.seraphSlain) this.unlockAchievement('irregular');
             if (summary.whiteGlintSlain) this.unlockAchievement('flash_fall');
+            if (m.presetId) {
+              presetRecResult = this.recordCustomPresetClear(m.presetId, summary.turns, survivors, totalAllies);
+            }
           }
         }
         const titleEl = document.getElementById('result-title');
@@ -6519,22 +6814,59 @@
             ? '<div class="cyan" style="margin-top:6px;font-weight:700;">★ 白き閃光「ホワイト・グリント」撃破！ 実績【閃光堕とし】達成！</div>'
             : '')
           : '';
+        const recHtml = presetRecResult
+          ? `<div class="gold" style="margin-top:6px;font-size:12px;">🏆 プリセット戦績記録：${presetRecResult.isFirstClear ? '初回クリア達成！' : (presetRecResult.isNewBestTurns ? '最速ターン更新！' : `通算${presetRecResult.record.clears}勝目`)}（最速${presetRecResult.record.bestTurns}T / 最大生存${presetRecResult.record.maxSurvivors}/${presetRecResult.record.totalAllies}機）</div>`
+          : '';
         const mvpHtml = this.renderBattleMvpHtml(summary.allies);
         document.getElementById('result-details').innerHTML = `
           ${rankHtml}
           <div>演習: <strong>${m.title}</strong>${m.hardMode ? ' <span class="coral">[HARD]</span>' : ''}</div>
-          <div>経過ターン: <strong class="gold">${summary.turns}ターン</strong> / 敵撃破: <strong class="cyan">${summary.enemiesDestroyed}/${summary.enemiesTotal}</strong></div>
+          <div>経過ターン: <strong class="gold">${summary.turns}ターン</strong> / 敵撃破: <strong class="cyan">${summary.enemiesDestroyed}/${summary.enemiesTotal}</strong> / 生存: <strong class="green">${survivors}/${totalAllies}機</strong></div>
           ${nineHtml}
+          ${recHtml}
           ${lostNames.length > 0 ? `<div class="coral" style="margin-top:6px;">味方大破: ${lostNames.join('、')}</div>` : '<div class="green" style="margin-top:6px;">味方大破なし！</div>'}
           ${mvpHtml}
-          <div class="muted-note" style="margin-top:8px;">※カスタム演習の結果はキャンペーンのセーブデータには影響しません。${summary.aiWatch ? '（AI観戦モードは実績解除対象外です）' : ''}</div>
+          <div class="muted-note" style="margin-top:8px;">※カスタム演習の結果はキャンペーンのセーブデータには影響しません。${summary.aiWatch ? '（AI観戦モードは実績・戦績記録対象外です）' : ''}</div>
         `;
         this.hydrateResultMvpIcons(summary.allies);
-        document.getElementById('btn-result-ok').textContent = '演習室へ戻る';
+
+        // Build X (Twitter) Share Text on Custom Battle Victory (strictly spoiler-free!)
+        const btnResShare = document.getElementById('btn-result-share-x');
+        const btnResRetry = document.getElementById('btn-result-retry');
+        if (btnResRetry) {
+          btnResRetry.classList.toggle('hidden', !this.lastCustomBattleConfig);
+        }
+        if (btnResShare) {
+          if (summary.outcome === 'victory' && !summary.aiWatch) {
+            const topTarget = summary.whiteGlintSlain
+              ? '白き閃光「ホワイト・グリント」'
+              : summary.seraphSlain
+                ? '「ナインボール＝セラフ」'
+                : summary.nineballSlain
+                  ? '赤いAC「ナインボール」'
+                  : (m.presetName || m.title).replace(/^[\u2460-\u2473]\s*/, '');
+            const scoredAllies = (summary.allies || []).slice().sort(
+              (a, b) => ((b.kills || 0) * 500 + (b.damageDealt || 0)) - ((a.kills || 0) * 500 + (a.damageDealt || 0))
+            );
+            const mvpName = scoredAllies[0] ? scoredAllies[0].name.slice(0, 14) : '';
+            const rankPart = missionRank ? ` / RANK ${missionRank}` : '';
+            const mvpPart = mvpName ? `\nMVP: ${mvpName}` : '';
+            this.lastCustomShareText = `AC6二次創作SLG「VISION OF STARGAZER」フリーバトルで${topTarget}を撃破！\n戦績: ${summary.turns}T / 生存${survivors}/${totalAllies}機${rankPart}${mvpPart}\n#ACVIOSfanmade https://2010negikamo.github.io/fanmade-ac-vision-of-stargazer/`;
+            btnResShare.classList.remove('hidden');
+          } else {
+            this.lastCustomShareText = '';
+            btnResShare.classList.add('hidden');
+          }
+        }
+        document.getElementById('btn-result-ok').textContent = '⚙ 編成を変えて再戦';
         document.getElementById('modal-result').classList.remove('hidden');
         return;
       }
 
+      const btnResShareCam = document.getElementById('btn-result-share-x');
+      const btnResRetryCam = document.getElementById('btn-result-retry');
+      if (btnResShareCam) btnResShareCam.classList.add('hidden');
+      if (btnResRetryCam) btnResRetryCam.classList.add('hidden');
       document.getElementById('btn-result-ok').textContent = '司令室へ帰還';
       const node = this.state.nodes.find((n) => n.id === m.nodeId);
 

@@ -221,6 +221,9 @@
       this.showThreatRange = false;
       this.threatTiles = new Set();
       this.threatCacheKey = '';
+      this.inspectedEnemyId = null;
+      this.singleThreatTiles = new Set();
+      this.singleThreatCacheKey = '';
       this.aiWatch = !!missionConfig.aiWatch;
       this.reachableMap.clear();
       this.targetTiles.clear();
@@ -599,6 +602,7 @@
 
     stop() {
       this.running = false;
+      this.inspectedEnemyId = null;
       clearTimeout(this.autoEndTimer);
       this.autoEndTimer = null;
       clearTimeout(this.aiWatchTimer);
@@ -967,11 +971,46 @@
       return this.showThreatRange;
     }
 
+    computeUnitThreatTiles(e) {
+      const set = new Set();
+      if (!e || e.side !== 'enemy' || !e.alive || !e.spotted || e.isHealer) return set;
+      if (e.staggered && e.templateId !== 'boss_nineball_seraph') return set;
+      const reach = this.computeReachable(e);
+      reach.set(`${e.x},${e.y}`, 0);
+      const hasAssaultArmor = e.templateId === 'boss_white_glint' && (e.aaCd || 0) === 0;
+      for (const rKey of reach.keys()) {
+        const [mx, my] = rKey.split(',').map(Number);
+        const tInfo = ACGame.TILE_INFO[this.grid[my][mx]] || {};
+        const maxRange = e.range + (tInfo.rangeBonus || 0);
+        for (let ty = Math.max(0, my - maxRange); ty <= Math.min(GRID_N - 1, my + maxRange); ty++) {
+          for (let tx = Math.max(0, mx - maxRange); tx <= Math.min(GRID_N - 1, mx + maxRange); tx++) {
+            const dist = Math.abs(tx - mx) + Math.abs(ty - my);
+            if (dist < 1 || dist > maxRange) continue;
+            if (this.grid[ty][tx] === 'W') continue;
+            if (this.hasLineOfSight(mx, my, tx, ty)) {
+              set.add(`${tx},${ty}`);
+            }
+          }
+        }
+        if (hasAssaultArmor) {
+          for (let ty = Math.max(0, my - 2); ty <= Math.min(GRID_N - 1, my + 2); ty++) {
+            for (let tx = Math.max(0, mx - 2); tx <= Math.min(GRID_N - 1, mx + 2); tx++) {
+              const dist = Math.abs(tx - mx) + Math.abs(ty - my);
+              if (dist >= 1 && dist <= 2 && this.grid[ty][tx] !== 'W') {
+                set.add(`${tx},${ty}`);
+              }
+            }
+          }
+        }
+      }
+      return set;
+    }
+
     getEnemyThreatTiles() {
       if (!this.showThreatRange) return new Set();
       const key = `${this.turn}|` + this.units
         .filter((u) => u.alive && !u.escaped)
-        .map((u) => `${u.uid}:${u.x},${u.y}:${u.spotted ? 1 : 0}:${u.staggered ? 1 : 0}`)
+        .map((u) => `${u.uid}:${u.x},${u.y}:${u.spotted ? 1 : 0}:${u.staggered ? 1 : 0}:${u.aaCd || 0}`)
         .join(';');
       if (key === this.threatCacheKey) return this.threatTiles;
 
@@ -980,26 +1019,37 @@
         (e) => e.side === 'enemy' && e.alive && e.spotted && !e.isHealer && (!e.staggered || e.templateId === 'boss_nineball_seraph')
       );
       enemies.forEach((e) => {
-        const reach = this.computeReachable(e);
-        reach.set(`${e.x},${e.y}`, 0);
-        for (const rKey of reach.keys()) {
-          const [mx, my] = rKey.split(',').map(Number);
-          const tInfo = ACGame.TILE_INFO[this.grid[my][mx]] || {};
-          const maxRange = e.range + (tInfo.rangeBonus || 0);
-          for (let ty = Math.max(0, my - maxRange); ty <= Math.min(GRID_N - 1, my + maxRange); ty++) {
-            for (let tx = Math.max(0, mx - maxRange); tx <= Math.min(GRID_N - 1, mx + maxRange); tx++) {
-              const dist = Math.abs(tx - mx) + Math.abs(ty - my);
-              if (dist < 1 || dist > maxRange) continue;
-              if (this.grid[ty][tx] === 'W') continue;
-              if (this.hasLineOfSight(mx, my, tx, ty)) {
-                set.add(`${tx},${ty}`);
-              }
-            }
-          }
-        }
+        this.computeUnitThreatTiles(e).forEach((k) => set.add(k));
       });
       this.threatTiles = set;
       this.threatCacheKey = key;
+      return set;
+    }
+
+    getFocusedEnemyUnit() {
+      if (this.phase !== 'player' || this.aiWatch) return null;
+      if (this.hoverTile) {
+        const occ = this.getUnitAt(this.hoverTile.x, this.hoverTile.y);
+        if (occ && occ.side === 'enemy' && occ.alive && occ.spotted) return occ;
+      }
+      if (this.inspectedEnemyId) {
+        const pinned = this.units.find((u) => u.uid === this.inspectedEnemyId && u.side === 'enemy' && u.alive && u.spotted);
+        if (pinned) return pinned;
+        this.inspectedEnemyId = null;
+      }
+      return null;
+    }
+
+    getSingleEnemyThreatTiles(enemy) {
+      if (!enemy || enemy.isHealer || (enemy.staggered && enemy.templateId !== 'boss_nineball_seraph')) return new Set();
+      const key = `${this.turn}|${enemy.uid}|` + this.units
+        .filter((u) => u.alive && !u.escaped)
+        .map((u) => `${u.uid}:${u.x},${u.y}:${u.spotted ? 1 : 0}:${u.staggered ? 1 : 0}:${u.aaCd || 0}`)
+        .join(';');
+      if (key === this.singleThreatCacheKey) return this.singleThreatTiles;
+      const set = this.computeUnitThreatTiles(enemy);
+      this.singleThreatTiles = set;
+      this.singleThreatCacheKey = key;
       return set;
     }
 
@@ -1035,7 +1085,9 @@
       const u = this.units.find((x) => x.uid === uid && x.side === 'ally' && x.alive && !x.escaped);
       if (!u) return;
       this.selectedUnitId = u.uid;
+      this.inspectedEnemyId = null;
       this.kbCursor = { x: u.x, y: u.y };
+      this.hoverTile = { x: u.x, y: u.y };
       this.actionMode = null;
       this.reachableMap.clear();
       this.targetTiles.clear();
@@ -1068,6 +1120,7 @@
       u.moved = false;
       this.lastMoveUndo = null;
       this.selectedUnitId = u.uid;
+      this.inspectedEnemyId = null;
       this.kbCursor = { x: u.x, y: u.y };
       this.hoverTile = { x: u.x, y: u.y };
       this.recomputeVision();
@@ -1270,24 +1323,34 @@
       }
 
       // Smartphone-friendly enemy tap: if tapping a spotted enemy outside active attack execution,
-      // auto-aim if in normal attack range (showing damage preview before confirming on 2nd tap), else keep enemy info visible!
+      // pin individual threat range preview and auto-aim if in normal attack range (confirm on 2nd tap)!
       if (clickedUnit && clickedUnit.side === 'enemy' && clickedUnit.spotted) {
         const sel = this.getSelectedUnit();
         if (sel && !sel.acted && !sel.staggered && !sel.isHealer && this.actionMode !== 'attack' && this.actionMode !== 'skill') {
           const atkTiles = this.computeAttackTargets(sel, null, false);
           if (atkTiles.has(key)) {
+            this.inspectedEnemyId = clickedUnit.uid;
             this.setActionMode('attack');
             this.hoverTile = { x: tx, y: ty };
             this.updateTileInfoBar();
             return;
           }
         }
-        this.hoverTile = { x: tx, y: ty };
-        this.updateTileInfoBar();
+        if (this.inspectedEnemyId === clickedUnit.uid) {
+          this.inspectedEnemyId = null;
+          this.hoverTile = null;
+        } else {
+          this.inspectedEnemyId = clickedUnit.uid;
+          this.hoverTile = { x: tx, y: ty };
+          this.updateTileInfoBar();
+        }
         return;
       }
 
-      // On touch/mobile (no right-click), tapping an empty non-target tile cleanly cancels actionMode
+      // On touch/mobile (no right-click), tapping an empty non-target tile cleanly cancels actionMode & enemy range pin
+      if (this.inspectedEnemyId) {
+        this.inspectedEnemyId = null;
+      }
       if (this.actionMode) {
         this.actionMode = null;
         this.reachableMap.clear();
@@ -2153,6 +2216,7 @@
       clearTimeout(this.autoEndTimer);
       this.autoEndTimer = null;
       this.lastMoveUndo = null;
+      this.inspectedEnemyId = null;
       this.phase = 'enemy';
       this.busy = true;
       this.actionMode = null;
@@ -2909,6 +2973,7 @@
       if (this.finished) return;
       this.finished = true;
       this.running = false;
+      this.inspectedEnemyId = null;
       clearTimeout(this.autoEndTimer);
       this.autoEndTimer = null;
       clearTimeout(this.aiWatchTimer);
@@ -3023,7 +3088,8 @@
       if (occ && (occ.side === 'ally' || occ.spotted)) {
         const acsTxt = occ.staggered ? ' [STUN]' : ` ACS:${occ.acs}/${occ.acsMax}`;
         const touchHint = window.innerWidth <= 900 ? ' [長押し詳細]' : '';
-        txt = `[${coord}] ${occ.name} AP:${occ.ap}/${occ.maxAp}${occ.shield > 0 ? ` PA:${occ.shield}` : ''}${acsTxt} | ${tInfo.name}${touchHint}`;
+        const rangeHint = occ.side === 'enemy' && !occ.isHealer && (!occ.staggered || occ.templateId === 'boss_nineball_seraph') ? ' [⚠個別危険範囲]' : '';
+        txt = `[${coord}] ${occ.name} AP:${occ.ap}/${occ.maxAp}${occ.shield > 0 ? ` PA:${occ.shield}` : ''}${acsTxt} | ${tInfo.name}${rangeHint}${touchHint}`;
         // Damage preview if player is aiming!
         const sel = this.getSelectedUnit();
         if (sel && occ.side === 'enemy' && (this.actionMode === 'attack' || this.actionMode === 'skill') && this.targetTiles.has(`${x},${y}`)) {
@@ -3077,6 +3143,8 @@
 
       const pal = TERRAIN_PALETTE[this.terrainKey] || TERRAIN_PALETTE.grid;
       const threatSet = this.showThreatRange ? this.getEnemyThreatTiles() : null;
+      const focusedEnemy = this.getFocusedEnemyUnit();
+      const singleThreatSet = focusedEnemy ? this.getSingleEnemyThreatTiles(focusedEnemy) : null;
 
       // 1. Draw 9x9 Pixel Tactical Grid & Obstacles
       for (let y = 0; y < GRID_N; y++) {
@@ -3162,6 +3230,30 @@
             ctx.fillStyle = cbMode ? '#f0a6ff' : '#ff6b81';
             ctx.fillRect(px + 3, py + 3, 3, 2);
             ctx.fillRect(px + TILE_SIZE - 6, py + TILE_SIZE - 5, 3, 2);
+          }
+          if (singleThreatSet && singleThreatSet.has(key)) {
+            ctx.save();
+            ctx.fillStyle = cbMode ? 'rgba(255, 214, 72, 0.22)' : 'rgba(255, 148, 38, 0.22)';
+            ctx.fillRect(px + 1, py + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+            ctx.strokeStyle = cbMode ? 'rgba(255, 232, 118, 0.88)' : 'rgba(255, 168, 56, 0.85)';
+            ctx.lineWidth = 1.25;
+            ctx.setLineDash([4, 3]);
+            ctx.strokeRect(px + 2.5, py + 2.5, TILE_SIZE - 5, TILE_SIZE - 5);
+            ctx.restore();
+          }
+          if (focusedEnemy && focusedEnemy.x === x && focusedEnemy.y === y) {
+            ctx.save();
+            ctx.strokeStyle = cbMode ? '#ffe876' : '#ffaa33';
+            ctx.lineWidth = 1.8;
+            const m = 3;
+            const len = 7;
+            ctx.beginPath();
+            ctx.moveTo(px + m, py + m + len); ctx.lineTo(px + m, py + m); ctx.lineTo(px + m + len, py + m);
+            ctx.moveTo(px + TILE_SIZE - m - len, py + m); ctx.lineTo(px + TILE_SIZE - m, py + m); ctx.lineTo(px + TILE_SIZE - m, py + m + len);
+            ctx.moveTo(px + m, py + TILE_SIZE - m - len); ctx.lineTo(px + m, py + TILE_SIZE - m); ctx.lineTo(px + m + len, py + TILE_SIZE - m);
+            ctx.moveTo(px + TILE_SIZE - m - len, py + TILE_SIZE - m); ctx.lineTo(px + TILE_SIZE - m, py + TILE_SIZE - m); ctx.lineTo(px + TILE_SIZE - m, py + TILE_SIZE - m - len);
+            ctx.stroke();
+            ctx.restore();
           }
           if (this.reachableMap.has(key)) {
             ctx.fillStyle = cbMode ? 'rgba(56, 182, 255, 0.28)' : 'rgba(72, 229, 255, 0.24)';

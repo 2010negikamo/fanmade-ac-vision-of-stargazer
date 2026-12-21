@@ -1906,6 +1906,192 @@
     },
 
     // =========================================================================
+    // SPECIAL BOSS TRACK: WHITE HORIZON // LINE ARK (演習：ホワイト・グリント)
+    // 154 BPM, 16 Bars, B Minor — High-Speed NEXT Hybrid Rock-Orchestra!
+    // =========================================================================
+    boss_white_glint: {
+      title: 'WHITE HORIZON // LINE ARK (演習：ホワイト・グリント)',
+      bpm: 154,
+      stepDiv: 4,
+      drumStyle: 'rock',
+      desc: '洋上を駆ける白き閃光を描く154BPM高速ハイブリッドロック×オーケストラ専用曲（Bマイナー・全16小節）',
+      sections: [
+        {
+          name: 'LINE ARK // SCRAMBLE (A)',
+          filterCutoff: 5600,
+          padStyle: 'lydian_harp',
+          bassStyle: 'pick_rock',
+          arpStyle: 'cyber_pulse',
+          leadStyle: 'strings_lead',
+          padGain: 0.105,
+          bassGain: 0.19,
+          arpGain: 0.068,
+          leadGain: 0.135,
+          drumGain: 0.18,
+          crashOnStart: true,
+          chords: [
+            [47, 54, 59, 62], // Bm
+            [43, 50, 55, 59], // G
+            [50, 57, 62, 66], // D
+            [45, 52, 57, 61]  // A
+          ],
+          bass: [
+            47, 47, null, 47, 47, null, 54, 47, 47, 47, null, 47, 50, null, 49, null,
+            43, 43, null, 43, 43, null, 50, 43, 43, 43, null, 43, 47, null, 45, null,
+            50, 50, null, 50, 50, null, 57, 50, 50, 50, null, 50, 54, null, 52, null,
+            45, 45, null, 45, 45, null, 52, 45, 45, 45, 49, 45, 52, null, 49, null
+          ],
+          arp: [
+            71, 74, 78, 74, 71, 78, 83, 78, 71, 74, 78, 83, 86, 83, 78, 74,
+            67, 71, 74, 71, 67, 74, 79, 74, 67, 71, 74, 79, 83, 79, 74, 71,
+            74, 78, 81, 78, 74, 81, 86, 81, 74, 78, 81, 86, 90, 86, 81, 78,
+            69, 73, 76, 73, 69, 76, 81, 76, 73, 76, 81, 85, 81, 76, 73, 69
+          ],
+          lead: [
+            [83, 4], null, null, null, [86, 2], null, [85, 2], null, [83, 4], null, null, null, [78, 4], null, null, null,
+            [79, 4], null, null, null, [83, 2], null, [81, 2], null, [79, 4], null, null, null, [74, 4], null, null, null,
+            [86, 4], null, null, null, [85, 2], null, [83, 2], null, [81, 4], null, null, null, [78, 4], null, null, null,
+            [81, 4], null, null, null, [85, 2], null, [88, 2], null, [85, 4], null, null, null, [81, 4], null, null, null
+          ],
+          kick:  [1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0],
+          hat:   [1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1],
+          snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1],
+          rim:   [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          fill: false
+        },
+        {
+          name: 'WHITE HORIZON // OVERBOOST (B)',
+          filterCutoff: 6000,
+          padStyle: 'power_guitar',
+          bassStyle: 'metal_octave',
+          arpStyle: 'bell',
+          leadStyle: 'hero_guitar',
+          padGain: 0.11,
+          bassGain: 0.195,
+          arpGain: 0.072,
+          leadGain: 0.135,
+          drumGain: 0.185,
+          crashOnStart: true,
+          chords: [
+            [52, 59, 64, 67], // Em
+            [47, 54, 59, 62], // Bm
+            [43, 50, 55, 59], // G
+            [42, 49, 54, 58]  // F#7
+          ],
+          bass: [
+            40, 40, 52, 40, 40, 52, 40, 40, 40, 40, 52, 40, 43, 40, 47, 40,
+            47, 47, 59, 47, 47, 59, 47, 47, 47, 47, 59, 47, 50, 47, 45, 47,
+            43, 43, 55, 43, 43, 55, 43, 43, 43, 43, 55, 43, 47, 43, 45, 43,
+            42, 42, 54, 42, 42, 54, 42, 42, 46, 46, 49, 49, 54, 49, 46, 42
+          ],
+          arp: [
+            76, 79, 83, 79, 76, 83, 88, 83, 76, 79, 83, 88, 91, 88, 83, 79,
+            78, 83, 86, 83, 78, 83, 86, 90, 86, 83, 78, 83, 86, 90, 86, 83,
+            79, 83, 86, 83, 79, 83, 86, 91, 86, 83, 79, 83, 86, 91, 86, 83,
+            78, 82, 85, 82, 78, 82, 85, 90, 85, 82, 78, 82, 85, 90, 94, 90
+          ],
+          lead: [
+            [88, 2], null, [91, 2], null, [88, 2], null, [83, 2], null, [86, 2], null, [88, 2], null, [91, 4], null, null, null,
+            [90, 2], null, [86, 2], null, [83, 2], null, [86, 2], null, [90, 4], null, null, null, [86, 4], null, null, null,
+            [91, 2], null, [90, 2], null, [86, 2], null, [83, 2], null, [86, 2], null, [90, 2], null, [91, 4], null, null, null,
+            [90, 2], null, [85, 2], null, [90, 2], null, [94, 2], null, [97, 4], null, null, null, [94, 4], null, null, null
+          ],
+          kick:  [1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],
+          hat:   [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+          snare: [0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 0],
+          rim:   [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          fill: true
+        },
+        {
+          name: 'FLASH OVER THE OCEAN (CHORUS)',
+          filterCutoff: 6600,
+          padStyle: 'hero_piano_brass',
+          bassStyle: 'metal_octave',
+          arpStyle: 'bell',
+          leadStyle: 'strings_lead',
+          padGain: 0.125,
+          bassGain: 0.20,
+          arpGain: 0.08,
+          leadGain: 0.145,
+          drumGain: 0.19,
+          crashOnStart: true,
+          chords: [
+            [43, 50, 55, 59], // G
+            [45, 52, 57, 61], // A
+            [47, 54, 59, 62], // Bm
+            [50, 57, 62, 66]  // D
+          ],
+          bass: [
+            43, 43, 55, 43, 43, 55, 43, 43, 43, 43, 55, 43, 45, 43, 42, 43,
+            45, 45, 57, 45, 45, 57, 45, 45, 45, 45, 57, 45, 47, 45, 43, 45,
+            47, 47, 59, 47, 47, 59, 47, 47, 47, 47, 59, 47, 50, 49, 47, 45,
+            50, 50, 62, 50, 50, 62, 50, 50, 50, 50, 62, 50, 49, 47, 45, 42
+          ],
+          arp: [
+            79, 83, 86, 91, 86, 83, 79, 83, 86, 91, 95, 91, 86, 83, 79, 83,
+            81, 85, 88, 93, 88, 85, 81, 85, 88, 93, 97, 93, 88, 85, 81, 85,
+            83, 86, 90, 95, 90, 86, 83, 86, 90, 95, 98, 95, 90, 86, 83, 86,
+            86, 90, 93, 98, 93, 90, 86, 90, 93, 98, 97, 93, 90, 86, 85, 81
+          ],
+          lead: [
+            [91, 4], null, null, null, [90, 2], null, [86, 2], null, [83, 2], null, [86, 2], null, [91, 4], null, null, null,
+            [93, 4], null, null, null, [91, 2], null, [88, 2], null, [85, 2], null, [88, 2], null, [93, 4], null, null, null,
+            [95, 4], null, null, null, [93, 2], null, [90, 2], null, [86, 2], null, [90, 2], null, [95, 4], null, null, null,
+            [98, 6], null, null, null, null, null, [97, 2], null, [95, 4], null, null, null, [93, 4], null, null, null
+          ],
+          kick:  [1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1],
+          hat:   [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+          snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0],
+          rim:   [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          fill: false
+        },
+        {
+          name: 'SOVEREIGNTY // NO RETREAT (D)',
+          filterCutoff: 5800,
+          padStyle: 'orch_brass',
+          bassStyle: 'pick_rock',
+          arpStyle: 'cyber_pulse',
+          leadStyle: 'hero_guitar',
+          padGain: 0.115,
+          bassGain: 0.19,
+          arpGain: 0.075,
+          leadGain: 0.135,
+          drumGain: 0.185,
+          crashOnStart: false,
+          chords: [
+            [52, 59, 64, 67], // Em
+            [50, 57, 62, 66], // D
+            [43, 50, 55, 59], // G
+            [42, 49, 54, 58]  // F#7
+          ],
+          bass: [
+            40, 40, null, 52, 40, null, 52, 40, 40, 40, null, 52, 43, null, 40, null,
+            50, 50, null, 62, 50, null, 62, 50, 50, 50, null, 62, 54, null, 50, null,
+            43, 43, null, 55, 43, null, 55, 43, 43, 43, null, 55, 47, null, 43, null,
+            42, 42, 54, 42, 42, 42, 54, 42, 42, 42, 46, 46, 49, 49, 54, 54
+          ],
+          arp: [
+            83, 79, 76, 79, 83, 88, 83, 79, 91, 88, 83, 88, 91, 88, 83, 79,
+            81, 78, 74, 78, 81, 86, 81, 78, 90, 86, 81, 86, 90, 86, 81, 78,
+            79, 74, 71, 74, 79, 83, 79, 74, 86, 83, 79, 83, 86, 83, 79, 74,
+            78, 82, 85, 82, 78, 82, 85, 90, 85, 90, 94, 90, 85, 82, 78, 82
+          ],
+          lead: [
+            [91, 2], null, [88, 2], null, [83, 2], null, [88, 2], null, [91, 4], null, null, null, [88, 4], null, null, null,
+            [90, 2], null, [86, 2], null, [81, 2], null, [86, 2], null, [90, 4], null, null, null, [86, 4], null, null, null,
+            [86, 2], null, [83, 2], null, [79, 2], null, [83, 2], null, [86, 4], null, null, null, [83, 4], null, null, null,
+            [85, 2], null, [90, 2], null, [94, 4], null, null, null, [97, 4], null, null, null, [94, 4], null, null, null
+          ],
+          kick:  [1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],
+          hat:   [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+          snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1],
+          rim:   [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          fill: true
+        }
+      ]
+    },
+
+    // =========================================================================
     // SECRET FINAL BATTLE TRACK: WINGS BEYOND ASH (真・最終決戦：静寂の空へ)
     // 150 BPM, 20 Bars — Radiant, Courageous, Unstoppable E MAJOR Heroic Anthem!
     // (Hidden in SOUND TEST with ZERO hint until secret ending is unlocked!)
