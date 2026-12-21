@@ -1,5 +1,5 @@
 {
-  "version": "3.2.8",
+  "version": "3.2.9",
   "url": "https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases",
-  "notes": "全エンディング（全14種）回収で解除される新実績「星の観測者（スターゲイザー）」を追加（全23種）"
+  "notes": "タイトル・フッターのバージョン表記が古いままになっていた不具合を修正"
 }
