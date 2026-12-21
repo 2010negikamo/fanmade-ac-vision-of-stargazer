@@ -115,6 +115,7 @@
       const cutinEl = document.getElementById('combat-merc-cutin');
       if (cutinEl) {
         cutinEl.addEventListener('click', () => this.hideMercCutin());
+        cutinEl.addEventListener('pointerdown', () => this.hideMercCutin());
       }
     }
 
@@ -150,6 +151,10 @@
         cancelAnimationFrame(this.rafId);
         this.rafId = null;
       }
+      clearTimeout(this.autoEndTimer);
+      this.autoEndTimer = null;
+      clearTimeout(this.mercCutinTimer);
+      this.mercCutinTimer = null;
       this.mission = missionConfig;
       this.running = true;
       this.finished = false;
@@ -435,6 +440,8 @@
 
     stop() {
       this.running = false;
+      clearTimeout(this.autoEndTimer);
+      this.autoEndTimer = null;
       this.hideMercCutin();
       this.hideCommsToast();
       if (this.rafId) {
@@ -542,26 +549,35 @@
     showMercCutin(unit, rankLabel, isEnemy) {
       const box = document.getElementById('combat-merc-cutin');
       if (!box || !unit) return;
+      clearTimeout(this.mercCutinTimer);
+      this.mercCutinTimer = setTimeout(() => this.hideMercCutin(), 2800);
+
       const rankEl = document.getElementById('cutin-rank');
       const roleEl = document.getElementById('cutin-role');
       const lineEl = document.getElementById('cutin-line');
       const subEl = document.getElementById('cutin-sub');
       const cvs = document.getElementById('cutin-canvas');
 
-      ACGame.sprites.renderUnitIcon(cvs, unit.sprite, unit.factionPal || 'merc');
+      try {
+        ACGame.sprites.renderUnitIcon(cvs, unit.sprite, unit.factionPal || 'merc');
+      } catch (err) {
+        console.error('Cutin sprite render error:', err);
+      }
       if (rankEl) {
         rankEl.textContent = `RANK ${rankLabel}`;
         rankEl.className = `badge ${isEnemy ? 'coral' : 'gold'}`;
       }
       if (roleEl) {
         roleEl.textContent = isEnemy
-          ? (unit.isEnemyMerc ? '敵勢力雇用・独立傭兵' : '独立傭兵・確認')
+          ? (unit.isBranchIntruder ? '第三勢力・ブランチ戦場乱入' : unit.isEnemyMerc ? '敵勢力雇用・独立傭兵' : '独立傭兵・確認')
           : '自軍契約・独立傭兵';
         roleEl.className = `badge ${isEnemy ? 'gold' : 'cyan'}`;
       }
       if (lineEl) {
         lineEl.textContent = isEnemy
-          ? `「独立傭兵を確認！ ランク【${rankLabel}】、『${unit.name}』です！ 警戒してください！」`
+          ? (unit.isBranchIntruder
+              ? `「第三勢力ブランチを確認！ ランク【${rankLabel}】、『${unit.name}』が戦場へ乱入！」`
+              : `「独立傭兵を確認！ ランク【${rankLabel}】、『${unit.name}』です！ 警戒してください！」`)
           : `「独立傭兵を確認！ ランク【${rankLabel}】、『${unit.name}』が戦線へ合流します！」`;
       }
       if (subEl) {
@@ -569,13 +585,14 @@
         subEl.textContent = `AP:${unit.maxAp} / 攻:${unit.atk} / 防:${unit.def} / 移:${unit.move} / 射:${unit.range} | 警戒武装: ${sk}`;
       }
       box.classList.remove('hidden');
-      ACGame.audio.alert();
-      clearTimeout(this.mercCutinTimer);
-      this.mercCutinTimer = setTimeout(() => this.hideMercCutin(), 3600);
+      try {
+        ACGame.audio.alert();
+      } catch (err) {}
     }
 
     hideMercCutin() {
       clearTimeout(this.mercCutinTimer);
+      this.mercCutinTimer = null;
       const box = document.getElementById('combat-merc-cutin');
       if (box) box.classList.add('hidden');
     }
@@ -1337,8 +1354,11 @@
         // If ALL living allies have finished their actions (acted), auto-advance to Enemy Phase!
         const anyCanAct = this.units.some((u) => u.side === 'ally' && u.alive && !u.escaped && !u.acted);
         if (!anyCanAct && this.running && !this.finished && this.phase === 'player') {
-          setTimeout(() => {
-            if (this.running && !this.finished && this.phase === 'player' && !this.busy) {
+          const expectedTurn = this.turn;
+          clearTimeout(this.autoEndTimer);
+          this.autoEndTimer = setTimeout(() => {
+            this.autoEndTimer = null;
+            if (this.running && !this.finished && this.phase === 'player' && !this.busy && this.turn === expectedTurn) {
               this.endPlayerPhase();
             }
           }, 420);
@@ -1349,6 +1369,8 @@
     // ========== END PLAYER PHASE -> RUN ENEMY AI PHASE ==========
     endPlayerPhase() {
       if (!this.running || this.finished || this.phase !== 'player' || this.busy) return;
+      clearTimeout(this.autoEndTimer);
+      this.autoEndTimer = null;
       this.phase = 'enemy';
       this.busy = true;
       this.actionMode = null;
@@ -1429,7 +1451,8 @@
           // Nine-Ball acts TWICE/turn; Seraph acts TWICE in Phase 1 and THREE TIMES in Phase 2 (1 action when recovering from stagger)!
           const actionCount = isSeraph ? (wasStaggered ? 1 : (e.phase2Triggered ? 3 : 2)) : (isNineball ? 2 : 1);
           for (let actIdx = 0; actIdx < actionCount; actIdx++) {
-            if (!this.running || this.finished || !e.alive) return;
+            if (!this.running || this.finished) return;
+            if (!e.alive) break;
             const allies = this.units.filter((a) => a.side === 'ally' && a.alive && !a.escaped);
             if (allies.length === 0) break;
 
@@ -1555,9 +1578,14 @@
     }
 
     startNextPlayerTurn() {
+      clearTimeout(this.autoEndTimer);
+      this.autoEndTimer = null;
       this.turn++;
       this.phase = 'player';
       this.busy = false;
+      this.actionMode = null;
+      this.reachableMap.clear();
+      this.targetTiles.clear();
       if (this.paCooldown > 0) this.paCooldown--;
       if (this.orcCooldown > 0) this.orcCooldown--;
       if (this.scanBuffTurns > 0) this.scanBuffTurns--;
@@ -1571,195 +1599,7 @@
         }
       }
 
-      // Dynamic Environment 1: Local Coral Storm ("Red Storm") on frontier/coral terrains at Turn 3!
-      let specialBannerShown = false;
-      const stormTerrains = ['watchpoint', 'coral_city', 'final_plant', 'ocean', 'ice', 'desert'];
-      if (this.turn === 3 && stormTerrains.includes(this.terrainKey)) {
-        this.coralStormTurns = 2;
-        specialBannerShown = true;
-        this.showBanner('RED STORM // 局地コーラル嵐発生（全機火力+15% / 視界低下）', 2.4);
-        this.pushFeed('環境変化：局地コーラル嵐「レッド・ストーム」発生！2ターン全機攻撃力+15%＆遠距離視界低下！');
-        ACGame.audio.coralBeam();
-      }
-
-      // Dynamic Environment 2a-bis: Third-Party "BRANCH" Surprise Intrusion at Turn 2!
-      if (this.branchIntrusion && !this.branchIntruded && this.turn === 2) {
-        this.branchIntruded = true;
-        const dropSpots = this.findOpenSpawns(6, 8, 9).filter((sp) => !this.getUnitAt(sp.x, sp.y));
-        if (dropSpots.length > 0) {
-          const partnerId = Math.random() < 0.5 ? 'branch_king' : 'branch_chartreuse';
-          const intruders = ['nightfall', partnerId].slice(0, Math.min(2, dropSpots.length));
-          const spawnedUnits = [];
-          intruders.forEach((tid, idx) => {
-            const tpl = ACGame.UNIT_TEMPLATES[tid];
-            if (!tpl) return;
-            const clone = Object.assign({}, tpl, {
-              ap: Math.round(tpl.ap * 0.82),
-              isEnemyMerc: true,
-              isBranchIntruder: true,
-              mercRank: 'S'
-            });
-            if (this.hardMode) {
-              clone.ap = Math.round(clone.ap * 1.18);
-              clone.atk = Math.round(clone.atk * 1.10);
-            }
-            const sp = dropSpots[idx];
-            const nu = this.createUnit(clone, 'enemy', sp.x, sp.y, 92 + idx);
-            nu.spotted = true;
-            this.units.push(nu);
-            spawnedUnits.push(nu);
-            const tc = this.tileCenter(sp.x, sp.y);
-            this.effects.push({ type: 'burst', x: tc.cx, y: tc.cy, color: '#ff475e', life: 26 });
-            this.addFloatText(sp.x, sp.y, 'BRANCH乱入!', '#ffe28a');
-          });
-          if (spawnedUnits.length > 0) {
-            specialBannerShown = true;
-            this.showBanner('⚠ THIRD-PARTY INTRUSION // ブランチ戦場乱入！', 2.4);
-            this.pushFeed(`⚠ 緊急事態：第三勢力「ブランチ」（${spawnedUnits.map((u) => u.name).join('・')}）が戦場へ突如乱入！（撃破で高額報奨金！）`);
-            this.showMercCutin(spawnedUnits[0], 'S', true);
-            this.showCommsToast('ブランチ・オペレーター', '「……戦況が面白いことになっていますね。レイヴンの翼、ここでお相手願います」');
-            ACGame.audio.alert();
-          }
-        }
-      }
-
-      // Dynamic Environment 2a: Enemy HQ Reinforcement Waves from Surviving Support Territories!
-      if (
-        this.hqSupportCount > 0 &&
-        ((this.turn === 2 && this.hqReinfWavesDone === 0) || (this.turn === 4 && this.hqSupportCount >= 2 && this.hqReinfWavesDone === 1))
-      ) {
-        const dropSpots = this.findOpenSpawns(7, 8, 9).filter((sp) => !this.getUnitAt(sp.x, sp.y));
-        const fk = this.hqOwnerFaction || 'rlf';
-        const hqPool =
-          fk === 'arquebus'
-            ? ['enemy_arq_mt', 'enemy_arq_quad']
-            : fk === 'balam'
-              ? ['balam_mt', 'dafeng_quad']
-              : fk === 'pca'
-                ? ['pca_lc', 'pca_hc']
-                : fk === 'rad'
-                  ? ['rad_mt', 'rummy']
-                  : fk === 'allmind'
-                    ? ['ghost_unit', 'baws_quad']
-                    : ['rlf_mt', 'baws_quad'];
-        if (dropSpots.length > 0) {
-          this.hqReinfWavesDone++;
-          const waveCnt = Math.min(dropSpots.length, this.hqSupportCount >= 3 ? 2 : (this.turn === 2 ? Math.min(2, this.hqSupportCount) : 1));
-          const spawnedNames = [];
-          for (let i = 0; i < waveCnt; i++) {
-            const tplId = hqPool[i % hqPool.length];
-            const tpl = ACGame.UNIT_TEMPLATES[tplId];
-            if (!tpl) continue;
-            const sp = dropSpots[i];
-            const clone = Object.assign({}, tpl);
-            if (this.overseerPressure) {
-              clone.ap = Math.round(clone.ap * 1.15);
-              clone.atk = Math.round(clone.atk * 1.10);
-            }
-            if (this.hardMode) {
-              clone.ap = Math.round(clone.ap * 1.25);
-              clone.atk = Math.round(clone.atk * 1.15);
-            }
-            const nu = this.createUnit(clone, 'enemy', sp.x, sp.y, 80 + this.turn * 4 + i);
-            this.units.push(nu);
-            spawnedNames.push(tpl.name);
-            const tc = this.tileCenter(sp.x, sp.y);
-            this.effects.push({ type: 'burst', x: tc.cx, y: tc.cy, color: '#ffaa44', life: 24 });
-            this.addFloatText(sp.x, sp.y, '本拠点救援!', '#ffaa44');
-          }
-          if (spawnedNames.length > 0) {
-            const fName = (ACGame.FACTION_INFO[fk] || {}).name || fk;
-            const srcBase = this.hqSupportNames[(this.hqReinfWavesDone - 1) % Math.max(1, this.hqSupportNames.length)] || '周辺拠点';
-            specialBannerShown = true;
-            this.showBanner(`HQ REINFORCEMENT // ${srcBase}より${fName}増援到着！`, 2.2);
-            this.pushFeed(`⚠ 本拠点増援：残存拠点「${srcBase}」から${fName}の救援部隊（${spawnedNames.join('・')}）が到着！`);
-            ACGame.audio.alert();
-          }
-        }
-      }
-
-      // Dynamic Environment 2b: Enemy Reinforcement Drop on Boss battles at Turn 3!
-      const livingBoss = this.units.find((u) => u.side === 'enemy' && u.alive && u.isBoss);
-      const enemyAliveCnt = this.units.filter((u) => u.side === 'enemy' && u.alive).length;
-      if (livingBoss && !this.reinforcementTriggered && this.turn === 3 && enemyAliveCnt <= 5) {
-        this.reinforcementTriggered = true;
-        const dropSpots = this.findOpenSpawns(7, 8, 9).filter((sp) => !this.getUnitAt(sp.x, sp.y));
-        const bp = livingBoss.factionPal || '';
-        const reinfId =
-          bp === 'pal_nineball' || bp === 'pal_seraph'
-            ? null
-            : bp === 'pca'
-            ? 'pca_lc'
-            : ['balam', 'pal_michigan', 'pal_volta', 'pal_iguazu', 'pal_nile'].includes(bp)
-              ? 'balam_mt'
-              : ['arquebus', 'vesper_snail', 'vesper_rusty', 'schneider', 'pal_snail', 'pal_freud', 'pal_rusty', 'pal_pater', 'pal_swinburne', 'pal_maeterlinck', 'pal_hawkins', 'pal_okeeffe'].includes(bp)
-                ? 'enemy_arq_mt'
-                : ['rad', 'pal_carla', 'pal_brute', 'pal_rummy', 'pal_walter'].includes(bp)
-                  ? 'rad_mt'
-                  : ['institute', 'allmind', 'pal_ayre_ac'].includes(bp)
-                    ? 'ghost_unit'
-                    : 'rlf_mt';
-        const reinfTpl = reinfId ? ACGame.UNIT_TEMPLATES[reinfId] : null;
-        if (reinfTpl && dropSpots.length > 0) {
-          const spawnCnt = Math.min(dropSpots.length, livingBoss.isFinalBoss ? 2 : 1);
-          for (let i = 0; i < spawnCnt; i++) {
-            const sp = dropSpots[i];
-            const rClone = Object.assign({}, reinfTpl);
-            if (this.overseerPressure) {
-              rClone.ap = Math.round(rClone.ap * 1.15);
-              rClone.atk = Math.round(rClone.atk * 1.10);
-            }
-            if (this.hardMode) {
-              rClone.ap = Math.round(rClone.ap * 1.25);
-              rClone.atk = Math.round(rClone.atk * 1.15);
-            }
-            const nu = this.createUnit(rClone, 'enemy', sp.x, sp.y, 70 + i);
-            this.units.push(nu);
-            const tc = this.tileCenter(sp.x, sp.y);
-            this.effects.push({ type: 'burst', x: tc.cx, y: tc.cy, color: '#48e5ff', life: 24 });
-            this.addFloatText(sp.x, sp.y, '増援降下!', '#ffaa44');
-          }
-          this.pushFeed(`警告：敵増援（${reinfTpl.name}×${spawnCnt}）が東側エリアへ降下！`);
-          ACGame.audio.alert();
-        }
-      }
-
-      // Dynamic Environment 3: Boss Telegraph Charge on Even Turns (Player can dodge OR stagger Boss to cancel!)
-      if (livingBoss && !livingBoss.staggered && this.turn % 2 === 0) {
-        const aliveAllies = this.units.filter((a) => a.side === 'ally' && a.alive && !a.escaped);
-        if (aliveAllies.length > 0) {
-          const aim = aliveAllies[Math.floor(Math.random() * aliveAllies.length)];
-          const tiles = [];
-          const useLine = (this.turn % 4 === 0);
-          if (useLine) {
-            for (let x = 0; x < GRID_N; x++) {
-              if (this.grid[aim.y][x] !== 'W') tiles.push({ x, y: aim.y });
-            }
-          } else {
-            for (let dy = -1; dy <= 1; dy++) {
-              for (let dx = -1; dx <= 1; dx++) {
-                if (Math.abs(dx) + Math.abs(dy) <= 1) {
-                  const tx = aim.x + dx, ty = aim.y + dy;
-                  if (tx >= 0 && tx < GRID_N && ty >= 0 && ty < GRID_N && this.grid[ty][tx] !== 'W') {
-                    tiles.push({ x: tx, y: ty });
-                  }
-                }
-              }
-            }
-          }
-          if (tiles.length > 0) {
-            const label = livingBoss.bossSkill || (useLine ? '極太高出力レーザー照射' : '高火力集中砲撃');
-            this.activeTelegraph = {
-              bossUid: livingBoss.uid,
-              bossName: livingBoss.name,
-              tiles,
-              label
-            };
-            this.pushFeed(`⚠ 着弾予告：${livingBoss.name} が【${label}】をチャージ開始！赤枠から退避するかスタッガーで阻止せよ！`);
-          }
-        }
-      }
-
+      // Reset all ally action flags FIRST so no mid-turn event can ever leave player units locked!
       this.units.forEach((u) => {
         if (!u.alive || u.escaped) return;
         if (u.side === 'ally') {
@@ -1774,19 +1614,228 @@
             this.addFloatText(u.x, u.y, 'STUNNED', '#ff475e');
           }
           // Coral Vent hazard
-          const tInfo = ACGame.TILE_INFO[this.grid[u.y][u.x]];
-          if (tInfo.hazardDmg) {
+          const tInfo = this.grid[u.y] && ACGame.TILE_INFO[this.grid[u.y][u.x]];
+          if (tInfo && tInfo.hazardDmg) {
             u.ap = Math.max(1, u.ap - tInfo.hazardDmg);
             this.addFloatText(u.x, u.y, `CORAL -${tInfo.hazardDmg}`, '#ff475e');
           }
         }
       });
 
+      // Dynamic Environment 1: Local Coral Storm ("Red Storm") on frontier/coral terrains at Turn 3!
+      let specialBannerShown = false;
+      try {
+        const stormTerrains = ['watchpoint', 'coral_city', 'final_plant', 'ocean', 'ice', 'desert'];
+        if (this.turn === 3 && stormTerrains.includes(this.terrainKey)) {
+          this.coralStormTurns = 2;
+          specialBannerShown = true;
+          this.showBanner('RED STORM // 局地コーラル嵐発生（全機火力+15% / 視界低下）', 2.4);
+          this.pushFeed('環境変化：局地コーラル嵐「レッド・ストーム」発生！2ターン全機攻撃力+15%＆遠距離視界低下！');
+          ACGame.audio.coralBeam();
+        }
+      } catch (err) {
+        console.error('Red Storm event error:', err);
+      }
+
+      // Dynamic Environment 2a-bis: Third-Party "BRANCH" Surprise Intrusion at Turn 2!
+      try {
+        if (this.branchIntrusion && !this.branchIntruded && this.turn === 2) {
+          this.branchIntruded = true;
+          const dropSpots = this.findOpenSpawns(6, 8, 27).filter((sp) => !this.getUnitAt(sp.x, sp.y));
+          if (dropSpots.length > 0) {
+            const partnerId = Math.random() < 0.5 ? 'branch_king' : 'branch_chartreuse';
+            const intruders = ['nightfall', partnerId].slice(0, Math.min(2, dropSpots.length));
+            const spawnedUnits = [];
+            intruders.forEach((tid, idx) => {
+              const tpl = ACGame.UNIT_TEMPLATES[tid];
+              const sp = dropSpots[idx];
+              if (!tpl || !sp) return;
+              const clone = Object.assign({}, tpl, {
+                ap: Math.round(tpl.ap * 0.82),
+                isEnemyMerc: true,
+                isBranchIntruder: true,
+                mercRank: 'S'
+              });
+              if (this.hardMode) {
+                clone.ap = Math.round(clone.ap * 1.18);
+                clone.atk = Math.round(clone.atk * 1.10);
+              }
+              const nu = this.createUnit(clone, 'enemy', sp.x, sp.y, 92 + idx);
+              nu.spotted = true;
+              this.units.push(nu);
+              spawnedUnits.push(nu);
+              const tc = this.tileCenter(sp.x, sp.y);
+              this.effects.push({ type: 'burst', x: tc.cx, y: tc.cy, color: '#ff475e', life: 26 });
+              this.addFloatText(sp.x, sp.y, 'BRANCH乱入!', '#ffe28a');
+            });
+            if (spawnedUnits.length > 0) {
+              specialBannerShown = true;
+              this.showBanner('⚠ THIRD-PARTY INTRUSION // ブランチ戦場乱入！', 2.2);
+              this.pushFeed(`⚠ 緊急事態：第三勢力「ブランチ」（${spawnedUnits.map((u) => u.name).join('・')}）が戦場へ突如乱入！（撃破で高額報奨金！）`);
+              this.showMercCutin(spawnedUnits[0], 'S', true);
+              this.showCommsToast('ブランチ・オペレーター', '「……戦況が面白いことになっていますね。レイヴンの翼、ここでお相手願います」');
+            }
+          }
+        }
+      } catch (err) {
+        console.error('BRANCH intrusion error:', err);
+      }
+
+      // Dynamic Environment 2a: Enemy HQ Reinforcement Waves from Surviving Support Territories!
+      try {
+        if (
+          this.hqSupportCount > 0 &&
+          ((this.turn === 2 && this.hqReinfWavesDone === 0) || (this.turn === 4 && this.hqSupportCount >= 2 && this.hqReinfWavesDone === 1))
+        ) {
+          const dropSpots = this.findOpenSpawns(7, 8, 18).filter((sp) => !this.getUnitAt(sp.x, sp.y));
+          const fk = this.hqOwnerFaction || 'rlf';
+          const hqPool =
+            fk === 'arquebus'
+              ? ['enemy_arq_mt', 'enemy_arq_quad']
+              : fk === 'balam'
+                ? ['balam_mt', 'dafeng_quad']
+                : fk === 'pca'
+                  ? ['pca_lc', 'pca_hc']
+                  : fk === 'rad'
+                    ? ['rad_mt', 'rummy']
+                    : fk === 'allmind'
+                      ? ['ghost_unit', 'baws_quad']
+                      : ['rlf_mt', 'baws_quad'];
+          if (dropSpots.length > 0) {
+            this.hqReinfWavesDone++;
+            const waveCnt = Math.min(dropSpots.length, this.hqSupportCount >= 3 ? 2 : (this.turn === 2 ? Math.min(2, this.hqSupportCount) : 1));
+            const spawnedNames = [];
+            for (let i = 0; i < waveCnt; i++) {
+              const tplId = hqPool[i % hqPool.length];
+              const tpl = ACGame.UNIT_TEMPLATES[tplId];
+              const sp = dropSpots[i];
+              if (!tpl || !sp) continue;
+              const clone = Object.assign({}, tpl);
+              if (this.overseerPressure) {
+                clone.ap = Math.round(clone.ap * 1.15);
+                clone.atk = Math.round(clone.atk * 1.10);
+              }
+              if (this.hardMode) {
+                clone.ap = Math.round(clone.ap * 1.25);
+                clone.atk = Math.round(clone.atk * 1.15);
+              }
+              const nu = this.createUnit(clone, 'enemy', sp.x, sp.y, 80 + this.turn * 4 + i);
+              this.units.push(nu);
+              spawnedNames.push(tpl.name);
+              const tc = this.tileCenter(sp.x, sp.y);
+              this.effects.push({ type: 'burst', x: tc.cx, y: tc.cy, color: '#ffaa44', life: 24 });
+              this.addFloatText(sp.x, sp.y, '本拠点救援!', '#ffaa44');
+            }
+            if (spawnedNames.length > 0) {
+              const fName = (ACGame.FACTION_INFO[fk] || {}).name || fk;
+              const srcBase = this.hqSupportNames[(this.hqReinfWavesDone - 1) % Math.max(1, this.hqSupportNames.length)] || '周辺拠点';
+              specialBannerShown = true;
+              this.showBanner(`HQ REINFORCEMENT // ${srcBase}より${fName}増援到着！`, 2.2);
+              this.pushFeed(`⚠ 本拠点増援：残存拠点「${srcBase}」から${fName}の救援部隊（${spawnedNames.join('・')}）が到着！`);
+              ACGame.audio.alert();
+            }
+          }
+        }
+      } catch (err) {
+        console.error('HQ reinforcement error:', err);
+      }
+
+      // Dynamic Environment 2b: Enemy Reinforcement Drop on Boss battles at Turn 3!
+      const livingBoss = this.units.find((u) => u.side === 'enemy' && u.alive && u.isBoss);
+      try {
+        const enemyAliveCnt = this.units.filter((u) => u.side === 'enemy' && u.alive).length;
+        if (livingBoss && !this.reinforcementTriggered && this.turn === 3 && enemyAliveCnt <= 5) {
+          this.reinforcementTriggered = true;
+          const dropSpots = this.findOpenSpawns(7, 8, 18).filter((sp) => !this.getUnitAt(sp.x, sp.y));
+          const bp = livingBoss.factionPal || '';
+          const reinfId =
+            bp === 'pal_nineball' || bp === 'pal_seraph'
+              ? null
+              : bp === 'pca'
+              ? 'pca_lc'
+              : ['balam', 'pal_michigan', 'pal_volta', 'pal_iguazu', 'pal_nile'].includes(bp)
+                ? 'balam_mt'
+                : ['arquebus', 'vesper_snail', 'vesper_rusty', 'schneider', 'pal_snail', 'pal_freud', 'pal_rusty', 'pal_pater', 'pal_swinburne', 'pal_maeterlinck', 'pal_hawkins', 'pal_okeeffe'].includes(bp)
+                  ? 'enemy_arq_mt'
+                  : ['rad', 'pal_carla', 'pal_brute', 'pal_rummy', 'pal_walter'].includes(bp)
+                    ? 'rad_mt'
+                    : ['institute', 'allmind', 'pal_ayre_ac'].includes(bp)
+                      ? 'ghost_unit'
+                      : 'rlf_mt';
+          const reinfTpl = reinfId ? ACGame.UNIT_TEMPLATES[reinfId] : null;
+          if (reinfTpl && dropSpots.length > 0) {
+            const spawnCnt = Math.min(dropSpots.length, livingBoss.isFinalBoss ? 2 : 1);
+            for (let i = 0; i < spawnCnt; i++) {
+              const sp = dropSpots[i];
+              if (!sp) continue;
+              const rClone = Object.assign({}, reinfTpl);
+              if (this.overseerPressure) {
+                rClone.ap = Math.round(rClone.ap * 1.15);
+                rClone.atk = Math.round(rClone.atk * 1.10);
+              }
+              if (this.hardMode) {
+                rClone.ap = Math.round(rClone.ap * 1.25);
+                rClone.atk = Math.round(rClone.atk * 1.15);
+              }
+              const nu = this.createUnit(rClone, 'enemy', sp.x, sp.y, 70 + i);
+              this.units.push(nu);
+              const tc = this.tileCenter(sp.x, sp.y);
+              this.effects.push({ type: 'burst', x: tc.cx, y: tc.cy, color: '#48e5ff', life: 24 });
+              this.addFloatText(sp.x, sp.y, '増援降下!', '#ffaa44');
+            }
+            this.pushFeed(`警告：敵増援（${reinfTpl.name}×${spawnCnt}）が東側エリアへ降下！`);
+            ACGame.audio.alert();
+          }
+        }
+      } catch (err) {
+        console.error('Boss reinforcement error:', err);
+      }
+
+      // Dynamic Environment 3: Boss Telegraph Charge on Even Turns (Player can dodge OR stagger Boss to cancel!)
+      try {
+        if (livingBoss && !livingBoss.staggered && this.turn % 2 === 0) {
+          const aliveAllies = this.units.filter((a) => a.side === 'ally' && a.alive && !a.escaped);
+          if (aliveAllies.length > 0) {
+            const aim = aliveAllies[Math.floor(Math.random() * aliveAllies.length)];
+            const tiles = [];
+            const useLine = (this.turn % 4 === 0);
+            if (useLine) {
+              for (let x = 0; x < GRID_N; x++) {
+                if (this.grid[aim.y][x] !== 'W') tiles.push({ x, y: aim.y });
+              }
+            } else {
+              for (let dy = -1; dy <= 1; dy++) {
+                for (let dx = -1; dx <= 1; dx++) {
+                  if (Math.abs(dx) + Math.abs(dy) <= 1) {
+                    const tx = aim.x + dx, ty = aim.y + dy;
+                    if (tx >= 0 && tx < GRID_N && ty >= 0 && ty < GRID_N && this.grid[ty][tx] !== 'W') {
+                      tiles.push({ x: tx, y: ty });
+                    }
+                  }
+                }
+              }
+            }
+            if (tiles.length > 0) {
+              const label = livingBoss.bossSkill || (useLine ? '極太高出力レーザー照射' : '高火力集中砲撃');
+              this.activeTelegraph = {
+                bossUid: livingBoss.uid,
+                bossName: livingBoss.name,
+                tiles,
+                label
+              };
+              this.pushFeed(`⚠ 着弾予告：${livingBoss.name} が【${label}】をチャージ開始！赤枠から退避するかスタッガーで阻止せよ！`);
+            }
+          }
+        }
+      } catch (err) {
+        console.error('Telegraph setup error:', err);
+      }
+
       this.recomputeVision();
       if (!specialBannerShown) {
         this.showBanner(`TURN ${this.turn} // PLAYER PHASE`, 1.4);
       }
-      ACGame.audio.confirm();
+      try { ACGame.audio.confirm(); } catch (err) {}
       this.autoSelectNextReady();
       this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
     }
@@ -1818,6 +1867,8 @@
       if (this.finished) return;
       this.finished = true;
       this.running = false;
+      clearTimeout(this.autoEndTimer);
+      this.autoEndTimer = null;
       this.hideMercCutin();
       this.hideCommsToast();
       if (this.rafId) {
@@ -1942,7 +1993,11 @@
         if (this.effects[i].life <= 0) this.effects.splice(i, 1);
       }
 
-      this.render();
+      try {
+        this.render();
+      } catch (err) {
+        console.error('Combat render error:', err);
+      }
       this.rafId = requestAnimationFrame(() => this.loop());
     }
 
@@ -2319,7 +2374,8 @@
             const boxH = line2 ? 24 : 14;
             const center = this.tileCenter(occ.x, occ.y);
             const bx = Math.max(4, Math.min(this.W - boxW - 4, Math.round(center.cx - boxW / 2)));
-            const by = Math.max(4, Math.round(center.cy - 20 - boxH));
+            const rawBy = Math.round(center.cy - 20 - boxH);
+            const by = rawBy < 4 ? Math.min(this.H - boxH - 4, Math.round(center.cy + 16)) : rawBy;
 
             ctx.fillStyle = isKill ? 'rgba(42, 8, 16, 0.94)' : 'rgba(9, 14, 24, 0.94)';
             ctx.fillRect(bx, by, boxW, boxH);

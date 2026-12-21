@@ -13,6 +13,36 @@
   const SETTINGS_KEY = 'ac_vos_settings_v1';
   const GALLERY_KEY = 'ac_vos_gallery_v1';
   const ACH_KEY = 'ac_vos_ach_v1';
+  const APP_VERSION = '3.2.8';
+  const UPDATE_RELEASES_URL = 'https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases';
+  const UPDATE_GITHUB_API_URL = 'https://api.github.com/repos/2010negikamo/fanmade-ac-vision-of-stargazer/releases/latest';
+  const UPDATE_VERSION_JSON_URL = 'https://2010negikamo.github.io/fanmade-ac-vision-of-stargazer/version.json';
+
+  function parseVersionTuple(verStr) {
+    const m = String(verStr || '').match(/(\d+)\.(\d+)(?:\.(\d+))?/);
+    if (!m) return null;
+    return [Number(m[1]) || 0, Number(m[2]) || 0, Number(m[3]) || 0];
+  }
+
+  function compareVersions(aStr, bStr) {
+    const a = parseVersionTuple(aStr);
+    const b = parseVersionTuple(bStr);
+    if (!a || !b) return 0;
+    for (let i = 0; i < 3; i++) {
+      if (a[i] !== b[i]) return a[i] - b[i];
+    }
+    return 0;
+  }
+
+  function isLocalAppMode() {
+    try {
+      const p = window.location.protocol;
+      const h = window.location.hostname;
+      return p === 'file:' || h === 'localhost' || h === '127.0.0.1';
+    } catch (e) {
+      return false;
+    }
+  }
   const DEFAULT_SETTINGS = {
     sfxEnabled: true,
     bgmEnabled: true,
@@ -66,6 +96,10 @@
   ACGame.addPlayerUnit = function (state, templateId, extra = {}) {
     const tpl = ACGame.UNIT_TEMPLATES[templateId];
     if (!tpl) return null;
+    if (tpl.uniqueMax && !extra.isMerc && state && Array.isArray(state.roster)) {
+      const existing = state.roster.filter((u) => u.templateId === tpl.id && !u.isMerc);
+      if (existing.length >= tpl.uniqueMax) return existing[0];
+    }
     const unit = {
       rosterUid: uid('unit'),
       templateId: tpl.id,
@@ -533,6 +567,45 @@
         reader.readAsText(file, 'utf-8');
       });
 
+      // Update Checker (GitHub Releases + GitHub Pages version.json)
+      this.latestReleaseUrl = UPDATE_RELEASES_URL;
+      this.updateCheckState = { status: 'idle', latestVersion: null, notes: '' };
+      const btnUpdDl = document.getElementById('btn-update-download');
+      if (btnUpdDl) {
+        btnUpdDl.addEventListener('click', () => {
+          ACGame.audio.confirm();
+          window.open(this.latestReleaseUrl || UPDATE_RELEASES_URL, '_blank', 'noopener,noreferrer');
+        });
+      }
+      const btnUpdDismiss = document.getElementById('btn-update-dismiss');
+      if (btnUpdDismiss) {
+        btnUpdDismiss.addEventListener('click', () => {
+          ACGame.audio.click();
+          const b = document.getElementById('title-update-banner');
+          if (b) b.classList.add('hidden');
+        });
+      }
+      const btnCheckUpd = document.getElementById('btn-check-update');
+      if (btnCheckUpd) {
+        btnCheckUpd.addEventListener('click', () => {
+          ACGame.audio.click();
+          this.checkForUpdates(true);
+        });
+      }
+      const btnOpenRel = document.getElementById('btn-open-releases');
+      if (btnOpenRel) {
+        btnOpenRel.addEventListener('click', () => {
+          ACGame.audio.click();
+          window.open(this.latestReleaseUrl || UPDATE_RELEASES_URL, '_blank', 'noopener,noreferrer');
+        });
+      }
+      if (isLocalAppMode()) {
+        setTimeout(() => this.checkForUpdates(false), 600);
+      } else {
+        this.updateCheckState = { status: 'web', latestVersion: APP_VERSION, notes: '' };
+        this.renderUpdateStatus();
+      }
+
       // Clock Speed Controls
       document.querySelectorAll('.speed-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -751,6 +824,11 @@
         if (tag === 'INPUT' || tag === 'TEXTAREA') return;
 
         if (e.code === 'Escape') {
+          const cutin = document.getElementById('combat-merc-cutin');
+          if (cutin && !cutin.classList.contains('hidden') && this.combat) {
+            this.combat.hideMercCutin();
+            return;
+          }
           const closable = ['modal-unit-detail', 'modal-custom-battle', 'modal-settings', 'modal-gallery', 'modal-assemble', 'modal-lore', 'modal-manual', 'modal-deploy', 'modal-garrison'];
           for (const id of closable) {
             const el = document.getElementById(id);
@@ -876,6 +954,130 @@
         fsStat.textContent = isFs
           ? '現在：フルスクリーン表示中（ESCキーでも解除できます）'
           : '現在：ウィンドウ表示（クリックでフルスクリーン切替）';
+      }
+      this.renderUpdateStatus();
+    }
+
+    renderUpdateStatus() {
+      const curEl = document.getElementById('set-current-version');
+      if (curEl) curEl.textContent = `ver.${APP_VERSION}${isLocalAppMode() ? ' (アプリ版)' : ' (Web版)'}`;
+      const stEl = document.getElementById('set-update-status');
+      const btnCheck = document.getElementById('btn-check-update');
+      const btnOpen = document.getElementById('btn-open-releases');
+      const st = this.updateCheckState || { status: 'idle' };
+
+      if (btnCheck) {
+        btnCheck.disabled = st.status === 'checking';
+        btnCheck.textContent = st.status === 'checking' ? '確認中...' : '🔄 最新版を確認';
+      }
+      if (!stEl) return;
+      stEl.className = 'setting-desc';
+
+      if (st.status === 'checking') {
+        stEl.textContent = 'GitHub から最新バージョンを確認しています...';
+      } else if (st.status === 'available' && st.latestVersion) {
+        stEl.classList.add('gold');
+        stEl.textContent = `★ 最新版 ver.${st.latestVersion} が公開されています！（現在: ver.${APP_VERSION}）右のボタンからダウンロードできます。`;
+        if (btnOpen) btnOpen.textContent = `▶ ver.${st.latestVersion} を取得 ↗`;
+      } else if (st.status === 'latest') {
+        stEl.classList.add('green');
+        stEl.textContent = `現在のバージョン（ver.${APP_VERSION}）は最新です！`;
+        if (btnOpen) btnOpen.textContent = 'GitHub Releases ↗';
+      } else if (st.status === 'web') {
+        stEl.textContent = `Web版（ブラウザ実行）は常に最新バージョンで動作します。手動でリリース確認も可能です。`;
+      } else if (st.status === 'error') {
+        stEl.textContent = '確認できませんでした（オフラインまたは接続制限中）。右のボタンから直接 GitHub Releases を開けます。';
+      } else {
+        stEl.textContent = 'アプリ版起動時に自動で最新版をチェックします（オフライン時は静かにスキップ）。';
+      }
+    }
+
+    async fetchJsonWithTimeout(url, timeoutMs = 6000) {
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+      try {
+        const res = await fetch(url, {
+          cache: 'no-store',
+          signal: controller ? controller.signal : undefined,
+          headers: { Accept: 'application/json' }
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return await res.json();
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    }
+
+    async checkForUpdates(manual = false) {
+      if (this.updateCheckState && this.updateCheckState.status === 'checking') return;
+      this.updateCheckState = { status: 'checking', latestVersion: null, notes: '' };
+      this.renderUpdateStatus();
+
+      const results = await Promise.allSettled([
+        this.fetchJsonWithTimeout(`${UPDATE_VERSION_JSON_URL}?t=${Date.now()}`, 6000),
+        this.fetchJsonWithTimeout(UPDATE_GITHUB_API_URL, 6000)
+      ]);
+
+      const candidates = [];
+      // Source 1: GitHub Pages version.json
+      if (results[0].status === 'fulfilled' && results[0].value && results[0].value.version) {
+        const d = results[0].value;
+        const tup = parseVersionTuple(d.version);
+        if (tup) {
+          candidates.push({
+            version: tup.join('.'),
+            url: d.url || UPDATE_RELEASES_URL,
+            notes: d.notes || ''
+          });
+        }
+      }
+      // Source 2: GitHub Releases latest API
+      if (results[1].status === 'fulfilled' && results[1].value && (results[1].value.tag_name || results[1].value.name)) {
+        const r = results[1].value;
+        const tup = parseVersionTuple(r.tag_name || r.name);
+        if (tup) {
+          const firstLine = String(r.body || '').split(/\r?\n/).map((s) => s.trim()).find((s) => s && !s.startsWith('#')) || '';
+          candidates.push({
+            version: tup.join('.'),
+            url: r.html_url || UPDATE_RELEASES_URL,
+            notes: firstLine.replace(/^[-*・]\s*/, '').slice(0, 90)
+          });
+        }
+      }
+
+      if (candidates.length === 0) {
+        this.updateCheckState = { status: manual ? 'error' : 'idle', latestVersion: null, notes: '' };
+        this.renderUpdateStatus();
+        return;
+      }
+
+      // Pick the highest semantic version reported across both sources
+      candidates.sort((a, b) => compareVersions(b.version, a.version));
+      const best = candidates[0];
+      this.latestReleaseUrl = best.url || UPDATE_RELEASES_URL;
+
+      if (compareVersions(best.version, APP_VERSION) > 0) {
+        this.updateCheckState = { status: 'available', latestVersion: best.version, notes: best.notes || '' };
+        this.renderUpdateStatus();
+        const banner = document.getElementById('title-update-banner');
+        const titleEl = document.getElementById('update-banner-title');
+        const notesEl = document.getElementById('update-banner-notes');
+        if (titleEl) {
+          titleEl.textContent = `最新版 ver.${best.version} が公開されています！（現在のバージョン：ver.${APP_VERSION}）`;
+        }
+        if (notesEl) {
+          notesEl.textContent = best.notes ? `更新内容：${best.notes}` : 'GitHub Releases から最新のWindowsアプリ版をダウンロードできます。';
+        }
+        if (banner && (isLocalAppMode() || manual)) {
+          banner.classList.remove('hidden');
+        }
+        if (manual) ACGame.audio.confirm();
+      } else {
+        this.updateCheckState = { status: 'latest', latestVersion: best.version, notes: '' };
+        this.renderUpdateStatus();
+        const banner = document.getElementById('title-update-banner');
+        if (banner) banner.classList.add('hidden');
+        if (manual) ACGame.audio.confirm();
       }
     }
 
@@ -2262,13 +2464,21 @@
           localStorage.setItem(GALLERY_KEY, JSON.stringify(list));
         } catch (e) {}
       }
+      const allKeys = Object.keys(ACGame.ENDINGS || {});
+      if (allKeys.length > 0 && allKeys.every((k) => list.includes(k))) {
+        this.unlockAchievement('vision_of_stargazer');
+      }
       this.updateTitleEndingProgress();
     }
 
     updateTitleEndingProgress() {
       const unlocked = this.getUnlockedEndings();
       const total = Object.keys(ACGame.ENDINGS).length;
-      const achUnlocked = this.getUnlockedAchievements();
+      let achUnlocked = this.getUnlockedAchievements();
+      if (total > 0 && unlocked.length >= total && !achUnlocked.includes('vision_of_stargazer')) {
+        this.unlockAchievement('vision_of_stargazer');
+        achUnlocked = this.getUnlockedAchievements();
+      }
       const achTotal = (ACGame.ACHIEVEMENTS || []).length;
       const titleSub = document.getElementById('title-ending-progress');
       if (titleSub) titleSub.textContent = `ED(${unlocked.length}/${total})・実績(${achUnlocked.length}/${achTotal})・機体`;
@@ -2741,8 +2951,8 @@
         return;
       }
 
-      // 6. Check Historical Timeline Events (auto-pauses when fired)
-      if (this.checkPendingEvents()) {
+      // 6. Check Historical Timeline Events (auto-pauses when fired; never overwrite an active modal!)
+      if (!this.isModalOpen() && this.checkPendingEvents()) {
         this.renderStrategyUI();
         return;
       }
@@ -3838,12 +4048,16 @@
         btn.textContent = ch.label;
         btn.addEventListener('click', () => {
           ACGame.audio.confirm();
-          const res = ch.apply(this.state);
-          this.state.trust = Math.max(0, Math.min(100, this.state.trust));
-          this.state.unrest = Math.max(0, Math.min(100, this.state.unrest));
-          this.state.coral = Math.max(0, Math.min(100, this.state.coral));
-          if (res) this.addSitrep(res, 'gold');
           document.getElementById('modal-event').classList.add('hidden');
+          try {
+            const res = ch.apply(this.state);
+            this.state.trust = Math.max(0, Math.min(100, this.state.trust));
+            this.state.unrest = Math.max(0, Math.min(100, this.state.unrest));
+            this.state.coral = Math.max(0, Math.min(100, this.state.coral));
+            if (res) this.addSitrep(res, 'gold');
+          } catch (err) {
+            console.error('Event choice apply error:', err);
+          }
           if (ev.id === 'ev_621_arrival' || ev.id === 'bev_621_arrival' || ev.id === 'rev_621_arrival' || ev.id === 'aev_rb23_exception' || ev.id === 'oev_621_visitor') {
             this.refreshMercPool(false);
           }
@@ -5131,7 +5345,7 @@
           <div class="unit-meta">
             <div class="unit-name">
               ${tpl.name}
-              ${isLocked ? '<span class="badge warn">🔒 終盤解放</span>' : tpl.uniqueMax ? '<span class="badge gold">特務1機</span>' : ''}
+              ${isLocked ? '<span class="badge warn">🔒 終盤解放</span>' : tpl.uniqueMax ? '<span class="badge gold">固有1機</span>' : ''}
             </div>
             ${
               isLocked

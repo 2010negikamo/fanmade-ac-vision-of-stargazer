@@ -798,7 +798,7 @@
     rad_defeat: 'RaD / オーバーシアールートで敗北条件に達する'
   };
 
-  // Mission Achievements / Trophies (22 Trophies — Persisted & Exported with Save Codes!)
+  // Mission Achievements / Trophies (23 Trophies — Persisted & Exported with Save Codes!)
   ACGame.ACHIEVEMENTS = [
     { id: 'first_win', name: '初陣突破', desc: 'いずれかの作戦で初勝利を収める', icon: '★' },
     { id: 's_rank_first', name: '完璧なる作戦遂行', desc: '作戦評価で初の「RANK S」を獲得する', icon: 'S' },
@@ -821,7 +821,8 @@
     { id: 'overseer_with_621', name: '共に見上げた花火', desc: 'RaD / オーバーシアールートでC4-621と仲間として共闘し、「レイヴンの火」を完遂する', icon: '◈' },
     { id: 'overseer_lone_wolf', name: 'さらば、621', desc: 'RaD / オーバーシアールートで離反したC4-621を退け、「レイヴンの火」を完遂する', icon: '✖' },
     { id: 'strict_survivor', name: '緊縮財政の覇者', desc: '「資金厳格縛り」モードで勝利エンディングに到達する', icon: '¥+' },
-    { id: 'hard_clear', name: 'ルビコンの頂点', desc: 'ハードモード（NEW GAME+）で勝利エンディングに到達する', icon: '👑' }
+    { id: 'hard_clear', name: 'ルビコンの頂点', desc: 'ハードモード（NEW GAME+）で勝利エンディングに到達する', icon: '👑' },
+    { id: 'vision_of_stargazer', name: '星の観測者（スターゲイザー）', desc: '全エンディング（全14種）をすべて回収・クリアする', icon: '✧' }
   ];
 
   // Combat Rival Banter & Mid-Battle Character Quotes (Authentic AC6 Tone!)
@@ -1108,6 +1109,7 @@
       {
         label: '「興味深い提案だ。情報料 35,000 COAM を支払い、ブランチとの特別依頼ルートを開設する」',
         apply(state) {
+          if (!state.flags) state.flags = {};
           const pay = Math.min(state.coam, 35000);
           state.coam -= pay;
           state.flags.branch_pact = true;
@@ -1119,6 +1121,7 @@
       {
         label: '「正体不明の野良犬どもに払う金はない。乱入してくるなら返り討ちにして賞金首にしてやる！」',
         apply(state) {
+          if (!state.flags) state.flags = {};
           state.flags.branch_pact = false;
           state.flags.branch_hostile = true;
           state.coam += 18000;
@@ -1590,7 +1593,7 @@
       sprite: 'ac_rusty', factionPal: 'pal_pater', power: 72,
       ap: 860, atk: 175, def: 26, move: 5, range: 3, vision: 4,
       weaponType: 'laser', sortieCost: 5200, isAce: true, reconBonus: true,
-      costCoam: 46000, costSup: 22, upkeep: 3600, producible: true, ownerFaction: 'arquebus',
+      costCoam: 46000, costSup: 22, upkeep: 3600, producible: true, ownerFaction: 'arquebus', uniqueMax: 1,
       skill: {
         name: 'パルスブレード強襲', cd: 2, type: 'melee_flank', range: 1, mult: 1.85, acs: 70,
         desc: '軽量逆関節の機動力で距離を詰め、装甲貫通のパルス斬撃を叩き込む。'
@@ -1602,7 +1605,7 @@
       sprite: 'ac_quad_vp', factionPal: 'pal_swinburne', power: 74,
       ap: 1120, atk: 185, def: 38, move: 3, range: 3, vision: 4,
       weaponType: 'plasma', sortieCost: 5600, isAce: true, shieldMax: 240,
-      costCoam: 52000, costSup: 24, upkeep: 4000, producible: true, ownerFaction: 'arquebus',
+      costCoam: 52000, costSup: 24, upkeep: 4000, producible: true, ownerFaction: 'arquebus', uniqueMax: 1,
       skill: {
         name: 'スタンバトン制圧', cd: 3, type: 'pierce_stun', range: 2, mult: 1.55, acs: 85,
         desc: '四脚の安定性から電撃兵器を叩き込み、敵のACSを大きく削る。'
@@ -1614,7 +1617,7 @@
       sprite: 'ac_freud', factionPal: 'pal_maeterlinck', power: 76,
       ap: 980, atk: 195, def: 30, move: 4, range: 3, vision: 4,
       weaponType: 'plasma', sortieCost: 5800, isAce: true,
-      costCoam: 56000, costSup: 26, upkeep: 4200, producible: true, ownerFaction: 'arquebus',
+      costCoam: 56000, costSup: 26, upkeep: 4200, producible: true, ownerFaction: 'arquebus', uniqueMax: 1,
       skill: {
         name: 'プラズマ投射掃射', cd: 3, type: 'aoe_arc', range: 3, mult: 1.35, acs: 55, ignoreLoS: true,
         desc: '壁越しに広範囲プラズマ弾を着弾させ、密集した敵を一掃する。'
@@ -1626,7 +1629,7 @@
       sprite: 'ac_quad_vp', factionPal: 'pal_hawkins', power: 79,
       ap: 1220, atk: 205, def: 40, move: 3, range: 4, vision: 4,
       weaponType: 'plasma', sortieCost: 6500, isAce: true, shieldMax: 260,
-      costCoam: 66000, costSup: 30, upkeep: 4800, producible: true, ownerFaction: 'arquebus',
+      costCoam: 66000, costSup: 30, upkeep: 4800, producible: true, ownerFaction: 'arquebus', uniqueMax: 1,
       skill: {
         name: '高出力プラズマ狙撃', cd: 3, type: 'attack', range: 4, mult: 1.65, acs: 65,
         desc: '射程4から長距離プラズマキャノンを撃ち込む歴戦四脚の砲撃。'
@@ -1638,7 +1641,7 @@
       sprite: 'ac_quad_vp', factionPal: 'pal_okeeffe', power: 81,
       ap: 1260, atk: 215, def: 38, move: 3, range: 3, vision: 5,
       weaponType: 'laser', sortieCost: 7000, isAce: true, reconBonus: true,
-      costCoam: 74000, costSup: 34, upkeep: 5400, producible: true, ownerFaction: 'arquebus',
+      costCoam: 74000, costSup: 34, upkeep: 5400, producible: true, ownerFaction: 'arquebus', uniqueMax: 1,
       skill: {
         name: 'ジャミング精密射撃', cd: 3, type: 'pierce_stun', range: 4, mult: 1.6, acs: 80,
         desc: '広域索敵と精密レーザーの同時照射で敵エースのシールドを砕く。'
@@ -1663,7 +1666,7 @@
       sprite: 'balteus', factionPal: 'pal_snail', power: 88,
       ap: 2050, atk: 255, def: 46, move: 3, range: 3, vision: 4,
       weaponType: 'plasma_burst', sortieCost: 11500, isAce: true, shieldMax: 600,
-      costCoam: 115000, costSup: 55, upkeep: 8200, producible: true, ownerFaction: 'arquebus', requiresFlag: 'balteus_unlocked',
+      costCoam: 115000, costSup: 55, upkeep: 8200, producible: true, ownerFaction: 'arquebus', requiresFlag: 'balteus_unlocked', uniqueMax: 1,
       unlockHint: '中央氷原到達後のRaD交渉イベントで解放',
       skill: {
         name: 'プラズマ・リング掃射', cd: 3, type: 'aoe_self_shield', range: 3, mult: 1.55, acs: 70,
@@ -1838,7 +1841,7 @@
       sprite: 'ac_quad_heavy', factionPal: 'pal_g3wu', power: 75,
       ap: 1380, atk: 205, def: 40, move: 3, range: 4, vision: 4,
       weaponType: 'kinetic', sortieCost: 5800, isAce: true,
-      costCoam: 54000, costSup: 24, upkeep: 4200, producible: true, ownerFaction: 'balam',
+      costCoam: 54000, costSup: 24, upkeep: 4200, producible: true, ownerFaction: 'balam', uniqueMax: 1,
       skill: {
         name: '四脚ホバー制圧弾幕', cd: 3, type: 'attack', range: 4, mult: 1.65, acs: 70,
         desc: '射程4から的確に弱点を撃ち抜く計算高い四脚ACの精密斉射。'
@@ -1850,7 +1853,7 @@
       sprite: 'ac_tianqiang', factionPal: 'pal_nile', power: 81,
       ap: 1620, atk: 225, def: 46, move: 3, range: 3, vision: 4,
       weaponType: 'kinetic_heavy', sortieCost: 6800, isAce: true, shieldMax: 300,
-      costCoam: 68000, costSup: 30, upkeep: 5000, producible: true, ownerFaction: 'balam',
+      costCoam: 68000, costSup: 30, upkeep: 5000, producible: true, ownerFaction: 'balam', uniqueMax: 1,
       skill: {
         name: '重装ミサイル強襲', cd: 3, type: 'aoe_self_shield', range: 2, mult: 1.55, acs: 80,
         desc: '周囲へバズーカと連装ミサイルを叩き込みつつパルスアーマーを300回復！'
@@ -1874,7 +1877,7 @@
       sprite: 'cataphract', factionPal: 'pal_volta', power: 89,
       ap: 2350, atk: 265, def: 52, move: 4, range: 3, vision: 4,
       weaponType: 'kinetic_heavy', sortieCost: 10500, isAce: true, shieldMax: 500,
-      costCoam: 105000, costSup: 50, upkeep: 7600, producible: true, ownerFaction: 'balam', requiresFlag: 'balam_super_unlocked',
+      costCoam: 105000, costSup: 50, upkeep: 7600, producible: true, ownerFaction: 'balam', requiresFlag: 'balam_super_unlocked', uniqueMax: 1,
       unlockHint: '中央氷原到達後のRaD交渉イベントで解放',
       skill: {
         name: '重ガトリング一斉掃射', cd: 3, type: 'aoe_self_shield', range: 3, mult: 1.65, acs: 90,
@@ -1900,7 +1903,7 @@
       sprite: 'smartcleaner', factionPal: 'balam', power: 88,
       ap: 2520, atk: 262, def: 52, move: 2, range: 3, vision: 4,
       weaponType: 'missile_swarm', sortieCost: 9200, isAce: true, frontArmor: true,
-      costCoam: 112000, costSup: 52, upkeep: 7800, producible: true, ownerFaction: 'balam', requiresFlag: 'alpha_conquered',
+      costCoam: 112000, costSup: 52, upkeep: 7800, producible: true, ownerFaction: 'balam', requiresFlag: 'alpha_conquered', uniqueMax: 1,
       unlockHint: 'ウォッチポイント・アルファ制圧（大豊最終改修）で解放',
       skill: {
         name: '超重溶岩＆大口径砲撃', cd: 3, type: 'aoe_self_shield', range: 3, mult: 1.7, acs: 95,
@@ -2026,7 +2029,7 @@
       sprite: 'ac_tank_wheelchair', factionPal: 'pal_freddie', power: 73,
       ap: 1220, atk: 205, def: 36, move: 5, range: 3, vision: 4,
       weaponType: 'missile_swarm', sortieCost: 4800, isAce: true,
-      costCoam: 44000, costSup: 20, upkeep: 3400, producible: true, ownerFaction: 'rlf',
+      costCoam: 44000, costSup: 20, upkeep: 3400, producible: true, ownerFaction: 'rlf', uniqueMax: 1,
       skill: {
         name: 'キャンドルリング高速爆撃', cd: 2, type: 'aoe_arc', range: 3, mult: 1.48, acs: 65, ignoreLoS: true,
         desc: '高速車椅子タンクの機動力を活かし、目標と周囲へ連装ロケットを叩き込む。'
@@ -2038,7 +2041,7 @@
       sprite: 'ac_rusty', factionPal: 'pal_rokumonsen', power: 76,
       ap: 1040, atk: 218, def: 30, move: 5, range: 2, vision: 5,
       weaponType: 'plasma', sortieCost: 5200, isAce: true, reconBonus: true,
-      costCoam: 52000, costSup: 24, upkeep: 3800, producible: true, ownerFaction: 'rlf',
+      costCoam: 52000, costSup: 24, upkeep: 3800, producible: true, ownerFaction: 'rlf', uniqueMax: 1,
       skill: {
         name: 'プラズマスロワー・鎖鎌斬', cd: 2, type: 'melee_flank', range: 2, mult: 2.0, acs: 80,
         desc: '解放戦線への恩義に報いる白銀のプラズマヨーヨー強襲。'
@@ -2074,7 +2077,7 @@
       sprite: 'juggernaut', factionPal: 'rlf', power: 85,
       ap: 2250, atk: 250, def: 48, move: 2, range: 3, vision: 4,
       weaponType: 'kinetic_heavy', sortieCost: 8200, isAce: true, frontArmor: true,
-      costCoam: 76000, costSup: 36, upkeep: 5800, producible: true, ownerFaction: 'rlf', requiresFlag: 'rlf_jugger_unlocked',
+      costCoam: 76000, costSup: 36, upkeep: 5800, producible: true, ownerFaction: 'rlf', requiresFlag: 'rlf_jugger_unlocked', uniqueMax: 1,
       unlockHint: '中央氷原到達後のRaD取引イベントで解放',
       skill: {
         name: '鉄壁突進＆全方位榴弾', cd: 3, type: 'aoe_self_shield', range: 3, mult: 1.55, acs: 85,
@@ -2211,7 +2214,7 @@
       sprite: 'enforcer', factionPal: 'pca', power: 77,
       ap: 1620, atk: 238, def: 42, move: 4, range: 3, vision: 5,
       weaponType: 'laser', sortieCost: 7400, isAce: true, shieldMax: 360,
-      costCoam: 74000, costSup: 34, upkeep: 5400, producible: true, ownerFaction: 'pca',
+      costCoam: 74000, costSup: 34, upkeep: 5400, producible: true, ownerFaction: 'pca', uniqueMax: 1,
       skill: {
         name: '高出力レーザーランス', cd: 2, type: 'pierce_stun', range: 3, mult: 1.78, acs: 95,
         desc: '対AC戦特化の自律変形機構から、シールド貫通＆超高衝撃の極太レーザーを放つ！'
@@ -2236,7 +2239,7 @@
       sprite: 'balteus', factionPal: 'pca', power: 82,
       ap: 2050, atk: 250, def: 44, move: 3, range: 4, vision: 5,
       weaponType: 'missile_swarm', sortieCost: 9200, isAce: true, shieldMax: 620,
-      costCoam: 94000, costSup: 46, upkeep: 7000, producible: true, ownerFaction: 'pca', requiresFlag: 'pca_balteus_unlocked',
+      costCoam: 94000, costSup: 46, upkeep: 7000, producible: true, ownerFaction: 'pca', requiresFlag: 'pca_balteus_unlocked', uniqueMax: 1,
       unlockHint: '5月15日「粛清命令」イベントで解放',
       skill: {
         name: '全方位ミサイル飽和攻撃', cd: 3, type: 'aoe_self_shield', range: 4, mult: 1.6, acs: 85,
@@ -2249,7 +2252,7 @@
       sprite: 'seaspider', factionPal: 'pca', power: 84,
       ap: 2300, atk: 262, def: 48, move: 3, range: 4, vision: 5,
       weaponType: 'coral', sortieCost: 10500, isAce: true, shieldMax: 460,
-      costCoam: 108000, costSup: 52, upkeep: 7800, producible: true, ownerFaction: 'pca', requiresFlag: 'pca_cweapon_unlocked',
+      costCoam: 108000, costSup: 52, upkeep: 7800, producible: true, ownerFaction: 'pca', requiresFlag: 'pca_cweapon_unlocked', uniqueMax: 1,
       unlockHint: '中央氷原進出後の「C兵器運用プロトコル」で解放',
       skill: {
         name: '回転コーラルレーザー', cd: 3, type: 'aoe_arc', range: 4, mult: 1.72, acs: 95, ignoreLoS: true,
@@ -2386,7 +2389,7 @@
       sprite: 'ac_mind_alpha', factionPal: 'pal_iguazu', power: 88,
       ap: 1720, atk: 252, def: 40, move: 4, range: 3, vision: 5,
       weaponType: 'coral', sortieCost: 7600, isAce: true, shieldMax: 420,
-      costCoam: 78000, costSup: 36, upkeep: 5600, producible: true, ownerFaction: 'allmind', requiresFlag: 'am_gamma_unlocked',
+      costCoam: 78000, costSup: 36, upkeep: 5600, producible: true, ownerFaction: 'allmind', requiresFlag: 'am_gamma_unlocked', uniqueMax: 1,
       unlockHint: '「G5イグアス統合」イベントまたはアルファ制圧で解放',
       skill: {
         name: '統合オービット＆クロウ', cd: 3, type: 'aoe_self_shield', range: 3, mult: 1.65, acs: 95,
@@ -2399,7 +2402,7 @@
       sprite: 'seaspider', factionPal: 'allmind', power: 90,
       ap: 2280, atk: 265, def: 46, move: 3, range: 4, vision: 5,
       weaponType: 'coral', sortieCost: 9800, isAce: true, shieldMax: 480,
-      costCoam: 102000, costSup: 48, upkeep: 7200, producible: true, ownerFaction: 'allmind', requiresFlag: 'am_cweapon_unlocked',
+      costCoam: 102000, costSup: 48, upkeep: 7200, producible: true, ownerFaction: 'allmind', requiresFlag: 'am_cweapon_unlocked', uniqueMax: 1,
       unlockHint: '中央氷原進出後の「管制乗っ取り」イベントで解放',
       skill: {
         name: '統合コーラル照射', cd: 3, type: 'aoe_arc', range: 4, mult: 1.75, acs: 100, ignoreLoS: true,
@@ -2541,7 +2544,7 @@
       sprite: 'smartcleaner', factionPal: 'rad', power: 84,
       ap: 2350, atk: 248, def: 52, move: 2, range: 3, vision: 4,
       weaponType: 'missile_swarm', sortieCost: 7800, isAce: true, frontArmor: true,
-      costCoam: 76000, costSup: 36, upkeep: 5200, producible: true, ownerFaction: 'rad',
+      costCoam: 76000, costSup: 36, upkeep: 5200, producible: true, ownerFaction: 'rad', uniqueMax: 1,
       skill: { name: '溶融スラグ噴射＆重鉄槌', cd: 3, type: 'aoe_self_shield', range: 3, mult: 1.6, acs: 95, desc: '正面鉄壁の溶鉱炉から高熱スラグを撒き散らし敵部隊を粉砕する！' },
       desc: 'グリッド086名物の超重装甲作業兵器。正面からの攻撃を70%カットする鉄壁の盾。'
     },
