@@ -16,7 +16,7 @@
   const GALLERY_KEY = 'ac_vos_gallery_v1';
   const ACH_KEY = 'ac_vos_ach_v1';
   const STARGAZER_HINT_KEY = 'ac_vos_stargazer_hint_v1';
-  const APP_VERSION = ACGame.VERSION || '3.7.0';
+  const APP_VERSION = ACGame.VERSION || '3.7.1';
   const UPDATE_RELEASES_URL = 'https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases';
   const UPDATE_GITHUB_API_URL = 'https://api.github.com/repos/2010negikamo/fanmade-ac-vision-of-stargazer/releases/latest';
   const UPDATE_VERSION_JSON_URL = 'https://2010negikamo.github.io/fanmade-ac-vision-of-stargazer/version.json';
@@ -202,6 +202,7 @@
       this.selectedDeployUids = new Set();
       this.pendingMission = null; // { mode: 'attack'|'raid'|'final'|'custom', nodeId, enemies, title, terrain, raidInfo, finalRoute }
       this.customBattle = { allies: [], enemies: [], addSide: 'ally', cat: 'all', role: 'all' };
+      this.currentEndingBgmKey = 'ending';
       this.saveSlotsMode = 'load';
       this.prodRoleFilter = 'all';
       this.rosterFilter = 'all';
@@ -268,7 +269,7 @@
         }
         const inStrategy = document.getElementById('screen-strategy').classList.contains('active');
         const inEnding = document.getElementById('screen-ending').classList.contains('active');
-        ACGame.audio.playBgm(inStrategy ? 'strategy' : inEnding ? 'ending' : 'title');
+        ACGame.audio.playBgm(inStrategy ? 'strategy' : inEnding ? (this.currentEndingBgmKey || 'ending') : 'title');
         this.renderGallerySoundTest();
       });
       document.getElementById('btn-gallery').addEventListener('click', () => {
@@ -1536,7 +1537,7 @@
         this.startMapLoop();
         ACGame.audio.playBgm('strategy');
       } else if (name === 'ending') {
-        ACGame.audio.playBgm('ending');
+        ACGame.audio.playBgm(this.currentEndingBgmKey || 'ending');
       }
     }
 
@@ -2907,8 +2908,9 @@
       const udetCb = document.getElementById('modal-unit-detail');
       if (udetCb) udetCb.classList.add('hidden');
       this.showScreen('combat');
-      const hasBoss = cb.enemies.some((id) => ACGame.UNIT_TEMPLATES[id] && ACGame.UNIT_TEMPLATES[id].isBoss);
-      ACGame.audio.playBgm(hasBoss ? 'boss' : 'combat');
+      const customBgm = this.resolveBattleBgmKey(cb.enemies, 'custom', false);
+      if (customBgm) ACGame.audio.playBgm(customBgm);
+      else ACGame.audio.playRandomCombatBgm();
       document.getElementById('combat-mission-name').textContent = this.pendingMission.title;
 
       const bossTpl = cb.enemies.map((id) => ACGame.UNIT_TEMPLATES[id]).find((t) => t && t.gimmickHint);
@@ -3447,6 +3449,16 @@
         if (galCnt) galCnt.textContent = secUnlockedCount > 0 ? `${stdUnlockedCount}/${total} + ★SECRET` : `${stdUnlockedCount}/${total}`;
         const achCnt = document.getElementById('gal-ach-count');
         if (achCnt) achCnt.textContent = secAchUnlocked > 0 ? `${stdAchUnlocked}/${achTotal} + ★SECRET` : `${stdAchUnlocked}/${achTotal}`;
+        const hasSecretEd = unlocked.includes('stargazer_true');
+        const sndCnt = document.getElementById('gal-sound-count');
+        const sndTotal = document.getElementById('sound-test-total');
+        if (ACGame.audio && ACGame.audio.getTrackList) {
+          const stdTracks = ACGame.audio.getTrackList(false).length;
+          const allTracks = ACGame.audio.getTrackList(true).length;
+          const secTracks = Math.max(0, allTracks - stdTracks);
+          if (sndCnt) sndCnt.textContent = (hasSecretEd && secTracks > 0) ? `${stdTracks}曲 + ★${secTracks}` : `${stdTracks}曲`;
+          if (sndTotal) sndTotal.textContent = (hasSecretEd && secTracks > 0) ? `全${stdTracks}曲 + ★SECRET ${secTracks}曲` : `全${stdTracks}曲`;
+        }
       } finally {
         this._updatingProgress = false;
       }
@@ -3569,13 +3581,38 @@
       });
     }
 
+    resolveBattleBgmKey(enemies, missionMode = 'attack', isSecretFinal = false) {
+      if (isSecretFinal) return 'boss_quiet_star';
+      const list = Array.isArray(enemies) ? enemies : [];
+      if (list.includes('boss_nineball') || list.includes('boss_nineball_seraph')) return 'boss_nineball';
+      if (list.includes('boss_allmind_final')) return 'boss_allmind';
+      if (list.includes('boss_sol644')) return 'boss_sol';
+      if (list.includes('boss_snail_final')) return 'boss_snail';
+      const hasAnyBoss =
+        missionMode === 'final' ||
+        missionMode === 'raid' ||
+        list.some((id) => ACGame.UNIT_TEMPLATES[id] && (ACGame.UNIT_TEMPLATES[id].isBoss || ACGame.UNIT_TEMPLATES[id].isFinalBoss));
+      return hasAnyBoss ? 'boss' : null;
+    }
+
+    getEndingBgmKey(endingId) {
+      if (endingId === 'stargazer_true') return 'ending_quiet_star';
+      if (endingId === 'rlf_victory' || endingId === 'rlf_defeat_late') return 'ending';
+      if (endingId === 'corp_victory' || endingId === 'balam_victory' || endingId === 'pca_victory') return 'ending_hegemony';
+      if (endingId === 'overseer_victory' || endingId === 'rad_fires_victory') return 'ending_fires';
+      if (endingId === 'allmind_victory' || endingId === 'allmind_release' || endingId === 'allmind_defeat') return 'ending_release';
+      return 'ending_defeat';
+    }
+
     renderGallerySoundTest() {
       const listEl = document.getElementById('gallery-sound-list');
       const nowEl = document.getElementById('sound-test-now');
       if (!listEl || !ACGame.audio || !ACGame.audio.getTrackList) return;
-      const tracks = ACGame.audio.getTrackList();
+      const includeSecret = this.getUnlockedEndings().includes('stargazer_true');
+      const tracks = ACGame.audio.getTrackList(includeSecret);
       const curKey = ACGame.audio.getCurrentTrackKey();
       const playing = ACGame.audio.isBgmPlaying();
+      this.updateTitleEndingProgress();
       if (nowEl) {
         nowEl.textContent = playing
           ? `再生中: ${ACGame.audio.getCurrentTrackTitle()}`
@@ -3587,11 +3624,12 @@
       tracks.forEach((tr, idx) => {
         const isThisPlaying = playing && curKey === tr.key;
         const card = document.createElement('div');
-        card.className = `sound-card ${isThisPlaying ? 'playing' : ''}`;
+        card.className = `sound-card ${isThisPlaying ? 'playing' : ''} ${tr.isSecret ? 'secret-sound' : ''}`;
+        const numLabel = tr.isSecret ? '★ SECRET' : `TRACK ${String(idx + 1).padStart(2, '0')}`;
         card.innerHTML = `
           <div style="flex:1;min-width:0;">
             <div class="sound-card-title">
-              <span class="badge ${isThisPlaying ? 'gold' : 'cyan'}">TRACK 0${idx + 1}</span>
+              <span class="badge ${isThisPlaying || tr.isSecret ? 'gold' : 'cyan'}">${numLabel}</span>
               <span>${tr.title}</span>
               <span class="muted-note" style="font-size:11px;">BPM ${tr.bpm}</span>
               ${isThisPlaying ? '<span class="badge gold">♪ NOW PLAYING</span>' : ''}
@@ -5602,11 +5640,16 @@
       const udet = document.getElementById('modal-unit-detail');
       if (udet) udet.classList.add('hidden');
       this.showScreen('combat');
-      const hasBoss =
-        m.mode === 'final' ||
-        m.mode === 'raid' ||
-        m.enemies.some((id) => ACGame.UNIT_TEMPLATES[id] && ACGame.UNIT_TEMPLATES[id].isBoss);
-      ACGame.audio.playBgm(hasBoss ? 'boss' : 'combat');
+      const pfNow = this.state.playerFaction || 'arquebus';
+      const isSecretFinal =
+        m.mode === 'final' &&
+        this.state.nodes.filter((n) => !n.isFinalNode && n.owner !== pfNow).length === 0 &&
+        ((this.state.hidden && this.state.hidden.overseer) || 0) < 4 &&
+        ((this.state.hidden && this.state.hidden.allmind) || 0) < 4 &&
+        !!(this.state.flags && this.state.flags.branch_pact);
+      const battleBgm = this.resolveBattleBgmKey(m.enemies, m.mode, isSecretFinal);
+      if (battleBgm) ACGame.audio.playBgm(battleBgm);
+      else ACGame.audio.playRandomCombatBgm();
       document.getElementById('combat-mission-name').textContent = m.title;
 
       const bossTpl = m.enemies.map((id) => ACGame.UNIT_TEMPLATES[id]).find((t) => t && t.gimmickHint);
@@ -6363,6 +6406,7 @@
     triggerEnding(endingId) {
       this.setGameSpeed(0);
       this.recordEndingUnlock(endingId);
+      this.currentEndingBgmKey = this.getEndingBgmKey(endingId);
       const data = ACGame.ENDINGS[endingId] || ACGame.ENDINGS.corp_defeat;
       this.showScreen('ending');
       ACGame.sprites.renderEndingScene(
