@@ -16,7 +16,7 @@
   const GALLERY_KEY = 'ac_vos_gallery_v1';
   const ACH_KEY = 'ac_vos_ach_v1';
   const STARGAZER_HINT_KEY = 'ac_vos_stargazer_hint_v1';
-  const APP_VERSION = ACGame.VERSION || '3.8.6';
+  const APP_VERSION = ACGame.VERSION || '3.8.7';
   const UPDATE_RELEASES_URL = 'https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases';
   const UPDATE_GITHUB_API_URL = 'https://api.github.com/repos/2010negikamo/fanmade-ac-vision-of-stargazer/releases/latest';
   const UPDATE_VERSION_JSON_URL = 'https://2010negikamo.github.io/fanmade-ac-vision-of-stargazer/version.json';

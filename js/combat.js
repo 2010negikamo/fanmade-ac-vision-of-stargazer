@@ -93,12 +93,55 @@
 
       this.canvas.addEventListener('click', (e) => {
         if (!this.running || this.finished || this.phase !== 'player' || this.busy) return;
+        if (this.longPressFired) {
+          this.longPressFired = false;
+          return;
+        }
         const t = this.clientToTile(e.clientX, e.clientY);
         if (!t) return;
         this.hoverTile = t;
         this.updateTileInfoBar();
         this.handleTileClick(t.x, t.y);
       });
+
+      // Smartphone Long-Press on Grid Unit -> Open Unit Detail Modal (equivalent to PC Right-Click!)
+      this.longPressTimer = null;
+      this.longPressFired = false;
+      this.longPressOrigin = null;
+      this.canvas.addEventListener('touchstart', (e) => {
+        if (!this.running || e.touches.length !== 1) return;
+        const touch = e.touches[0];
+        this.longPressFired = false;
+        this.longPressOrigin = { x: touch.clientX, y: touch.clientY };
+        clearTimeout(this.longPressTimer);
+        this.longPressTimer = setTimeout(() => {
+          if (!this.running) return;
+          const t = this.clientToTile(touch.clientX, touch.clientY);
+          const occ = t ? this.getUnitAt(t.x, t.y) : null;
+          if (occ && (occ.side === 'ally' || occ.spotted) && this.callbacks.onInspectUnit) {
+            this.longPressFired = true;
+            this.hoverTile = t;
+            this.updateTileInfoBar();
+            this.callbacks.onInspectUnit(occ);
+          }
+        }, 450);
+      }, { passive: true });
+
+      this.canvas.addEventListener('touchmove', (e) => {
+        if (!this.longPressTimer || !this.longPressOrigin || e.touches.length !== 1) return;
+        const touch = e.touches[0];
+        if (Math.hypot(touch.clientX - this.longPressOrigin.x, touch.clientY - this.longPressOrigin.y) > 12) {
+          clearTimeout(this.longPressTimer);
+          this.longPressTimer = null;
+        }
+      }, { passive: true });
+
+      const cancelLongPress = () => {
+        clearTimeout(this.longPressTimer);
+        this.longPressTimer = null;
+      };
+      this.canvas.addEventListener('touchend', cancelLongPress, { passive: true });
+      this.canvas.addEventListener('touchcancel', cancelLongPress, { passive: true });
 
       this.canvas.addEventListener('contextmenu', (e) => {
         e.preventDefault();
@@ -560,6 +603,8 @@
       this.autoEndTimer = null;
       clearTimeout(this.aiWatchTimer);
       this.aiWatchTimer = null;
+      clearTimeout(this.longPressTimer);
+      this.longPressTimer = null;
       if (Array.isArray(this.commsSeqTimers)) {
         this.commsSeqTimers.forEach((t) => clearTimeout(t));
         this.commsSeqTimers = [];
@@ -1221,6 +1266,24 @@
       // Click another ally to select them
       if (clickedUnit && clickedUnit.side === 'ally') {
         this.selectUnit(clickedUnit.uid);
+        return;
+      }
+
+      // Smartphone-friendly enemy tap: if tapping a spotted enemy outside active attack execution,
+      // auto-aim if in normal attack range (showing damage preview before confirming on 2nd tap), else keep enemy info visible!
+      if (clickedUnit && clickedUnit.side === 'enemy' && clickedUnit.spotted) {
+        const sel = this.getSelectedUnit();
+        if (sel && !sel.acted && !sel.staggered && !sel.isHealer && this.actionMode !== 'attack' && this.actionMode !== 'skill') {
+          const atkTiles = this.computeAttackTargets(sel, null, false);
+          if (atkTiles.has(key)) {
+            this.setActionMode('attack');
+            this.hoverTile = { x: tx, y: ty };
+            this.updateTileInfoBar();
+            return;
+          }
+        }
+        this.hoverTile = { x: tx, y: ty };
+        this.updateTileInfoBar();
         return;
       }
 
@@ -2850,6 +2913,8 @@
       this.autoEndTimer = null;
       clearTimeout(this.aiWatchTimer);
       this.aiWatchTimer = null;
+      clearTimeout(this.longPressTimer);
+      this.longPressTimer = null;
       if (Array.isArray(this.commsSeqTimers)) {
         this.commsSeqTimers.forEach((t) => clearTimeout(t));
         this.commsSeqTimers = [];
@@ -2956,12 +3021,14 @@
         txt = `⚠ 次ターン着弾予告（${this.activeTelegraph.label}）！このマスから離れるかボスをスタッガーで阻止！`;
       }
       if (occ && (occ.side === 'ally' || occ.spotted)) {
-        txt = `[${coord}] ${occ.name} (AP:${occ.ap}/${occ.maxAp}${occ.shield > 0 ? ` PA:${occ.shield}` : ''}) | ${tInfo.name}`;
+        const acsTxt = occ.staggered ? ' [STUN]' : ` ACS:${occ.acs}/${occ.acsMax}`;
+        const touchHint = window.innerWidth <= 900 ? ' [長押し詳細]' : '';
+        txt = `[${coord}] ${occ.name} AP:${occ.ap}/${occ.maxAp}${occ.shield > 0 ? ` PA:${occ.shield}` : ''}${acsTxt} | ${tInfo.name}${touchHint}`;
         // Damage preview if player is aiming!
         const sel = this.getSelectedUnit();
         if (sel && occ.side === 'enemy' && (this.actionMode === 'attack' || this.actionMode === 'skill') && this.targetTiles.has(`${x},${y}`)) {
           const prev = this.computeDamagePreview(sel, occ, this.actionMode === 'skill');
-          txt = `予測ダメージ: ${prev.dmg} ${prev.notes.length ? `(${prev.notes.join(' / ')})` : ''} >> ${occ.name} AP:${occ.ap}`;
+          txt = `予測ダメ:${prev.dmg}${prev.notes.length ? ` (${prev.notes.join('/')})` : ''} >> ${occ.name} AP:${occ.ap}${occ.shield > 0 ? `/PA:${occ.shield}` : ''}${acsTxt}`;
         }
       }
       bar.textContent = txt;

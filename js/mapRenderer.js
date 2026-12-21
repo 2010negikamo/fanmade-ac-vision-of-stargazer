@@ -938,7 +938,7 @@
     hitTest(state, clientX, clientY, isTouch = false) {
       const { x, y } = this.screenToWorld(clientX, clientY);
       let best = null;
-      const baseR = isTouch ? 26 : 16;
+      const baseR = isTouch ? 32 : 16;
       const maxR = baseR / Math.sqrt(this.zoom);
       let bestDist = maxR * maxR;
       for (const n of state.nodes) {

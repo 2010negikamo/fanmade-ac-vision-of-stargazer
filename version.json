@@ -1,5 +1,5 @@
 {
-  "version": "3.8.6",
+  "version": "3.8.7",
   "url": "https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases",
-  "notes": "カスタム演習「ホワイト・グリント」を毎ターン3回連続行動・QB回避強化など超難関仕様へ上方修正！"
+  "notes": "PC版・スマホ版ともにUIの視認性・操作性を大幅ブラッシュアップ（スマホ戦闘コマンド3×2即配置＆盤面長押し詳細、PC画面サイズ別カラム最適化・ノートPC縦収まり・スクロールバー＆ホバー/フォーカス強化）"
 }
