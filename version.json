@@ -1,5 +1,5 @@
 {
-  "version": "3.3.1",
+  "version": "3.3.2",
   "url": "https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases",
-  "notes": "全ユニットへ4種の戦術ロール区分（強襲・支援・万能・防衛）を追加し、ユニット開発タブに色分けバッジ＆ロール絞り込みフィルターを実装"
+  "notes": "マップラベル重なり解消・弱小勢力/ブランチ保護・旧セーブ移行重複修正・生産フィルター初期化＆機体名視認性改善"
 }

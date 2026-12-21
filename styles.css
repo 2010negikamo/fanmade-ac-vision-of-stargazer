@@ -1317,6 +1317,21 @@ canvas {
   white-space: nowrap;
   min-width: 0;
 }
+.unit-tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 2px 0 2px;
+}
+@media (max-width: 900px) {
+  .prod-role-filter {
+    gap: 3px;
+  }
+  .prod-role-btn {
+    font-size: 10.5px;
+    padding: 5px 2px;
+  }
+}
 .unit-icon-canvas {
   width: 38px;
   height: 38px;

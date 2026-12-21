@@ -13,7 +13,7 @@
   const SETTINGS_KEY = 'ac_vos_settings_v1';
   const GALLERY_KEY = 'ac_vos_gallery_v1';
   const ACH_KEY = 'ac_vos_ach_v1';
-  const APP_VERSION = ACGame.VERSION || '3.3.1';
+  const APP_VERSION = ACGame.VERSION || '3.3.2';
   const UPDATE_RELEASES_URL = 'https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases';
   const UPDATE_GITHUB_API_URL = 'https://api.github.com/repos/2010negikamo/fanmade-ac-vision-of-stargazer/releases/latest';
   const UPDATE_VERSION_JSON_URL = 'https://2010negikamo.github.io/fanmade-ac-vision-of-stargazer/version.json';
@@ -1602,6 +1602,7 @@
     }
 
     startNewCampaign(factionId = 'arquebus', opts = {}) {
+      this.prodRoleFilter = 'all';
       this.state = this.createInitialState(factionId, opts);
       this.applyFactionTheme(factionId);
       this.refreshMercPool(false);
@@ -1668,6 +1669,7 @@
     }
 
     hydrateLoadedState(parsed) {
+      this.prodRoleFilter = 'all';
       this.state = parsed;
       if (!this.state.revealedRegions) {
         this.state.revealedRegions = { belius: true, ice: false, orbit: false };
@@ -1744,6 +1746,7 @@
       const existingNodeMap = {};
       this.state.nodes.forEach((n) => (existingNodeMap[n.id] = n));
       let addedNewNodes = 0;
+      let addedEastTower = false;
       (ACGame.MAP_NODES || []).forEach((tplNode) => {
         const cur = existingNodeMap[tplNode.id];
         if (!cur) {
@@ -1751,6 +1754,7 @@
           this.state.nodes.push(cloned);
           existingNodeMap[cloned.id] = cloned;
           addedNewNodes++;
+          if (cloned.id === 'east_ice_tower') addedEastTower = true;
         } else {
           // Merge any newly introduced neighbor connections without overwriting ownership/progress
           const nbSet = new Set(Array.isArray(cur.neighbors) ? cur.neighbors : []);
@@ -1758,6 +1762,24 @@
           cur.neighbors = Array.from(nbSet);
         }
       });
+      // Prevent duplicate BRANCH encounter when migrating pre-3.3.0 saves (old Grid 012 -> Junker Coyotes)
+      if (addedEastTower && existingNodeMap.grid012 && existingNodeMap.grid012.owner !== pfLoad) {
+        const g12 = existingNodeMap.grid012;
+        const hasOldBranch = Array.isArray(g12.enemies) && (g12.enemies.includes('branch_king') || g12.enemies.includes('nightfall'));
+        if (hasOldBranch) {
+          const tpl12 = ACGame.MAP_NODES.find((x) => x.id === 'grid012');
+          if (tpl12) {
+            g12.owner = tpl12.owner;
+            g12.en = tpl12.en;
+            g12.iconType = tpl12.iconType;
+            g12.desc = tpl12.desc;
+            g12.unlockHint = tpl12.unlockHint;
+            g12.enemies = tpl12.enemies.slice();
+            g12.hiredMerc = null;
+            g12.mercCheckedOwner = null;
+          }
+        }
+      }
       if (addedNewNodes > 0) {
         const isOwnedByPlayer = (id) => existingNodeMap[id] && existingNodeMap[id].owner === pfLoad;
         if (isOwnedByPlayer('bertram_port') && existingNodeMap.arctic_radar) existingNodeMap.arctic_radar.unlocked = true;
@@ -3018,14 +3040,17 @@
       const s = this.state;
       if (!s) return;
       const pf = s.playerFaction || 'arquebus';
+      const minorDefensive = ['coyotes', 'dosers_ash', 'rubicon_guild', 'ice_mercs'];
+      const protectedBossNodes = ['grid012', 'east_ice_tower'];
       const pairs = [];
       s.nodes.forEach((n) => {
         if (!n.unlocked || n.isFinalNode || n.owner === pf) return;
+        if (minorDefensive.includes(n.owner)) return;
         if (s.eliminatedFactions && s.eliminatedFactions[n.owner]) return;
         (n.neighbors || []).forEach((nbId) => {
           const nb = s.nodes.find((x) => x.id === nbId);
           if (!nb || !nb.unlocked || nb.isFinalNode || nb.owner === pf || nb.owner === n.owner) return;
-          if (nb.owner === 'institute') return;
+          if (nb.owner === 'institute' || protectedBossNodes.includes(nb.id)) return;
           // Do not wipe out an AI faction's HQ via silent background roll if they still have other bases
           const nbHq = ACGame.FACTION_HQ_NODES && ACGame.FACTION_HQ_NODES[nb.owner];
           if (nbHq === nb.id && s.nodes.filter((z) => !z.isFinalNode && z.owner === nb.owner).length > 1) return;
@@ -5504,15 +5529,18 @@
         const tc = ACGame.getUnitTacticalClass(tpl);
         const card = document.createElement('div');
         card.className = `unit-card role-border-${tc.key} ${isLocked ? 'locked-prod' : tpl.requiresFlag ? 'selected' : ''}`;
+        const prodTags = [];
+        if (tpl.garrisonSpecialist) prodTags.push(`<span class="badge cyan">駐留×${(tpl.garrisonMult || 1.55).toFixed(2)}</span>`);
+        if (isLocked) prodTags.push('<span class="badge warn">🔒 終盤解放</span>');
+        else if (tpl.uniqueMax) prodTags.push('<span class="badge gold">固有1機</span>');
         card.innerHTML = `
           <canvas class="unit-icon-canvas" width="38" height="38"></canvas>
           <div class="unit-meta">
             <div class="unit-name unit-name-row">
               ${this.renderRoleBadge(tpl)}
-              <span class="unit-name-text">${tpl.name}</span>
-              ${tpl.garrisonSpecialist ? `<span class="badge cyan">駐留×${(tpl.garrisonMult || 1.55).toFixed(2)}</span>` : ''}
-              ${isLocked ? '<span class="badge warn">🔒終盤</span>' : tpl.uniqueMax ? '<span class="badge gold">固有1機</span>' : ''}
+              <span class="unit-name-text" title="${tpl.name}">${tpl.name}</span>
             </div>
+            ${prodTags.length > 0 ? `<div class="unit-tag-row">${prodTags.join('')}</div>` : ''}
             ${
               isLocked
                 ? `<div class="unit-sub warn">解放条件: ${tpl.unlockHint || '作戦進行で解放'}</div>
