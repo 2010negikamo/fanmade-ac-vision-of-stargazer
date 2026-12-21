@@ -519,27 +519,63 @@
         const isHover = this.hoveredNodeId === node.id;
         const canAttack = ACGame.canAttackNode && ACGame.canAttackNode(state, node);
         const isRaided = state.activeRaid && state.activeRaid.nodeId === node.id;
+        const reducedMotion = !!(ACGame.settings && ACGame.settings.reducedMotion);
+        const cbMode = !!(ACGame.settings && ACGame.settings.colorblindMode);
         const fInfo = ACGame.FACTION_INFO[node.owner] || { color: '#9ab' };
-        const col = node.unlocked ? fInfo.color : '#495b73';
+        const cbColors = {
+          arquebus: '#4db8ff',
+          balam: '#009e73',
+          rlf: '#ffe44d',
+          pca: '#8f9bff',
+          rad: '#ff8c24',
+          institute: '#e05cff',
+          allmind: '#56f2d4',
+          coyotes: '#e69f00',
+          dosers_ash: '#ff70a6',
+          rubicon_guild: '#88d4ff',
+          ice_mercs: '#d4c98a'
+        };
+        const col = node.unlocked ? (cbMode ? (cbColors[node.owner] || fInfo.color) : fInfo.color) : '#495b73';
 
         if (isRaided) {
-          const rp = (this.tick % 28) / 28;
-          const rr = 8 + Math.floor(rp * 13);
-          ctx.strokeStyle = `rgba(255, 71, 94, ${1 - rp})`;
+          const rp = reducedMotion ? 0.2 : ((this.tick % 28) / 28);
+          const rr = reducedMotion ? 11 : (8 + Math.floor(rp * 13));
+          ctx.strokeStyle = cbMode ? `rgba(255, 153, 0, ${reducedMotion ? 0.95 : (1 - rp)})` : `rgba(255, 71, 94, ${reducedMotion ? 0.95 : (1 - rp)})`;
           ctx.lineWidth = 2;
           ctx.strokeRect(node.x - rr, node.y - rr, rr * 2, rr * 2);
           ctx.lineWidth = 1;
-          ctx.fillStyle = '#ff475e';
+          ctx.fillStyle = cbMode ? '#ffb347' : '#ff475e';
           ctx.font = 'bold 8px monospace';
           ctx.fillText('RAID!', node.x - 12, node.y - 11);
         } else if (canAttack) {
-          const p = (this.tick % 42) / 42;
-          const r = 7 + Math.floor(p * 8);
-          ctx.strokeStyle = `rgba(240, 194, 75, ${1 - p})`;
+          const p = reducedMotion ? 0.25 : ((this.tick % 42) / 42);
+          const r = reducedMotion ? 10 : (7 + Math.floor(p * 8));
+          ctx.strokeStyle = `rgba(240, 194, 75, ${reducedMotion ? 0.9 : (1 - p)})`;
           ctx.strokeRect(node.x - r, node.y - r, r * 2, r * 2);
+          if (cbMode) {
+            ctx.strokeStyle = '#ffffff';
+            ctx.strokeRect(node.x - 10, node.y - 10, 20, 20);
+          }
         }
 
         this.drawNodeSymbol(ctx, node, col);
+
+        // Colorblind / CUD Mode: Faction abbreviation tag (independent of color!)
+        if (cbMode && node.unlocked) {
+          const abbrMap = {
+            arquebus: 'ARQ', balam: 'BLM', rlf: 'RLF', pca: 'PCA', rad: 'RaD',
+            institute: 'COR', allmind: 'ALM', coyotes: 'COY', dosers_ash: 'ASH',
+            rubicon_guild: 'GLD', ice_mercs: 'MRC'
+          };
+          const abbr = abbrMap[node.owner] || '???';
+          ctx.fillStyle = '#070b14';
+          ctx.fillRect(node.x - 21, node.y + 3, 18, 8);
+          ctx.strokeStyle = col;
+          ctx.strokeRect(node.x - 20.5, node.y + 3.5, 17, 7);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 6.5px monospace';
+          ctx.fillText(abbr, node.x - 19, node.y + 9.5);
+        }
 
         // Garrison Shield Badge (Shows number of stationed defense units!)
         if (node.owner === pf) {
@@ -602,10 +638,12 @@
       ctx.restore();
 
       // ========== SCREEN-SPACE HUD OVERLAY (Always crisp regardless of zoom!) ==========
-      // Subtle radar scanline
-      const scanX = (this.tick * 1.6) % W;
-      ctx.fillStyle = 'rgba(72, 229, 255, 0.07)';
-      ctx.fillRect(Math.floor(scanX), 0, 2, H);
+      // Subtle radar scanline (skipped in Reduced Motion mode)
+      if (!(ACGame.settings && ACGame.settings.reducedMotion)) {
+        const scanX = (this.tick * 1.6) % W;
+        ctx.fillStyle = 'rgba(72, 229, 255, 0.07)';
+        ctx.fillRect(Math.floor(scanX), 0, 2, H);
+      }
 
       // Outer operational frame
       ctx.strokeStyle = 'rgba(148, 184, 214, 0.45)';

@@ -1332,6 +1332,201 @@ canvas {
     padding: 5px 2px;
   }
 }
+
+/* ========== ACCESSIBILITY SUITE (ver.3.4.0) ========== */
+/* 1. High-visibility Keyboard Focus Ring */
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+.ac-btn:focus-visible,
+.tab-btn:focus-visible,
+.prod-role-btn:focus-visible {
+  outline: 2px solid #ffe46b !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(72, 229, 255, 0.35) !important;
+}
+
+/* 2. Reduced Motion / Visual Comfort Mode */
+body.reduced-motion *,
+body.reduced-motion *::before,
+body.reduced-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}
+body.reduced-motion .comms-danmaku {
+  animation-duration: var(--cx-dur, 9s) !important;
+}
+body.reduced-motion #crt-overlay,
+body.reduced-motion .visual-alert-flash {
+  display: none !important;
+}
+
+/* 3. Colorblind / CUD High-Contrast Palette Mode (Okabe-Ito inspired) */
+body.colorblind-mode .role-badge.role-assault {
+  color: #ffd89b;
+  background: rgba(230, 120, 0, 0.32);
+  border-color: #ff9900;
+}
+body.colorblind-mode .role-badge.role-support {
+  color: #bceeff;
+  background: rgba(0, 136, 224, 0.32);
+  border-color: #4db8ff;
+}
+body.colorblind-mode .role-badge.role-versatile {
+  color: #fff6a8;
+  background: rgba(224, 196, 0, 0.28);
+  border-color: #ffe44d;
+}
+body.colorblind-mode .role-badge.role-defense {
+  color: #f3c4ff;
+  background: rgba(186, 68, 224, 0.3);
+  border-color: #df7aff;
+}
+body.colorblind-mode .unit-card.role-border-assault { border-left: 4px solid #ff9900; }
+body.colorblind-mode .unit-card.role-border-support { border-left: 4px solid #4db8ff; }
+body.colorblind-mode .unit-card.role-border-versatile { border-left: 4px solid #ffe44d; }
+body.colorblind-mode .unit-card.role-border-defense { border-left: 4px solid #df7aff; }
+body.colorblind-mode .bar-fill.coral { background: #ff9900; }
+body.colorblind-mode .coral { color: #ffb347; }
+
+/* 4. Fixed Subtitle Mode for Combat Comms */
+.combat-comms-subtitle {
+  position: absolute;
+  left: 50%;
+  bottom: 44px;
+  transform: translateX(-50%);
+  max-width: min(92%, 620px);
+  background: rgba(6, 10, 18, 0.92);
+  border: 1px solid var(--gold);
+  border-left: 4px solid var(--cyan);
+  padding: 6px 12px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #f5faff;
+  z-index: 26;
+  pointer-events: none;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.7);
+}
+.combat-comms-subtitle.boss {
+  border-color: var(--coral);
+  border-left-color: var(--gold);
+}
+.combat-comms-subtitle-speaker {
+  color: #ffe28a;
+  font-weight: 700;
+  margin-right: 6px;
+}
+
+/* 5. Keyboard Guide Bar in Combat */
+.combat-kbd-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  padding: 4px 8px;
+  background: rgba(8, 13, 22, 0.9);
+  border-top: 1px solid rgba(148, 184, 214, 0.25);
+  font-size: 10.5px;
+  color: var(--text-ice);
+  width: 100%;
+  flex-shrink: 0;
+}
+.combat-kbd-bar span {
+  white-space: nowrap;
+}
+body.hide-kbd-hints .combat-kbd-bar,
+body.hide-kbd-hints .kbd-hint {
+  display: none !important;
+}
+@media (max-width: 900px) {
+  .combat-kbd-bar {
+    display: none !important;
+  }
+  .combat-comms-subtitle {
+    bottom: 34px;
+    font-size: 11.5px;
+    padding: 5px 9px;
+  }
+}
+
+/* 6. In-Game Confirmation Modal */
+#modal-confirm {
+  z-index: 2100;
+}
+.confirm-modal {
+  max-width: 440px;
+  width: 92vw;
+}
+.confirm-modal-body {
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: #eef5ff;
+  white-space: pre-line;
+}
+.ac-select {
+  background: #0b1220;
+  color: #eef5ff;
+  border: 1px solid var(--border-bright);
+  padding: 4px 8px;
+  font-family: inherit;
+  font-size: 12px;
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+/* 7. Visual Alert Stack & Edge Flash (for Mute / Hearing Accessibility) */
+.visual-alert-stack {
+  position: fixed;
+  top: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2500;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+  max-width: 92vw;
+}
+.visual-alert-pill {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 14px;
+  background: rgba(8, 13, 24, 0.94);
+  border: 1px solid var(--cyan);
+  border-left: 4px solid var(--cyan);
+  color: #f4f9ff;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.65);
+}
+.visual-alert-pill.warn {
+  border-color: var(--coral);
+  border-left-color: var(--coral);
+  color: #ffd5dc;
+}
+.visual-alert-pill.gold {
+  border-color: var(--gold);
+  border-left-color: var(--gold);
+  color: #fff0b8;
+}
+.visual-alert-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 2490;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 4px rgba(255, 71, 94, 0.72), inset 0 0 36px rgba(255, 71, 94, 0.35);
+}
+.visual-alert-flash.gold {
+  box-shadow: inset 0 0 0 4px rgba(240, 194, 75, 0.7), inset 0 0 32px rgba(240, 194, 75, 0.28);
+}
+.visual-alert-flash.cyan {
+  box-shadow: inset 0 0 0 4px rgba(72, 229, 255, 0.7), inset 0 0 32px rgba(72, 229, 255, 0.28);
+}
 .unit-icon-canvas {
   width: 38px;
   height: 38px;

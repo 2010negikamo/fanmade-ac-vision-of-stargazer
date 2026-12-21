@@ -13,7 +13,7 @@
   const SETTINGS_KEY = 'ac_vos_settings_v1';
   const GALLERY_KEY = 'ac_vos_gallery_v1';
   const ACH_KEY = 'ac_vos_ach_v1';
-  const APP_VERSION = ACGame.VERSION || '3.3.2';
+  const APP_VERSION = ACGame.VERSION || '3.4.0';
   const UPDATE_RELEASES_URL = 'https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases';
   const UPDATE_GITHUB_API_URL = 'https://api.github.com/repos/2010negikamo/fanmade-ac-vision-of-stargazer/releases/latest';
   const UPDATE_VERSION_JSON_URL = 'https://2010negikamo.github.io/fanmade-ac-vision-of-stargazer/version.json';
@@ -51,7 +51,39 @@
     sfxVolume: 85,
     crtOverlay: true,
     screenShake: true,
-    fastEnemyTurn: false
+    fastEnemyTurn: false,
+    reducedMotion: false,
+    colorblindMode: false,
+    commsMode: 'danmaku',
+    confirmActions: true,
+    keyboardHints: true,
+    visualAlerts: true
+  };
+
+  let visualAlertFlashTimer = null;
+  ACGame.showVisualAlert = function (text, tone = 'cyan') {
+    if (ACGame.settings && ACGame.settings.visualAlerts === false) return;
+    const stack = document.getElementById('visual-alert-stack');
+    if (stack) {
+      while (stack.children.length >= 3) {
+        stack.removeChild(stack.firstChild);
+      }
+      const pill = document.createElement('div');
+      pill.className = `visual-alert-pill ${tone}`;
+      pill.textContent = text;
+      stack.appendChild(pill);
+      setTimeout(() => {
+        if (pill.parentNode) pill.parentNode.removeChild(pill);
+      }, 3200);
+    }
+    const flash = document.getElementById('visual-alert-flash');
+    if (flash && !(ACGame.settings && ACGame.settings.reducedMotion)) {
+      clearTimeout(visualAlertFlashTimer);
+      flash.className = `visual-alert-flash ${tone}`;
+      visualAlertFlashTimer = setTimeout(() => {
+        flash.classList.add('hidden');
+      }, 340);
+    }
   };
 
   function formatRubiconDate(dayOffset) {
@@ -522,6 +554,63 @@
         this.saveSettings();
         ACGame.audio.click();
       });
+      document.getElementById('set-reduced-motion-toggle').addEventListener('click', () => {
+        ACGame.settings.reducedMotion = !ACGame.settings.reducedMotion;
+        this.applySettings();
+        this.saveSettings();
+        ACGame.audio.click();
+      });
+      document.getElementById('set-colorblind-toggle').addEventListener('click', () => {
+        ACGame.settings.colorblindMode = !ACGame.settings.colorblindMode;
+        this.applySettings();
+        this.saveSettings();
+        ACGame.audio.click();
+      });
+      document.getElementById('set-comms-mode').addEventListener('change', (e) => {
+        ACGame.settings.commsMode = e.target.value || 'danmaku';
+        this.applySettings();
+        this.saveSettings();
+        ACGame.audio.click();
+      });
+      document.getElementById('set-confirm-actions-toggle').addEventListener('click', () => {
+        ACGame.settings.confirmActions = !ACGame.settings.confirmActions;
+        this.applySettings();
+        this.saveSettings();
+        ACGame.audio.click();
+      });
+      document.getElementById('set-kbd-hints-toggle').addEventListener('click', () => {
+        ACGame.settings.keyboardHints = !ACGame.settings.keyboardHints;
+        this.applySettings();
+        this.saveSettings();
+        ACGame.audio.click();
+      });
+      document.getElementById('set-visual-alerts-toggle').addEventListener('click', () => {
+        ACGame.settings.visualAlerts = !ACGame.settings.visualAlerts;
+        this.applySettings();
+        this.saveSettings();
+        ACGame.audio.click();
+        if (ACGame.settings.visualAlerts) {
+          ACGame.showVisualAlert('★ 視覚アラートガイド：ON（重要通知がここに表示されます）', 'cyan');
+        }
+      });
+
+      // Generic In-Game Confirm Modal buttons
+      this.pendingConfirmAction = null;
+      document.getElementById('btn-confirm-cancel').addEventListener('click', () => {
+        ACGame.audio.click();
+        this.closeConfirmModal();
+      });
+      document.getElementById('btn-confirm-ok').addEventListener('click', () => {
+        const fn = this.pendingConfirmAction;
+        this.closeConfirmModal();
+        if (fn) fn();
+      });
+      document.getElementById('modal-confirm').addEventListener('click', (e) => {
+        if (e.target.id === 'modal-confirm') {
+          ACGame.audio.click();
+          this.closeConfirmModal();
+        }
+      });
       document.getElementById('set-reset-defaults').addEventListener('click', () => {
         ACGame.settings = Object.assign({}, DEFAULT_SETTINGS);
         this.applySettings();
@@ -811,8 +900,11 @@
           this.combat.setActionMode(btn.dataset.mode);
         });
       });
-      document.getElementById('btn-end-turn').addEventListener('click', () => this.combat.endPlayerPhase());
-      document.getElementById('btn-combat-abort').addEventListener('click', () => this.combat.abortBattle());
+      document.getElementById('btn-undo-move').addEventListener('click', () => {
+        this.combat.undoLastMove();
+      });
+      document.getElementById('btn-end-turn').addEventListener('click', () => this.requestEndPlayerPhase());
+      document.getElementById('btn-combat-abort').addEventListener('click', () => this.requestAbortBattle());
       document.getElementById('btn-combat-fast').addEventListener('click', () => {
         ACGame.settings.fastEnemyTurn = !ACGame.settings.fastEnemyTurn;
         this.applySettings();
@@ -822,10 +914,26 @@
       document.getElementById('btn-skill-pa').addEventListener('click', () => this.combat.activatePulseArmor());
       document.getElementById('btn-skill-orc').addEventListener('click', () => this.combat.setActionMode('orc'));
 
-      // SPACE key pauses/resumes Strategy Clock; ESC closes optional modals; Combat Hotkeys (1-6, Tab, Q, R, E)
+      // SPACE key pauses/resumes Strategy Clock; ESC closes optional modals; Combat Full Keyboard Navigation
       window.addEventListener('keydown', (e) => {
         const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
-        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+        // In-Game Confirmation Modal keyboard handling (Enter = Confirm, Esc = Cancel)
+        const confirmModal = document.getElementById('modal-confirm');
+        if (confirmModal && !confirmModal.classList.contains('hidden')) {
+          if (e.code === 'Escape') {
+            e.preventDefault();
+            ACGame.audio.click();
+            this.closeConfirmModal();
+          } else if (e.code === 'Enter') {
+            e.preventDefault();
+            const fn = this.pendingConfirmAction;
+            this.closeConfirmModal();
+            if (fn) fn();
+          }
+          return;
+        }
 
         if (e.code === 'Escape') {
           const cutin = document.getElementById('combat-merc-cutin');
@@ -846,6 +954,23 @@
               return;
             }
           }
+          // In combat with no modal open: Esc cancels current action mode
+          if (
+            document.getElementById('screen-combat').classList.contains('active') &&
+            this.combat &&
+            this.combat.running &&
+            this.combat.phase === 'player' &&
+            !this.combat.busy &&
+            this.combat.actionMode
+          ) {
+            e.preventDefault();
+            this.combat.actionMode = null;
+            this.combat.reachableMap.clear();
+            this.combat.targetTiles.clear();
+            ACGame.audio.click();
+            this.renderCombatSidebar();
+            return;
+          }
         }
         if (e.code === 'Space' && document.getElementById('screen-strategy').classList.contains('active') && !this.isModalOpen()) {
           e.preventDefault();
@@ -862,7 +987,13 @@
           this.combat.phase === 'player' &&
           !this.combat.busy
         ) {
-          if (e.key === '1') { e.preventDefault(); this.combat.setActionMode('move'); }
+          if (e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); this.combat.moveKeyboardCursor(0, -1); }
+          else if (e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); this.combat.moveKeyboardCursor(0, 1); }
+          else if (e.code === 'ArrowLeft' || e.code === 'KeyA') { e.preventDefault(); this.combat.moveKeyboardCursor(-1, 0); }
+          else if (e.code === 'ArrowRight' || e.code === 'KeyD') { e.preventDefault(); this.combat.moveKeyboardCursor(1, 0); }
+          else if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); this.combat.confirmKeyboardCursor(); }
+          else if (e.code === 'KeyZ') { e.preventDefault(); this.combat.undoLastMove(); }
+          else if (e.key === '1') { e.preventDefault(); this.combat.setActionMode('move'); }
           else if (e.key === '2') { e.preventDefault(); this.combat.setActionMode('attack'); }
           else if (e.key === '3') { e.preventDefault(); this.combat.setActionMode('skill'); }
           else if (e.key === '4') { e.preventDefault(); this.combat.setActionMode('scan'); }
@@ -871,9 +1002,61 @@
           else if (e.code === 'Tab') { e.preventDefault(); this.combat.cycleNextReadyUnit(); }
           else if (e.code === 'KeyQ') { e.preventDefault(); this.combat.activatePulseArmor(); }
           else if (e.code === 'KeyR') { e.preventDefault(); this.combat.setActionMode('orc'); }
-          else if (e.code === 'KeyE') { e.preventDefault(); this.combat.endPlayerPhase(); }
+          else if (e.code === 'KeyE') { e.preventDefault(); this.requestEndPlayerPhase(); }
         }
       });
+    }
+
+    showConfirmModal(title, message, onConfirm, okLabel = '実行する [Enter]', okCls = 'danger') {
+      this.pendingConfirmAction = onConfirm;
+      document.getElementById('confirm-modal-title').textContent = title;
+      document.getElementById('confirm-modal-body').textContent = message;
+      const okBtn = document.getElementById('btn-confirm-ok');
+      okBtn.textContent = okLabel;
+      okBtn.className = `ac-btn mini ${okCls}`;
+      document.getElementById('modal-confirm').classList.remove('hidden');
+      ACGame.audio.click();
+      setTimeout(() => okBtn.focus(), 10);
+    }
+
+    closeConfirmModal() {
+      this.pendingConfirmAction = null;
+      const m = document.getElementById('modal-confirm');
+      if (m) m.classList.add('hidden');
+    }
+
+    requestEndPlayerPhase() {
+      if (!this.combat || !this.combat.running || this.combat.finished || this.combat.phase !== 'player' || this.combat.busy) return;
+      const needConfirm = !ACGame.settings || ACGame.settings.confirmActions !== false;
+      const unacted = this.combat.units.filter((u) => u.side === 'ally' && u.alive && !u.escaped && !u.acted && !u.staggered);
+      if (needConfirm && unacted.length > 0) {
+        const names = unacted.slice(0, 3).map((u) => u.name).join('、') + (unacted.length > 3 ? ` 他${unacted.length - 3}機` : '');
+        this.showConfirmModal(
+          'CONFIRM // ターン終了の確認',
+          `まだ行動していない味方機が ${unacted.length}機 残っています。\n（${names}）\n\nこのまま敵フェーズへ移行しますか？`,
+          () => this.combat.endPlayerPhase(),
+          'ターン終了する [Enter]',
+          'primary'
+        );
+        return;
+      }
+      this.combat.endPlayerPhase();
+    }
+
+    requestAbortBattle() {
+      if (!this.combat || !this.combat.running || this.combat.finished) return;
+      const needConfirm = !ACGame.settings || ACGame.settings.confirmActions !== false;
+      if (needConfirm) {
+        this.showConfirmModal(
+          'CONFIRM // 作戦中止（撤退）の確認',
+          '現在の作戦を中止して全機撤退しますか？\n（出撃済みの補給費・損傷修理費は精算され、本国評価が低下します）',
+          () => this.combat.abortBattle(),
+          '作戦中止・撤退する [Enter]',
+          'danger'
+        );
+        return;
+      }
+      this.combat.abortBattle();
     }
 
     loadSettings() {
@@ -882,7 +1065,12 @@
         const raw = localStorage.getItem(SETTINGS_KEY);
         if (raw) saved = JSON.parse(raw) || {};
       } catch (e) {}
+      const autoReduced =
+        saved.reducedMotion === undefined &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       ACGame.settings = Object.assign({}, DEFAULT_SETTINGS, saved);
+      if (autoReduced) ACGame.settings.reducedMotion = true;
       this.applySettings();
     }
 
@@ -900,7 +1088,16 @@
       ACGame.audio.setBgmVolume((st.bgmVolume !== undefined ? st.bgmVolume : 65) / 100);
       ACGame.audio.setSfxVolume((st.sfxVolume !== undefined ? st.sfxVolume : 85) / 100);
       const crt = document.getElementById('crt-overlay');
-      if (crt) crt.classList.toggle('hidden', st.crtOverlay === false);
+      if (crt) crt.classList.toggle('hidden', st.crtOverlay === false || !!st.reducedMotion);
+      document.body.classList.toggle('reduced-motion', !!st.reducedMotion);
+      document.body.classList.toggle('colorblind-mode', !!st.colorblindMode);
+      document.body.classList.toggle('hide-kbd-hints', st.keyboardHints === false);
+      if (this.combat && st.commsMode === 'off') {
+        this.combat.hideCommsToast();
+      } else if (st.commsMode !== 'subtitle') {
+        const subBox = document.getElementById('combat-comms-subtitle');
+        if (subBox) subBox.classList.add('hidden');
+      }
       const hudSfx = document.getElementById('btn-sound-toggle');
       if (hudSfx) hudSfx.textContent = st.sfxEnabled !== false ? 'SFX: ON' : 'SFX: OFF';
       const hudBgm = document.getElementById('btn-bgm-toggle');
@@ -949,6 +1146,13 @@
       setToggleBtn('set-sfx-toggle', st.sfxEnabled !== false);
       setToggleBtn('set-crt-toggle', st.crtOverlay !== false);
       setToggleBtn('set-shake-toggle', st.screenShake !== false);
+      setToggleBtn('set-reduced-motion-toggle', !!st.reducedMotion);
+      setToggleBtn('set-colorblind-toggle', !!st.colorblindMode);
+      setToggleBtn('set-confirm-actions-toggle', st.confirmActions !== false);
+      setToggleBtn('set-kbd-hints-toggle', st.keyboardHints !== false);
+      setToggleBtn('set-visual-alerts-toggle', st.visualAlerts !== false);
+      const commsSel = document.getElementById('set-comms-mode');
+      if (commsSel) commsSel.value = st.commsMode || 'danmaku';
 
       const isFs = !!document.fullscreenElement;
       const fsBtn = document.getElementById('set-fullscreen-btn');
@@ -1099,8 +1303,11 @@
     }
 
     isModalOpen() {
-      return ['modal-unit-detail', 'modal-custom-battle', 'modal-deploy', 'modal-event', 'modal-result', 'modal-manual', 'modal-garrison', 'modal-intro', 'modal-lore', 'modal-settings', 'modal-disclaimer', 'modal-assemble', 'modal-gallery'].some(
-        (id) => !document.getElementById(id).classList.contains('hidden')
+      return ['modal-confirm', 'modal-unit-detail', 'modal-custom-battle', 'modal-deploy', 'modal-event', 'modal-result', 'modal-manual', 'modal-garrison', 'modal-intro', 'modal-lore', 'modal-settings', 'modal-disclaimer', 'modal-assemble', 'modal-gallery'].some(
+        (id) => {
+          const el = document.getElementById(id);
+          return el && !el.classList.contains('hidden');
+        }
       );
     }
 
@@ -2907,16 +3114,29 @@
       if (!s || !s.diplomacy || !s.diplomacy[fk]) return;
       const entry = s.diplomacy[fk];
       if (entry.truceDays <= 0) return;
-      entry.truceDays = 0;
-      entry.rel = Math.max(-100, entry.rel - 50);
-      s.trust = Math.max(0, s.trust - 8);
-      s.hidden.ruthless += 1;
-      s.flags.surprise_faction = fk;
       const fName = (ACGame.FACTION_INFO[fk] || {}).name || fk;
-      ACGame.audio.alert();
-      this.addSitrep(`【外交・停戦破棄】${fName}との停戦協定を突如破棄し奇襲態勢へ！→ 結果：関係が急悪化し評価-8となったが、次の${fName}拠点攻略戦で敵戦力を15%弱体化できる！`, 'warn');
-      this.renderStrategyUI();
-      this.saveCampaign();
+      const execBreak = () => {
+        entry.truceDays = 0;
+        entry.rel = Math.max(-100, entry.rel - 50);
+        s.trust = Math.max(0, s.trust - 8);
+        s.hidden.ruthless += 1;
+        s.flags.surprise_faction = fk;
+        ACGame.audio.alert();
+        this.addSitrep(`【外交・停戦破棄】${fName}との停戦協定を突如破棄し奇襲態勢へ！→ 結果：関係が急悪化し評価-8となったが、次の${fName}拠点攻略戦で敵戦力を15%弱体化できる！`, 'warn');
+        this.renderStrategyUI();
+        this.saveCampaign();
+      };
+      if (!ACGame.settings || ACGame.settings.confirmActions !== false) {
+        this.showConfirmModal(
+          'CONFIRM // 停戦破棄の確認',
+          `${fName}との一時停戦協定を破棄して奇襲態勢に入りますか？\n（外交関係値 -50 / 本国評価 -8 のペナルティが発生します）`,
+          execBreak,
+          '停戦を破棄する [Enter]',
+          'danger'
+        );
+        return;
+      }
+      execBreak();
     }
 
     renderDiplomacyTab() {
@@ -3326,6 +3546,7 @@
       s.selectedNodeId = node.id;
       this.setGameSpeed(0);
       ACGame.audio.alert();
+      ACGame.showVisualAlert(`⚠ 緊急襲撃警報：「${node.name}」が${payload.attackerName}の強襲を受けています！`, 'warn');
       this.addSitrep(
         `【緊急襲撃警報】${payload.attackerName}が${this.getFactionNameJP()}支配拠点「${node.name}」へ強襲を開始！→ 結果：6日以内に迎撃しないと拠点を奪われます！`,
         'warn'
@@ -3843,6 +4064,7 @@
       this.unlockAchievement('faction_killer');
       this.setGameSpeed(0);
       ACGame.audio.victory();
+      ACGame.showVisualAlert(`⚑ 勢力壊滅：${lore.title}`, 'gold');
       this.addSitrep(`【勢力壊滅】${lore.title} → 結果：戦線制圧ボーナス +25,000 COAM・評価+8！以後の同勢力襲撃が完全消滅。`, 'gold');
 
       document.getElementById('event-kicker').textContent = '★ FACTION ELIMINATED // 勢力壊滅・戦線離脱';
@@ -4132,6 +4354,7 @@
       this.state.firedEvents[ev.id] = true;
       this.setGameSpeed(0); // Auto-pause on event!
       ACGame.audio.alert();
+      ACGame.showVisualAlert(`★ 通信受信：${ev.title}`, 'gold');
 
       document.getElementById('event-kicker').textContent = 'INCOMING TRANSMISSION // 通信受信';
       document.getElementById('event-date-tag').textContent = ev.dateText;
@@ -4660,6 +4883,8 @@
       setBtn('cmd-scan', isPlayer && !sel.acted && !sel.staggered, false);
       setBtn('cmd-guard', isPlayer && !sel.acted, false);
       setBtn('cmd-retreat', isPlayer && sel.x === 0, false);
+      const undoBtn = document.getElementById('btn-undo-move');
+      if (undoBtn) undoBtn.disabled = !c.canUndoMove();
 
       // Support Skills
       const paBtn = document.getElementById('btn-skill-pa');

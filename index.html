@@ -10,7 +10,7 @@
   <meta property="og:description" content="AC6非公式ファンメイド二次創作ストラテジーゲーム（非営利・無料・PC/スマホ対応）。全6勢力・9×9戦術バトル・オリジナルシンセBGM搭載。制作：葱鴨　草餅 (@Negi_kamo1020)" />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary" />
-  <title>ARMORED CORE: VISION OF STARGAZER // ver.3.3.2</title>
+  <title>ARMORED CORE: VISION OF STARGAZER // ver.3.4.0</title>
   <link rel="icon" href="assets/icon_v5.ico" sizes="any" />
   <link rel="icon" type="image/png" href="assets/icon.png?v=5" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -20,6 +20,8 @@
 </head>
 <body>
   <div id="crt-overlay" aria-hidden="true"></div>
+  <div id="visual-alert-stack" class="visual-alert-stack" role="status" aria-live="assertive"></div>
+  <div id="visual-alert-flash" class="visual-alert-flash hidden" aria-hidden="true"></div>
 
   <!-- ========== TITLE SCREEN ========== -->
   <section id="screen-title" class="screen active">
@@ -28,7 +30,7 @@
     </div>
     <div class="title-hud">
       <div class="title-top-bar">
-        <span id="game-version-top">ALLMIND // TACTICAL SIMULATION — ver.3.3.2</span>
+        <span id="game-version-top">ALLMIND // TACTICAL SIMULATION — ver.3.4.0</span>
         <span class="title-live-pill"><span class="live-dot"></span> RUBICON III ORBITAL UPLINK : ACTIVE</span>
       </div>
 
@@ -141,7 +143,7 @@
       </div>
 
       <div class="title-footer">
-        <span id="game-version-footer">ARMORED CORE: VISION OF STARGAZER // ver.3.3.2 // 9×9 GRID STRATEGY</span>
+        <span id="game-version-footer">ARMORED CORE: VISION OF STARGAZER // ver.3.4.0 // 9×9 GRID STRATEGY</span>
         <span>UNOFFICIAL FAN-MADE STRATEGY // CREATED BY 葱鴨　草餅 (@Negi_kamo1020)</span>
       </div>
     </div>
@@ -430,6 +432,7 @@
         <canvas id="combat-canvas" width="486" height="342"></canvas>
         <div id="combat-banner" class="combat-banner hidden"></div>
         <div id="combat-comms-layer" class="combat-comms-layer" aria-live="polite"></div>
+        <div id="combat-comms-subtitle" class="combat-comms-subtitle hidden" aria-live="polite"></div>
         <div id="combat-merc-cutin" class="merc-cutin hidden" title="クリックでスキップ">
           <div class="merc-cutin-inner">
             <div class="merc-cutin-kicker">⚠ ALLMIND COMBAT ALERT // INDEPENDENT MERCENARY DETECTED</div>
@@ -456,6 +459,15 @@
           <div class="bar-track boss-acs"><div id="boss-acs-fill" class="bar-fill gold"></div></div>
         </div>
         <div id="tile-info-bar" class="tile-info-bar">マスにカーソルを合わせると地形・遮蔽効果を確認できます</div>
+        <div id="combat-kbd-bar" class="combat-kbd-bar">
+          <span>[矢印/WASD] カーソル移動</span>
+          <span>[Enter/Space] 決定</span>
+          <span>[1-6] 行動</span>
+          <span>[Z] 移動戻す</span>
+          <span>[Tab] 次機体</span>
+          <span>[E] ターン終了</span>
+          <span>[Esc] 解除</span>
+        </div>
       </div>
 
       <aside class="ac-panel combat-sidebar">
@@ -476,6 +488,10 @@
           <button class="ac-btn cmd-btn" id="cmd-guard" data-mode="guard" disabled><span class="kbd-hint">[5]</span>防御待機</button>
           <button class="ac-btn cmd-btn danger" id="cmd-retreat" data-mode="retreat" disabled><span class="kbd-hint">[6]</span>撤退離脱</button>
         </div>
+
+        <button id="btn-undo-move" class="ac-btn mini gold-outline full" disabled title="攻撃・スキル使用前であれば直前の移動をやり直せます（ショートカット: Z）">
+          <span>↶ 移動をやり直す [UNDO MOVE]</span><span class="kbd-hint">[Z]</span>
+        </button>
 
         <button id="btn-end-turn" class="ac-btn primary hero-btn-side">▶ ターン終了 [E]</button>
 
@@ -1178,6 +1194,69 @@
         </div>
 
         <div class="settings-section">
+          <div class="sub-title">アクセシビリティ [ACCESSIBILITY]</div>
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-label">視覚負荷・点滅軽減モード（モーション軽減）</div>
+              <div class="setting-desc">CRT走査線・画面振動・強い点滅アニメを一括で穏やかにします（画面酔い・光過敏対策）。</div>
+            </div>
+            <div class="setting-control">
+              <button id="set-reduced-motion-toggle" class="ac-btn mini">OFF</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-label">色覚サポート（CUD高コントラスト＆マーク表示）</div>
+              <div class="setting-desc">赤緑色覚でも判別しやすい配色に切替え、マップ拠点の勢力略号・戦闘ユニットの形状マーク（▲/◆）や網掛けを追加表示します。</div>
+            </div>
+            <div class="setting-control">
+              <button id="set-colorblind-toggle" class="ac-btn mini">OFF</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-label">戦闘中通信の表示スタイル</div>
+              <div class="setting-desc">ニコニコ風の流れる弾幕・ゆっくり弾幕・流れない固定字幕・非表示から選べます（ログには常に記録されます）。</div>
+            </div>
+            <div class="setting-control">
+              <select id="set-comms-mode" class="ac-select" aria-label="戦闘中通信の表示スタイル">
+                <option value="danmaku">流れる弾幕（標準）</option>
+                <option value="danmaku_slow">流れる弾幕（ゆっくり）</option>
+                <option value="subtitle">固定字幕（流れない）</option>
+                <option value="off">非表示（ログのみ）</option>
+              </select>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-label">重要操作の誤操作防止確認</div>
+              <div class="setting-desc">作戦中止（撤退）・未行動機が残るターン終了・停戦破棄の直前に確認ダイアログを表示します。</div>
+            </div>
+            <div class="setting-control">
+              <button id="set-confirm-actions-toggle" class="ac-btn mini cyan-outline">ON</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-label">キーボード操作ガイド表示</div>
+              <div class="setting-desc">戦闘画面下部に矢印／WASD・Enter・Z（移動戻す）などの操作ガイドを表示します（PC向け）。</div>
+            </div>
+            <div class="setting-control">
+              <button id="set-kbd-hints-toggle" class="ac-btn mini cyan-outline">ON</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-label">無音プレイ向け・重要アラートの視覚ガイド</div>
+              <div class="setting-desc">敵襲撃・スタッガー・ボス必殺予告・増援到着などの重要SEに合わせて、画面上部へ視覚通知バッジを表示します。</div>
+            </div>
+            <div class="setting-control">
+              <button id="set-visual-alerts-toggle" class="ac-btn mini cyan-outline">ON</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-section">
           <div class="sub-title">セーブデータ共有・移行 [EXPORT / IMPORT — アプリ版⇔Web版対応]</div>
           <div class="save-transfer-box">
             <div class="setting-desc" style="margin-bottom:8px;">
@@ -1207,7 +1286,7 @@
           <div class="sub-title">アップデート確認 [UPDATE CHECKER — GitHub Releases連携]</div>
           <div class="setting-row">
             <div class="setting-info">
-              <div class="setting-label">現在のバージョン：<span id="set-current-version" class="gold">ver.3.3.2</span></div>
+              <div class="setting-label">現在のバージョン：<span id="set-current-version" class="gold">ver.3.4.0</span></div>
               <div id="set-update-status" class="setting-desc">起動時にアプリ版は自動で最新版をチェックします（オフライン時はスキップ）。</div>
             </div>
             <div class="setting-control" style="gap:6px;flex-wrap:wrap;justify-content:flex-end;">
@@ -1233,6 +1312,23 @@
       </div>
       <div class="modal-footer">
         <span class="muted-note">※設定は自動保存され、次回起動時にも引き継がれます。</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== GENERIC IN-GAME CONFIRM MODAL (ACCESSIBILITY / MISCLICK GUARD) ========== -->
+  <div id="modal-confirm" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+    <div class="ac-modal confirm-modal">
+      <div class="modal-header">
+        <span id="confirm-modal-title">CONFIRMATION // 操作確認</span>
+        <span class="badge gold">GUARD</span>
+      </div>
+      <div class="modal-body">
+        <div id="confirm-modal-body" class="confirm-modal-body">この操作を実行しますか？</div>
+      </div>
+      <div class="modal-footer" style="justify-content:flex-end;gap:8px;">
+        <button id="btn-confirm-cancel" class="ac-btn mini">キャンセル [Esc]</button>
+        <button id="btn-confirm-ok" class="ac-btn mini danger">実行する [Enter]</button>
       </div>
     </div>
   </div>

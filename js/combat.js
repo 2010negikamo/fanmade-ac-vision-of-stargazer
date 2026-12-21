@@ -54,6 +54,9 @@
       this.reachableMap = new Map(); // "x,y" -> cost
       this.targetTiles = new Set();  // "x,y"
       this.hoverTile = null;
+      this.kbCursor = null;
+      this.lastMoveUndo = null;
+      this.subtitleTimer = null;
 
       this.paCooldown = 0;
       this.orcCooldown = 0;
@@ -165,6 +168,8 @@
       this.terrainKey = missionConfig.terrain || 'grid';
       this.selectedUnitId = null;
       this.actionMode = null;
+      this.lastMoveUndo = null;
+      this.kbCursor = null;
       this.reachableMap.clear();
       this.targetTiles.clear();
       this.effects = [];
@@ -303,6 +308,7 @@
       this.pushFeed(`作戦開始: ${missionConfig.title}`);
       if (this.isRaidDefense && defSpecCount > 0) {
         this.pushFeed(`🛡 陣地防衛展開：防衛特化ユニット（${defSpecCount}機）が重防壁(PA+200)＆防御+10を展開！`);
+        if (ACGame.showVisualAlert) ACGame.showVisualAlert(`🛡 陣地防衛展開：防衛特化機(${defSpecCount}機) PA+200＆防御+10！`, 'cyan');
       }
       if (this.hqSupportCount > 0) {
         this.pushFeed(`警告：敵本拠点防衛網が稼働中！残存拠点（${this.hqSupportNames.slice(0, 3).join('・')}）から増援部隊が投入されます！`);
@@ -494,11 +500,32 @@
 
     showCommsToast(speaker, text) {
       this.pushFeed(`通信[${speaker}] ${text}`);
+      const mode = (ACGame.settings && ACGame.settings.commsMode) || 'danmaku';
+      if (mode === 'off') return;
+
+      const isBossVoice = /ナインボール|セラフ|オールマインド|スネイル|エア|SOL|ブランチ/.test(String(speaker || ''));
+
+      if (mode === 'subtitle') {
+        const subBox = document.getElementById('combat-comms-subtitle');
+        if (!subBox) return;
+        clearTimeout(this.subtitleTimer);
+        subBox.className = `combat-comms-subtitle ${isBossVoice ? 'boss' : ''}`;
+        subBox.innerHTML = '';
+        const spEl = document.createElement('span');
+        spEl.className = 'combat-comms-subtitle-speaker';
+        spEl.textContent = `【${speaker}】`;
+        subBox.appendChild(spEl);
+        subBox.appendChild(document.createTextNode(text));
+        this.subtitleTimer = setTimeout(() => {
+          subBox.classList.add('hidden');
+        }, 4800);
+        return;
+      }
+
       const layer = document.getElementById('combat-comms-layer');
       if (!layer) return;
 
       const el = document.createElement('div');
-      const isBossVoice = /ナインボール|セラフ|オールマインド|スネイル|エア|SOL|ブランチ/.test(String(speaker || ''));
       el.className = `comms-danmaku ${isBossVoice ? 'boss' : ''}`;
 
       const spEl = document.createElement('span');
@@ -521,8 +548,9 @@
       layer.appendChild(el);
       const layerW = Math.max(300, layer.clientWidth || 560);
       const itemW = Math.max(180, el.offsetWidth || 320);
-      const speedPxPerSec = isMobile ? 96 : 128;
-      const durSec = Math.max(5.5, Math.min(12.5, (layerW + itemW + 48) / speedPxPerSec));
+      const baseSpeed = isMobile ? 96 : 128;
+      const speedPxPerSec = mode === 'danmaku_slow' ? baseSpeed * 0.58 : baseSpeed;
+      const durSec = Math.max(5.5, Math.min(20, (layerW + itemW + 48) / speedPxPerSec));
 
       el.style.setProperty('--cx-start', `${layerW + 16}px`);
       el.style.setProperty('--cx-end', `${-(itemW + 32)}px`);
@@ -538,6 +566,10 @@
     hideCommsToast() {
       const layer = document.getElementById('combat-comms-layer');
       if (layer) layer.innerHTML = '';
+      clearTimeout(this.subtitleTimer);
+      this.subtitleTimer = null;
+      const subBox = document.getElementById('combat-comms-subtitle');
+      if (subBox) subBox.classList.add('hidden');
     }
 
     checkRivalBanter(u1, u2) {
@@ -762,6 +794,7 @@
       const u = this.units.find((x) => x.uid === uid && x.side === 'ally' && x.alive && !x.escaped);
       if (!u) return;
       this.selectedUnitId = u.uid;
+      this.kbCursor = { x: u.x, y: u.y };
       this.actionMode = null;
       this.reachableMap.clear();
       this.targetTiles.clear();
@@ -769,6 +802,64 @@
       if (!u.moved) this.setActionMode('move');
       else if (!u.acted) this.setActionMode('attack');
       else this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
+    }
+
+    canUndoMove() {
+      if (!this.running || this.finished || this.phase !== 'player' || this.busy || !this.lastMoveUndo) return false;
+      const rec = this.lastMoveUndo;
+      const u = this.units.find((x) => x.uid === rec.uid && x.side === 'ally' && x.alive && !x.escaped);
+      if (!u || !u.moved || u.acted || u.staggered) return false;
+      const occ = this.getUnitAt(rec.fromX, rec.fromY);
+      return !occ || occ.uid === u.uid;
+    }
+
+    undoLastMove() {
+      if (!this.canUndoMove()) return false;
+      const rec = this.lastMoveUndo;
+      const u = this.units.find((x) => x.uid === rec.uid && x.side === 'ally' && x.alive && !x.escaped);
+      if (!u) return false;
+      // Ensure original tile isn't occupied by someone else
+      const occ = this.getUnitAt(rec.fromX, rec.fromY);
+      if (occ && occ.uid !== u.uid) return false;
+      u.x = rec.fromX;
+      u.y = rec.fromY;
+      u.facingLeft = rec.facingLeft;
+      u.moved = false;
+      this.lastMoveUndo = null;
+      this.selectedUnitId = u.uid;
+      this.kbCursor = { x: u.x, y: u.y };
+      this.hoverTile = { x: u.x, y: u.y };
+      this.recomputeVision();
+      this.addFloatText(u.x, u.y, 'UNDO', '#ffe28a');
+      this.pushFeed(`移動やり直し：${u.name} を元の位置へ戻しました。`);
+      ACGame.audio.click();
+      this.setActionMode('move');
+      this.updateTileInfoBar();
+      return true;
+    }
+
+    moveKeyboardCursor(dx, dy) {
+      if (!this.running || this.finished || this.phase !== 'player' || this.busy) return;
+      if (!this.kbCursor) {
+        const sel = this.getSelectedUnit();
+        this.kbCursor = sel ? { x: sel.x, y: sel.y } : { x: 0, y: 4 };
+      }
+      this.kbCursor = {
+        x: Math.max(0, Math.min(GRID_N - 1, this.kbCursor.x + dx)),
+        y: Math.max(0, Math.min(GRID_N - 1, this.kbCursor.y + dy))
+      };
+      this.hoverTile = { x: this.kbCursor.x, y: this.kbCursor.y };
+      this.updateTileInfoBar();
+    }
+
+    confirmKeyboardCursor() {
+      if (!this.running || this.finished || this.phase !== 'player' || this.busy) return;
+      if (!this.kbCursor) {
+        const sel = this.getSelectedUnit();
+        if (!sel) return;
+        this.kbCursor = { x: sel.x, y: sel.y };
+      }
+      this.handleTileClick(this.kbCursor.x, this.kbCursor.y);
     }
 
     cycleNextReadyUnit() {
@@ -825,6 +916,7 @@
         return;
       } else if (mode === 'guard') {
         if (u.acted) return;
+        this.lastMoveUndo = null;
         u.guarding = true;
         u.acted = true;
         u.moved = true;
@@ -840,6 +932,7 @@
           ACGame.audio.alert();
           return;
         }
+        this.lastMoveUndo = null;
         u.escaped = true;
         this.addFloatText(u.x, u.y, 'EXTRACTED', '#48e5ff');
         this.pushFeed(`${u.name} が戦線から無事離脱（機体温存）。`);
@@ -868,10 +961,12 @@
       if (this.actionMode === 'move' && this.reachableMap.has(key)) {
         const u = this.getSelectedUnit();
         if (u) {
+          this.lastMoveUndo = { uid: u.uid, fromX: u.x, fromY: u.y, facingLeft: u.facingLeft };
           u.facingLeft = tx < u.x;
           u.x = tx;
           u.y = ty;
           u.moved = true;
+          this.kbCursor = { x: tx, y: ty };
           this.recomputeVision();
           ACGame.audio.click();
           this.actionMode = null;
@@ -1013,6 +1108,7 @@
       }
 
       attacker.facingLeft = tx < attacker.x;
+      this.lastMoveUndo = null;
       this.ammoExpense += isSkill ? 2800 : 1200;
 
       if (sk && sk.type === 'aoe_self_shield') {
@@ -1061,6 +1157,7 @@
     }
 
     executeScan(u) {
+      this.lastMoveUndo = null;
       let found = 0;
       this.units.forEach((e) => {
         if (e.side === 'enemy' && e.alive && Math.abs(e.x - u.x) + Math.abs(e.y - u.y) <= 4) {
@@ -1078,6 +1175,7 @@
     }
 
     executeScanSkill(u) {
+      this.lastMoveUndo = null;
       this.units.forEach((e) => {
         if (e.side === 'enemy' && e.alive && Math.abs(e.x - u.x) + Math.abs(e.y - u.y) <= 5) {
           e.scanned = true;
@@ -1096,6 +1194,7 @@
 
     activatePulseArmor() {
       if (this.phase !== 'player' || this.busy || this.paCooldown > 0) return;
+      this.lastMoveUndo = null;
       if (this.playerFaction === 'allmind') {
         // ALLMIND System Integration Hack: Reveal all stealth, +65 ACS & 140 cyber dmg to all enemies, +160 PA & +25% ATK 2T to all allies!
         this.allmindBuffTurns = 2;
@@ -1232,6 +1331,7 @@
 
     executeOveredRailCannon(tx, ty) {
       if (!this.orcUnlocked || !this.isIceWormBattle) return;
+      this.lastMoveUndo = null;
       this.orcCooldown = 3;
       this.ammoExpense += 6500;
       this.actionMode = null;
@@ -1310,6 +1410,9 @@
             unit.staggered = true;
             this.addFloatText(unit.x, unit.y, 'ACS OVERLOAD!', '#f0c24b');
             this.pushFeed(`${unit.name} がACSオーバーロード（次ターン行動不能・被ダメ増）！`);
+            if (ACGame.showVisualAlert) {
+              ACGame.showVisualAlert(`⚡ スタッガー発生：${unit.name}`, unit.side === 'enemy' ? 'gold' : 'warn');
+            }
             if (this.activeTelegraph && this.activeTelegraph.bossUid === unit.uid) {
               this.activeTelegraph = null;
               this.pushFeed(`阻止成功！スタッガーにより ${unit.name} の予告チャージ攻撃を中断させた！`);
@@ -1392,6 +1495,7 @@
       if (!this.running || this.finished || this.phase !== 'player' || this.busy) return;
       clearTimeout(this.autoEndTimer);
       this.autoEndTimer = null;
+      this.lastMoveUndo = null;
       this.phase = 'enemy';
       this.busy = true;
       this.actionMode = null;
@@ -1692,6 +1796,7 @@
             if (spawnedUnits.length > 0) {
               specialBannerShown = true;
               this.pushFeed(`⚠ 緊急事態：第三勢力「ブランチ」（${spawnedUnits.map((u) => u.name).join('・')}）が戦場へ突如乱入！（撃破で高額報奨金！）`);
+              if (ACGame.showVisualAlert) ACGame.showVisualAlert('⚠ 第三勢力「ブランチ」が戦場へ乱入！', 'warn');
               this.showMercCutin(spawnedUnits[0], 'S', true);
               this.showCommsToast('ブランチ・オペレーター', '「……戦況が面白いことになっていますね。レイヴンの翼、ここでお相手願います」');
             }
@@ -1760,6 +1865,7 @@
               specialBannerShown = true;
               this.showBanner(`HQ REINFORCEMENT // ${srcBase}より${fName}増援到着！`, 2.2);
               this.pushFeed(`⚠ 本拠点増援：残存拠点「${srcBase}」から${fName}の救援部隊（${spawnedNames.join('・')}）が到着！`);
+              if (ACGame.showVisualAlert) ACGame.showVisualAlert(`⚠ 敵本拠点増援：${srcBase}より救援部隊が到着！`, 'warn');
               ACGame.audio.alert();
             }
           }
@@ -1860,6 +1966,7 @@
                 label
               };
               this.pushFeed(`⚠ 着弾予告：${livingBoss.name} が【${label}】をチャージ開始！赤枠から退避するかスタッガーで阻止せよ！`);
+              if (ACGame.showVisualAlert) ACGame.showVisualAlert(`⚠ ボス必殺予告：${livingBoss.name}【${label}】！`, 'warn');
             }
           }
         }
@@ -2042,7 +2149,7 @@
       ctx.imageSmoothingEnabled = false;
       ctx.save();
 
-      if (this.shakeTimer > 0 && (!ACGame.settings || ACGame.settings.screenShake !== false)) {
+      if (this.shakeTimer > 0 && !(ACGame.settings && (ACGame.settings.screenShake === false || ACGame.settings.reducedMotion))) {
         const mag = Math.min(6, Math.ceil(this.shakeTimer * 0.35));
         ctx.translate(Math.round((Math.random() - 0.5) * mag), Math.round((Math.random() - 0.5) * mag));
       }
@@ -2109,7 +2216,8 @@
             ctx.fillRect(px + 16, py + 22, 12, 2);
           } else if (ch === 'V') {
             // Coral Vent (Hazard + ATK)
-            const pulse = 0.2 + 0.16 * Math.sin(this.tick * 0.1 + x + y);
+            const rm = !!(ACGame.settings && ACGame.settings.reducedMotion);
+            const pulse = rm ? 0.28 : (0.2 + 0.16 * Math.sin(this.tick * 0.1 + x + y));
             ctx.fillStyle = `rgba(255, 45, 75, ${pulse})`;
             ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
             ctx.fillStyle = '#ff475e';
@@ -2122,33 +2230,53 @@
           ctx.strokeStyle = 'rgba(164, 194, 244, 0.14)';
           ctx.strokeRect(px + 0.5, py + 0.5, TILE_SIZE - 1, TILE_SIZE - 1);
 
-          // Highlights for Move / Attack / Skill / ORC
+          // Highlights for Move / Attack / Skill / ORC (with CUD Colorblind patterns!)
           const key = `${x},${y}`;
+          const cbMode = !!(ACGame.settings && ACGame.settings.colorblindMode);
           if (this.reachableMap.has(key)) {
-            ctx.fillStyle = 'rgba(72, 229, 255, 0.24)';
+            ctx.fillStyle = cbMode ? 'rgba(56, 182, 255, 0.28)' : 'rgba(72, 229, 255, 0.24)';
             ctx.fillRect(px + 1, py + 1, TILE_SIZE - 2, TILE_SIZE - 2);
-            ctx.strokeStyle = '#48e5ff';
+            ctx.strokeStyle = cbMode ? '#56ccff' : '#48e5ff';
             ctx.strokeRect(px + 1.5, py + 1.5, TILE_SIZE - 3, TILE_SIZE - 3);
+            if (cbMode) {
+              ctx.fillStyle = '#bceeff';
+              ctx.fillRect(px + 3, py + 3, 4, 2);
+              ctx.fillRect(px + 3, py + 3, 2, 4);
+              ctx.fillRect(px + TILE_SIZE - 7, py + TILE_SIZE - 5, 4, 2);
+            }
           }
           if (this.targetTiles.has(key)) {
             const isOrc = this.actionMode === 'orc';
-            ctx.fillStyle = isOrc ? 'rgba(240, 194, 75, 0.16)' : 'rgba(255, 71, 94, 0.24)';
+            ctx.fillStyle = isOrc
+              ? 'rgba(240, 194, 75, 0.16)'
+              : cbMode
+                ? 'rgba(255, 153, 0, 0.28)'
+                : 'rgba(255, 71, 94, 0.24)';
             ctx.fillRect(px + 1, py + 1, TILE_SIZE - 2, TILE_SIZE - 2);
-            ctx.strokeStyle = isOrc ? '#f0c24b' : '#ff475e';
+            ctx.strokeStyle = isOrc ? '#f0c24b' : (cbMode ? '#ffaa22' : '#ff475e');
             ctx.strokeRect(px + 1.5, py + 1.5, TILE_SIZE - 3, TILE_SIZE - 3);
+            if (cbMode && !isOrc) {
+              ctx.strokeStyle = 'rgba(255, 220, 140, 0.5)';
+              ctx.beginPath();
+              ctx.moveTo(px + 4, py + TILE_SIZE - 4);
+              ctx.lineTo(px + TILE_SIZE - 4, py + 4);
+              ctx.stroke();
+            }
           }
         }
       }
 
-      // 1b. Draw Boss Telegraph Danger Zones ONCE per frame (Pulsing Crimson Warning Overlay!)
+      // 1b. Draw Boss Telegraph Danger Zones ONCE per frame
       if (this.activeTelegraph) {
-        const pulse = 0.24 + 0.16 * Math.sin(this.tick * 0.22);
+        const rm = !!(ACGame.settings && ACGame.settings.reducedMotion);
+        const cbMode = !!(ACGame.settings && ACGame.settings.colorblindMode);
+        const pulse = rm ? 0.32 : (0.24 + 0.16 * Math.sin(this.tick * 0.22));
         this.activeTelegraph.tiles.forEach((pt) => {
           const tpx = BOARD_X + pt.x * TILE_SIZE;
           const tpy = BOARD_Y + pt.y * TILE_SIZE;
-          ctx.fillStyle = `rgba(255, 45, 75, ${pulse})`;
+          ctx.fillStyle = cbMode ? `rgba(255, 153, 0, ${pulse})` : `rgba(255, 45, 75, ${pulse})`;
           ctx.fillRect(tpx + 1, tpy + 1, TILE_SIZE - 2, TILE_SIZE - 2);
-          ctx.strokeStyle = '#ff475e';
+          ctx.strokeStyle = cbMode ? '#ffaa22' : '#ff475e';
           ctx.lineWidth = 2;
           ctx.strokeRect(tpx + 2, tpy + 2, TILE_SIZE - 4, TILE_SIZE - 4);
           ctx.lineWidth = 1;
@@ -2254,14 +2382,23 @@
           ctx.fillRect(plateX, Math.round(u.drawY - 10), 3, 20);
         }
 
-        // AP bar
+        // AP bar (+ Colorblind CUD high-contrast colors & shape markers!)
+        const cbMode = !!(ACGame.settings && ACGame.settings.colorblindMode);
         const bw = 28;
         const bx = Math.round(u.drawX - bw / 2);
         const by = Math.round(u.drawY - 16);
         ctx.fillStyle = '#090c14';
         ctx.fillRect(bx - 1, by - 1, bw + 2, 4);
-        ctx.fillStyle = u.side === 'ally' ? (u.isIrregular ? '#ff5c70' : '#48e5ff') : '#ff475e';
+        ctx.fillStyle = u.side === 'ally'
+          ? (cbMode ? '#42d4ff' : (u.isIrregular ? '#ff5c70' : '#48e5ff'))
+          : (cbMode ? '#ff9900' : '#ff475e');
         ctx.fillRect(bx, by, Math.max(1, Math.round((u.ap / u.maxAp) * bw)), 2);
+
+        if (cbMode) {
+          ctx.fillStyle = u.side === 'ally' ? '#70e4ff' : '#ffb84d';
+          ctx.font = 'bold 8px monospace';
+          ctx.fillText(u.side === 'ally' ? '▲' : '◆', bx - 7, by + 3);
+        }
 
         if (u.staggered) {
           ctx.fillStyle = '#f0c24b';

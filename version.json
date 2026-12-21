@@ -1,5 +1,5 @@
 {
-  "version": "3.3.2",
+  "version": "3.4.0",
   "url": "https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases",
-  "notes": "マップラベル重なり解消・弱小勢力/ブランチ保護・旧セーブ移行重複修正・生産フィルター初期化＆機体名視認性改善"
+  "notes": "アクセシビリティ大型アップデート（モーション軽減・色覚サポート・通信スタイル4種・移動やり直しUNDO＆誤操作確認・キーボード完全操作・視覚アラート）"
 }
