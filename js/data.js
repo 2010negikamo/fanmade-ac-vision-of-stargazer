@@ -7,7 +7,7 @@
 (function () {
   const ACGame = (window.ACGame = window.ACGame || {});
 
-  ACGame.VERSION = '3.7.1';
+  ACGame.VERSION = '3.8.0';
 
   ACGame.FACTION_INFO = {
     arquebus: { name: 'アーキバス', color: '#48e5ff', accent: '#f0c24b' },
@@ -5140,5 +5140,225 @@
       title: '静寂の星 — 調律された空',
       text: 'ルビコン3全土の戦火を鎮め、一機の犠牲すら出さず軌道最終決戦を制したあなたの元へ、Cパルス変異波形「エア」と、第三勢力「ブランチ」のオペレーターから秘匿回線が繋がった。\n\nブランチが星外から持ち込んだ未公開の旧技研ログと、プラント中枢の記録が重なったとき、かつてナガイ教授が「アイビスの火」直前に断念した未完の理論——コーラルの指数増殖を抑え込む『恒常律動（ハーモニック調律）』の道筋が浮かび上がる。\n\n唯一の変異波形であるエアは、自らを律動の核としてバスキュラープラントを「吸い上げ装置」ではなく「循環調律炉」として再起動。戦火の途絶えた静かな軌道上で、コーラル自身の性質を「無制限に増殖し臨界破綻を起こす資源」から「ルビコンの大気と地殻のあいだを穏やかに循環する非臨界の定常体」へと変質させた。\n\nやがて高出力の燃料反応を失ったルビコン星系から星外企業群は採算性を失って撤退し、惑星封鎖機構も「臨界異常の消失」を判定して封鎖を解除。オーバーシアーが恐れた宇宙規模の破綻そのものが根源から消え去ったことで星を焼く理由はなくなり、無制限の増殖と臨界現象を前提としていたオールマインドの「コーラルリリース」計画も、発動条件そのものを永久に失って静かに頓挫した。\n\n公式戦史からあなたの名は消え、誰もその調律の夜を知らない。だが、二度と燃え上がることのない淡い星明かりと穏やかなコーラルの巡る夜空を、一羽の鴉と名もなき観測者だけが静かに見上げていた——。'
     }
+  };
+
+  // ========== BATTLEFIELD ENVIRONMENTAL EFFECTS (ver.3.8.0) ==========
+  ACGame.BATTLE_ENVIRONMENTS = {
+    grid: {
+      key: 'grid',
+      icon: '⚙',
+      tag: '工業区画',
+      name: '軌道工業グリッド',
+      color: '#48e5ff',
+      coverBonusAdd: 0.05,
+      summary: '遮蔽防御+5%',
+      desc: '鉄骨と配管が入り組む標準的な工業区画。遮蔽物の防御効果がさらに+5%強化される。'
+    },
+    dam: {
+      key: 'dam',
+      icon: '🌊',
+      tag: '高圧堤体',
+      name: '高圧ダム堤体',
+      color: '#5cc8ff',
+      highAtkAdd: 0.08,
+      roleDefBonus: { defense: 0.06 },
+      summary: '高所火力+8% / 防衛機被ダメ-6%',
+      desc: '高低差の激しいコンクリート堤防。高所からの射撃火力が+8%増し、防衛ロール機は被ダメ-6%軽減。'
+    },
+    wall: {
+      key: 'wall',
+      icon: '🧱',
+      tag: '重防壁',
+      name: '巨大要塞壁',
+      color: '#e5a45c',
+      highAtkAdd: 0.08,
+      coverBonusAdd: 0.05,
+      roleDefBonus: { defense: 0.08 },
+      summary: '高所+8% / 遮蔽+5% / 防衛機被ダメ-8%',
+      desc: '重厚な多層要塞陣地。高所射撃+8%・遮蔽防御+5%、さらに防衛ロール機の被ダメが-8%軽減される。'
+    },
+    underground: {
+      key: 'underground',
+      icon: '🕳',
+      tag: '地下閉所',
+      name: '地下深度空間',
+      color: '#a78bfa',
+      closeAtkBonus: 0.10,
+      longAtkPenalty: 0.08,
+      coverBonusAdd: 0.05,
+      summary: '近距離(1-2)+10% / 遠距離(4+)-8% / 遮蔽+5%',
+      desc: '支柱と暗闇に阻まれた閉鎖空間。近距離(距離1〜2)火力+10%、遠距離(距離4以上)火力-8%、遮蔽防御+5%。'
+    },
+    watchpoint: {
+      key: 'watchpoint',
+      icon: '◈',
+      tag: '高濃度C反応',
+      name: 'コーラル観測点',
+      color: '#ff475e',
+      acsMult: 1.15,
+      skillAtkBonus: 0.08,
+      summary: 'ACS衝撃+15% / スキル威力+8%',
+      desc: '高濃度のコーラル粒子が滞留する観測施設。全攻撃のACS衝撃+15%、固有スキル威力+8%。'
+    },
+    ocean: {
+      key: 'ocean',
+      icon: '🌪',
+      tag: '暴風洋上',
+      name: '洋上暴風帯',
+      color: '#48e5ff',
+      longAtkPenalty: 0.06,
+      roleAtkBonus: { assault: 0.10 },
+      summary: '強襲機火力+10% / 遠距離(4+)-6%',
+      desc: '猛烈な海風と水煙が視界を奪う洋上戦域。遠距離(距離4以上)火力-6%、機動力に優れる強襲ロール機は火力+10%。'
+    },
+    ice: {
+      key: 'ice',
+      icon: '❄',
+      tag: '極寒吹雪',
+      name: '極寒氷原・吹雪',
+      color: '#7dd3fc',
+      longAtkPenalty: 0.08,
+      acsMult: 1.12,
+      roleAtkBonus: { assault: 0.08 },
+      summary: '強襲+8% / 衝撃+12% / 遠距離(4+)-8%',
+      desc: '視界を奪う猛吹雪と極低温。遠距離(距離4以上)火力-8%、冷却効率によりACS衝撃+12%、強襲ロール火力+8%。'
+    },
+    coral_city: {
+      key: 'coral_city',
+      icon: '✦',
+      tag: 'コーラル励起',
+      name: 'コーラル都市跡',
+      color: '#ff475e',
+      acsMult: 1.15,
+      roleAtkBonus: { support: 0.08 },
+      evenTurnCdBoost: true,
+      summary: '衝撃+15% / 支援+8% / 偶数Tスキル加速',
+      desc: '旧技研のコーラル粒子が共鳴する廃都。ACS衝撃+15%、支援ロール火力+8%、偶数ターン開始時に味方スキルCDが追加-1加速。'
+    },
+    final_plant: {
+      key: 'final_plant',
+      icon: '☄',
+      tag: '軌道炉心',
+      name: '軌道バスキュラープラント',
+      color: '#ff66aa',
+      skillAtkBonus: 0.10,
+      acsMult: 1.15,
+      evenTurnCdBoost: true,
+      summary: 'スキル+10% / 衝撃+15% / 偶数Tスキル加速',
+      desc: '超高密度コーラルが渦巻く軌道決戦宙域。スキル威力+10%、ACS衝撃+15%、偶数ターン開始時に味方スキルCDが追加-1加速。'
+    },
+    desert: {
+      key: 'desert',
+      icon: '🏜',
+      tag: '砂塵嵐',
+      name: '汚染砂漠・砂嵐',
+      color: '#f0c24b',
+      coverBonusAdd: 0.08,
+      longAtkPenalty: 0.07,
+      roleAtkBonus: { versatile: 0.08 },
+      summary: '遮蔽+8% / 万能+8% / 遠距離(4+)-7%',
+      desc: '汚染された砂塵が舞う荒野。遮蔽防御+8%、遠距離(距離4以上)火力-7%、適応力の高い万能ロール機は火力+8%。'
+    },
+    city: {
+      key: 'city',
+      icon: '🏙',
+      tag: '市街廃墟',
+      name: '戦災市街地',
+      color: '#94b8d6',
+      coverBonusAdd: 0.08,
+      closeAtkBonus: 0.08,
+      summary: '遮蔽+8% / 近距離(1-2)+8%',
+      desc: '崩れたビル群が遮蔽を生む市街戦エリア。遮蔽防御+8%、近距離(距離1〜2)火力+8%。'
+    },
+    mine: {
+      key: 'mine',
+      icon: '⛏',
+      tag: '岩盤坑道',
+      name: '採掘坑道・岩盤区',
+      color: '#cbd5e1',
+      closeAtkBonus: 0.10,
+      roleDefBonus: { defense: 0.06 },
+      summary: '近距離(1-2)+10% / 防衛機被ダメ-6%',
+      desc: '堅固な岩盤と狭い採掘路が続く戦場。近距離(距離1〜2)火力+10%、防衛ロール機の被ダメ-6%。'
+    },
+    fuel: {
+      key: 'fuel',
+      icon: '🔥',
+      tag: '可燃ガス帯',
+      name: '可燃性燃料基地',
+      color: '#ff7b3b',
+      skillAtkBonus: 0.10,
+      staggerExtraMult: 0.15,
+      summary: 'スキル+10% / スタッガー追撃×2.0',
+      desc: '揮発性燃料ガスが充満する危険地帯。固有スキル威力+10%、スタッガー状態の機体への追撃倍率が×2.00へ上昇。'
+    },
+    orbit: {
+      key: 'orbit',
+      icon: '🛰',
+      tag: '軌道低重力',
+      name: 'LOC軌道ステーション',
+      color: '#67e8f9',
+      acsMult: 1.10,
+      roleAtkBonus: { support: 0.08, assault: 0.06 },
+      summary: '支援+8% / 強襲+6% / 衝撃+10%',
+      desc: '低重力・高真空の衛星軌道ステーション。光学・長距離兵装の減衰がなく支援機火力+8%、強襲機+6%、ACS衝撃+10%。'
+    }
+  };
+
+  ACGame.getBattleEnvironment = function (terrainKey) {
+    return ACGame.BATTLE_ENVIRONMENTS[terrainKey] || ACGame.BATTLE_ENVIRONMENTS.grid;
+  };
+
+  // ========== OCCUPIED NODE FACILITIES (1 SLOT PER OWNED BASE, ver.3.8.0) ==========
+  ACGame.NODE_FACILITIES = [
+    {
+      id: 'dock',
+      code: 'D',
+      icon: '🔧',
+      name: '前方整備ドック',
+      color: '#48e5ff',
+      costCoam: 28000,
+      costSup: 12,
+      shortDesc: '隣接/現地出撃の補給費-25%・開幕PA+120',
+      desc: 'この拠点または隣接拠点での戦闘時、戦闘後の弾薬・修理補給費を-25%軽減し、出撃味方全機に開幕PA+120を付与します。'
+    },
+    {
+      id: 'radar',
+      code: 'R',
+      icon: '📡',
+      name: '監視レーダー網',
+      color: '#f0c24b',
+      costCoam: 24000,
+      costSup: 10,
+      shortDesc: '隣接敵編成を全開示・侵攻時味方火力+6%',
+      desc: '隣接する敵拠点の敵編成・独立傭兵を諜報員数に関わらず完全開示し、隣接拠点への侵攻作戦で味方全機の攻撃力を+6%強化します。'
+    },
+    {
+      id: 'turret',
+      code: 'T',
+      icon: '🛡',
+      name: '自動防空砲台',
+      color: '#ff6b81',
+      costCoam: 26000,
+      costSup: 10,
+      shortDesc: '駐留防衛力+22%・防衛戦開幕に敵全体砲撃',
+      desc: 'この拠点の駐留守備隊の自動迎撃戦力を+22%強化。さらに緊急防衛戦の開幕時、敵全体へ最大AP10%（ボス8%）＆ACS+25の先制砲撃を行います。'
+    },
+    {
+      id: 'relay',
+      code: 'S',
+      icon: '📦',
+      name: '採掘・補給中継所',
+      color: '#5effa3',
+      costCoam: 30000,
+      costSup: 8,
+      shortDesc: '週次COAM収入+25%・物資生産+3',
+      desc: '週次決算において、この拠点のCOAM収入を+25%、物資生産量を+3増加させます（後方・高収入拠点への建設が効果的）。'
+    }
+  ];
+
+  ACGame.getNodeFacilityDef = function (facId) {
+    if (!facId) return null;
+    return ACGame.NODE_FACILITIES.find((f) => f.id === facId) || null;
   };
 })();

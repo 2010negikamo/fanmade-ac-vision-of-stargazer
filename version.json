@@ -1,5 +1,5 @@
 {
-  "version": "3.7.1",
+  "version": "3.8.0",
   "url": "https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases",
-  "notes": "オリジナルシンセBGMを全15曲へ大幅拡充（多段構成・曲別専用楽器・通常戦3曲ランダム・ラスボス別＆ED系統別専用曲）＆タイトル画面に独自解釈の注意書きを追加"
+  "notes": "戦略タブ未確認通知ドット、BGM曲名トースト（♪ NOW PLAYING）、全14種の戦場環境効果、占拠拠点の簡易施設建設（1拠点1枠・4種）を実装"
 }

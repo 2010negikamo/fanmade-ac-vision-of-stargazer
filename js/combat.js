@@ -168,6 +168,8 @@
       this.turn = 1;
       this.tick = 0;
       this.terrainKey = missionConfig.terrain || 'grid';
+      this.env = ACGame.getBattleEnvironment ? ACGame.getBattleEnvironment(this.terrainKey) : null;
+      this.facilityBuffs = missionConfig.facilityBuffs || {};
       this.selectedUnitId = null;
       this.actionMode = null;
       this.lastMoveUndo = null;
@@ -225,6 +227,10 @@
           au.shield += 200;
           au.def += 10;
           defSpecCount++;
+        }
+        if (this.facilityBuffs.dockPa > 0) {
+          au.shieldMax += this.facilityBuffs.dockPa;
+          au.shield += this.facilityBuffs.dockPa;
         }
         this.units.push(au);
         this.ammoExpense += uData.sortieCost || 2500;
@@ -312,6 +318,32 @@
 
       this.recomputeVision();
       this.pushFeed(`作戦開始: ${missionConfig.title}`);
+      if (this.env) {
+        this.pushFeed(`${this.env.icon} 戦場環境【${this.env.name}】：${this.env.summary}`);
+      }
+      if (this.facilityBuffs.dockPa > 0) {
+        this.pushFeed(`🔧 前方整備ドック支援：出撃全機に開幕PA+${this.facilityBuffs.dockPa}展開（戦闘後補給費-25%）！`);
+      }
+      if (this.facilityBuffs.radarAtkBonus > 0) {
+        this.pushFeed(`📡 監視レーダー網支援：精密照準データ共有により味方全機の火力+${Math.round(this.facilityBuffs.radarAtkBonus * 100)}%！`);
+      }
+      if (this.facilityBuffs.turretBarrage) {
+        const hitEnemies = this.units.filter((u) => u.side === 'enemy' && u.alive);
+        if (hitEnemies.length > 0) {
+          hitEnemies.forEach((en) => {
+            const pct = en.isBoss ? 0.08 : 0.10;
+            const bDmg = Math.max(35, Math.round(en.maxAp * pct));
+            en.ap = Math.max(1, en.ap - bDmg);
+            if (!en.coralBarrier) en.acs = Math.min(en.acsMax - 1, en.acs + 25);
+            en.flashTimer = 12;
+            const ec = this.tileCenter(en.x, en.y);
+            this.effects.push({ type: 'beam', x1: 12, y1: Math.max(18, ec.cy - 28), x2: ec.cx, y2: ec.cy, color: '#ff6b81', life: 22 });
+            this.addFloatText(en.x, en.y, `防空 -${bDmg}`, '#ff6b81');
+          });
+          this.pushFeed(`🛡 自動防空砲台・先制迎撃！敵部隊全体へ対空砲撃（AP-10% / ACS+25）を実施！`);
+          if (ACGame.showVisualAlert) ACGame.showVisualAlert('🛡 自動防空砲台：敵部隊へ先制対空砲撃！', 'cyan');
+        }
+      }
       if (this.isRaidDefense && defSpecCount > 0) {
         this.pushFeed(`🛡 陣地防衛展開：防衛特化ユニット（${defSpecCount}機）が重防壁(PA+200)＆防御+10を展開！`);
         if (ACGame.showVisualAlert) ACGame.showVisualAlert(`🛡 陣地防衛展開：防衛特化機(${defSpecCount}機) PA+200＆防御+10！`, 'cyan');
@@ -465,6 +497,7 @@
         isHealer: !!data.isHealer,
         garrisonSpecialist: !!data.garrisonSpecialist,
         garrisonMult: data.garrisonMult || 1.0,
+        tacticalClass: data.tacticalClass || (ACGame.getUnitTacticalClass ? ACGame.getUnitTacticalClass(data).key : 'versatile'),
         stealth: !!data.stealth,
         reconBonus: eff ? !!eff.reconBonus : !!data.reconBonus,
         isBoss: !!data.isBoss,
@@ -1161,15 +1194,52 @@
       const aTile = ACGame.TILE_INFO[this.grid[attacker.y][attacker.x]];
       const dTile = ACGame.TILE_INFO[this.grid[defender.y][defender.x]];
       const sk = isSkill ? attacker.skill : null;
+      const env = this.env || null;
+      const dist = Math.abs(attacker.x - defender.x) + Math.abs(attacker.y - defender.y);
+      const aRole = attacker.tacticalClass || (ACGame.getUnitTacticalClass ? ACGame.getUnitTacticalClass(attacker).key : 'versatile');
+      const dRole = defender.tacticalClass || (ACGame.getUnitTacticalClass ? ACGame.getUnitTacticalClass(defender).key : 'versatile');
 
-      let atk = attacker.atk * (1 + (aTile.atkBonus || 0));
+      let highBonus = aTile.atkBonus || 0;
+      const notes = [];
+      if (highBonus > 0 && env && env.highAtkAdd) {
+        highBonus += env.highAtkAdd;
+        notes.push(`${env.tag}・高所+${Math.round(highBonus * 100)}%`);
+      }
+
+      let atk = attacker.atk * (1 + highBonus);
       if (attacker.side === 'ally') atk *= (this.operatorAtkMult || 1.0);
+      if (attacker.side === 'ally' && this.facilityBuffs && this.facilityBuffs.radarAtkBonus > 0) {
+        atk *= (1 + this.facilityBuffs.radarAtkBonus);
+        notes.push(`レーダー+${Math.round(this.facilityBuffs.radarAtkBonus * 100)}%`);
+      }
       if (attacker.side === 'ally' && this.scanBuffTurns > 0) atk *= 1.25;
       if (attacker.side === 'ally' && this.assaultBuffTurns > 0) atk *= 1.35;
       if (attacker.side === 'ally' && this.rlfBuffTurns > 0) atk *= 1.25;
       if (attacker.side === 'ally' && this.allmindBuffTurns > 0) atk *= 1.25;
       if (this.coralStormTurns > 0) atk *= 1.15;
       if (sk && sk.mult) atk *= sk.mult;
+
+      // Battlefield Environment Attack Modifiers
+      if (env) {
+        if (env.closeAtkBonus && dist <= 2) {
+          atk *= (1 + env.closeAtkBonus);
+          notes.push(`${env.tag}・近距離+${Math.round(env.closeAtkBonus * 100)}%`);
+        }
+        if (env.longAtkPenalty && dist >= 4) {
+          atk *= (1 - env.longAtkPenalty);
+          notes.push(`${env.tag}・遠距離-${Math.round(env.longAtkPenalty * 100)}%`);
+        }
+        if (env.skillAtkBonus && isSkill) {
+          atk *= (1 + env.skillAtkBonus);
+          notes.push(`${env.tag}・スキル+${Math.round(env.skillAtkBonus * 100)}%`);
+        }
+        if (env.roleAtkBonus && env.roleAtkBonus[aRole]) {
+          const rPct = env.roleAtkBonus[aRole];
+          const rLbl = (ACGame.TACTICAL_CLASSES && ACGame.TACTICAL_CLASSES[aRole] && ACGame.TACTICAL_CLASSES[aRole].label) || aRole;
+          atk *= (1 + rPct);
+          notes.push(`${env.tag}・${rLbl}+${Math.round(rPct * 100)}%`);
+        }
+      }
 
       // Linked Fire bonus for Arquebus MT / G6 Red / Index Dunham
       if (sk && (sk.name === '連携集中射撃' || sk.name === 'レッドガン連携突撃' || sk.name === '解放の鬨・連携射撃')) {
@@ -1185,7 +1255,6 @@
       }
 
       let dmg = Math.max(25, atk - defMit * 0.85);
-      const notes = [];
       if (this.coralStormTurns > 0) notes.push('コーラル嵐+15%');
 
       // Cover defense bonus (ignored by missile / arc AoE / ignoreLoS / pilebunker skills!)
@@ -1193,9 +1262,17 @@
         if (sk && this.skillIgnoresCover(sk)) {
           notes.push('遮蔽無視!');
         } else {
-          dmg *= (1 - dTile.defBonus);
-          notes.push(`遮蔽-${Math.round(dTile.defBonus * 100)}%`);
+          const effCover = Math.min(0.65, dTile.defBonus + ((env && env.coverBonusAdd) || 0));
+          dmg *= (1 - effCover);
+          notes.push(`遮蔽-${Math.round(effCover * 100)}%`);
         }
+      }
+
+      // Environment Role Defense Bonus (e.g. Fortress / Dam / Mine favoring Defense role)
+      if (env && env.roleDefBonus && env.roleDefBonus[dRole]) {
+        const rdPct = env.roleDefBonus[dRole];
+        dmg *= (1 - rdPct);
+        notes.push(`${env.tag}・防衛-${Math.round(rdPct * 100)}%`);
       }
 
       // Guarding bonus
@@ -1229,8 +1306,9 @@
 
       // ACS Stagger doubles damage!
       if (defender.staggered) {
-        dmg *= 1.85;
-        notes.push('スタッガー×1.85!');
+        const stagMult = 1.85 + ((env && env.staggerExtraMult) || 0);
+        dmg *= stagMult;
+        notes.push(`スタッガー×${stagMult.toFixed(2)}!`);
       }
 
       return { dmg: Math.round(dmg), notes };
@@ -1638,7 +1716,8 @@
         unit.ap = Math.max(0, unit.ap - rem);
         this.addFloatText(unit.x, unit.y, `-${rem}`, unit.side === 'enemy' ? '#f0c24b' : '#ff475e');
         if (!unit.coralBarrier) {
-          unit.acs += acsGain;
+          const effAcs = this.env && this.env.acsMult ? Math.round(acsGain * this.env.acsMult) : acsGain;
+          unit.acs += effAcs;
           if (unit.acs >= unit.acsMax && !unit.staggered) {
             unit.acs = 0;
             unit.staggered = true;
@@ -2275,6 +2354,8 @@
       }
 
       // Reset all ally action flags FIRST so no mid-turn event can ever leave player units locked!
+      const cdBoostActive = !!(this.env && this.env.evenTurnCdBoost && this.turn % 2 === 0);
+      let cdBoostedCount = 0;
       this.units.forEach((u) => {
         if (!u.alive || u.escaped) return;
         if (u.side === 'ally') {
@@ -2282,6 +2363,11 @@
           u.acted = false;
           u.guarding = false;
           if (u.skillCd > 0) u.skillCd--;
+          if (cdBoostActive && u.skillCd > 0) {
+            u.skillCd--;
+            cdBoostedCount++;
+            this.addFloatText(u.x, u.y, 'CD加速!', '#ff66aa');
+          }
           if (u.staggered) {
             u.staggered = false;
             u.moved = true;
@@ -2296,6 +2382,9 @@
           }
         }
       });
+      if (cdBoostedCount > 0 && this.env) {
+        this.pushFeed(`${this.env.icon} 環境効果【${this.env.name}】：高密度コーラル励起により味方${cdBoostedCount}機のスキルCDが追加-1加速！`);
+      }
 
       // Dynamic Environment 1: Local Coral Storm ("Red Storm") on frontier/coral terrains at Turn 3!
       let specialBannerShown = false;

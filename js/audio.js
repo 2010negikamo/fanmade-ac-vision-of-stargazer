@@ -3111,6 +3111,11 @@
       this.bgmGain.gain.linearRampToValueAtTime(targetBgm, now + 0.45);
 
       this.schedulerTimer = setInterval(() => this.scheduleBgmSteps(), 45);
+      if (typeof this.onTrackStart === 'function' && track) {
+        try {
+          this.onTrackStart(trackKey, track);
+        } catch (e) {}
+      }
     }
 
     stopBgmLoop() {

@@ -10,7 +10,7 @@
   <meta property="og:description" content="AC6非公式ファンメイド二次創作ストラテジーゲーム（非営利・無料・PC/スマホ対応）。全6勢力・9×9戦術バトル・オリジナルシンセBGM搭載。制作：葱鴨　草餅 (@Negi_kamo1020)" />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary" />
-  <title>ARMORED CORE: VISION OF STARGAZER // ver.3.7.1</title>
+  <title>ARMORED CORE: VISION OF STARGAZER // ver.3.8.0</title>
   <link rel="icon" href="assets/icon_v5.ico" sizes="any" />
   <link rel="icon" type="image/png" href="assets/icon.png?v=5" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -30,7 +30,7 @@
     </div>
     <div class="title-hud">
       <div class="title-top-bar">
-        <span id="game-version-top">ALLMIND // TACTICAL SIMULATION — ver.3.7.1</span>
+        <span id="game-version-top">ALLMIND // TACTICAL SIMULATION — ver.3.8.0</span>
         <span class="title-live-pill"><span class="live-dot"></span> RUBICON III ORBITAL UPLINK : ACTIVE</span>
       </div>
 
@@ -150,7 +150,7 @@
       </div>
 
       <div class="title-footer">
-        <span id="game-version-footer">ARMORED CORE: VISION OF STARGAZER // ver.3.7.1 // 9×9 GRID STRATEGY</span>
+        <span id="game-version-footer">ARMORED CORE: VISION OF STARGAZER // ver.3.8.0 // 9×9 GRID STRATEGY</span>
         <span>UNOFFICIAL FAN-MADE STRATEGY // CREATED BY 葱鴨　草餅 (@Negi_kamo1020)</span>
       </div>
     </div>
@@ -308,6 +308,7 @@
             <button id="btn-deploy-mission" class="ac-btn primary hero-btn" disabled>▶ 作戦開始 [DEPLOY]</button>
             <button id="btn-sea-crossing" class="ac-btn gold-outline hidden">🌊 海越え作戦</button>
             <button id="btn-garrison-node" class="ac-btn cyan-outline hidden">🛡 守備隊配備 [GARRISON]</button>
+            <button id="btn-facility-node" class="ac-btn gold-outline hidden">🏗 施設建設 [FACILITY]</button>
             <button id="btn-defend-raid" class="ac-btn danger hero-btn hidden">⚠ 緊急防衛出撃 [INTERCEPT]</button>
             <button id="btn-auto-defend" class="ac-btn gold-outline hidden">🛡 守備隊のみで自動迎撃</button>
           </div>
@@ -317,11 +318,11 @@
       <!-- Right: 5 Command Tabs (Logistics / Staff & Intel / Mercs / Diplomacy / SITREP Log) -->
       <aside class="ac-panel right-panel">
         <div class="tab-bar five">
-          <button class="tab-btn active" data-tab="logistics">補給・生産</button>
-          <button class="tab-btn" data-tab="staff">人材・諜報</button>
-          <button class="tab-btn" data-tab="mercs">傭兵・工作</button>
-          <button class="tab-btn" data-tab="diplomacy">外交・停戦</button>
-          <button class="tab-btn" data-tab="intel">戦況報告</button>
+          <button class="tab-btn active" data-tab="logistics"><span class="tab-label">補給・生産</span><span class="tab-alert-dot hidden" data-tab-dot="logistics"></span></button>
+          <button class="tab-btn" data-tab="staff"><span class="tab-label">人材・諜報</span><span class="tab-alert-dot hidden" data-tab-dot="staff"></span></button>
+          <button class="tab-btn" data-tab="mercs"><span class="tab-label">傭兵・工作</span><span class="tab-alert-dot hidden" data-tab-dot="mercs"></span></button>
+          <button class="tab-btn" data-tab="diplomacy"><span class="tab-label">外交・停戦</span><span class="tab-alert-dot hidden" data-tab-dot="diplomacy"></span></button>
+          <button class="tab-btn" data-tab="intel"><span class="tab-label">戦況報告</span><span class="tab-alert-dot hidden" data-tab-dot="intel"></span></button>
         </div>
 
         <!-- Tab 1: Logistics & Economy -->
@@ -411,7 +412,7 @@
     <nav id="mobile-strat-nav" class="mobile-strat-nav" aria-label="画面切替">
       <button class="mobile-nav-btn active" data-mpanel="center">🗺 戦域マップ</button>
       <button class="mobile-nav-btn" data-mpanel="left">🤖 出撃部隊</button>
-      <button class="mobile-nav-btn" data-mpanel="right">⚙ 司令部・補給</button>
+      <button class="mobile-nav-btn" data-mpanel="right">⚙ 司令部・補給<span id="mobile-right-alert-dot" class="tab-alert-dot mobile-nav-dot hidden"></span></button>
     </nav>
   </section>
 
@@ -421,6 +422,7 @@
       <div class="combat-title-wrap">
         <span id="combat-phase-badge" class="badge cyan">PLAYER PHASE</span>
         <span id="combat-mission-name" class="combat-mission-name">OPERATION</span>
+        <span id="combat-env-badge" class="badge env-badge hidden" title=""></span>
       </div>
       <div class="combat-metrics">
         <span>TURN <strong id="combat-turn" class="gold">1</strong></span>
@@ -596,6 +598,26 @@
     </div>
   </div>
 
+  <!-- ========== NODE FACILITY MODAL (1 SLOT PER OWNED BASE) ========== -->
+  <div id="modal-facility" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="facility-modal-title">
+    <div class="ac-modal wide">
+      <div class="modal-header">
+        <span id="facility-modal-title">BASE FACILITY // 拠点施設建設</span>
+        <button id="btn-close-facility" class="ac-btn mini">閉じる</button>
+      </div>
+      <div class="modal-body scrollable">
+        <div id="facility-briefing" class="briefing-box"></div>
+        <div id="facility-current-box" class="facility-current-box"></div>
+        <div class="sub-title" style="margin-top:10px;">建設可能な戦略施設（1拠点につき1枠）</div>
+        <div id="facility-catalog" class="facility-grid"></div>
+      </div>
+      <div class="modal-footer">
+        <span id="facility-footer-status" class="muted-note">※施設は敵に拠点を奪還されると破壊されます。解体時は建設費の40%COAMが返還されます。</span>
+        <button id="btn-facility-done" class="ac-btn primary">閉じる</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ========== FACTION CAMPAIGN INTRO BRIEFING MODAL ========== -->
   <div id="modal-intro" class="modal-backdrop hidden">
     <div class="ac-modal xwide intro-modal">
@@ -744,9 +766,10 @@
             <h4>■ 戦域マップの操作と下部アクションボタン</h4>
             <div class="guide-table">
               <div class="guide-row"><span class="guide-key cyan">ホイール / 左ドラッグ（スマホは指操作）</span><span>地図の<strong>ズームイン・ズームアウト（1.0x〜3.0x）</strong>と<strong>自由移動（パン）</strong>ができます（スマホは1本指ドラッグ移動・2本指ピンチ拡縮）。右上の <code>＋ / － / 全体・視点</code> ボタンや、無防備拠点を順番に巡回する <strong class="gold">🛡 無防備 (N)</strong> ジャンプボタンも活用してください。</span></div>
-              <div class="guide-row"><span class="guide-key">マップ記号</span><span>自軍拠点の右上 <span class="badge cyan">G2</span> は駐留守備隊の機数（守備0機は琥珀色の <span class="badge gold">G0</span> ）、左上 <span class="badge gold">★</span> はSランク制圧済み、敵本拠点の右上 <span class="badge coral">HQ</span> は本拠点増援あり、赤点滅の <strong class="coral">RAID!</strong> は敵襲撃中、黄点滅枠は侵攻可能な敵拠点を示します。</span></div>
+              <div class="guide-row"><span class="guide-key">マップ記号</span><span>自軍拠点の右上 <span class="badge cyan">G2</span> は駐留守備隊の機数（守備0機は琥珀色の <span class="badge gold">G0</span> ）、左下 <span class="badge gold">D/R/T/S</span> は建設済み施設、左上 <span class="badge gold">★</span> はSランク制圧済み、敵本拠点の右上 <span class="badge coral">HQ</span> は本拠点増援あり、赤点滅の <strong class="coral">RAID!</strong> は敵襲撃中、黄点滅枠は侵攻可能な敵拠点を示します。</span></div>
               <div class="guide-row"><span class="guide-key gold">▶ 作戦開始 [DEPLOY] / 🌊 海越え作戦</span><span>隣接する敵拠点へ9×9戦術バトルを仕掛けます。出撃モーダルでは<strong>「↺ 前回の編成」</strong>で直前メンバーをワンクリック復元可能。敵の<strong>本拠点</strong>は他の敵拠点が残っていると増援が押し寄せるため、周辺拠点を先に落として孤立させると有利！特定勢力の全拠点を制圧すると<strong>勢力壊滅</strong>となり以後の襲撃が止まります。また、勢力固有の<strong>「🌊 海越え作戦」</strong>でグリッド086以外の方法でも中央氷原へ進出できます。</span></div>
               <div class="guide-row"><span class="guide-key cyan">🛡 守備隊配備 [GARRISON]</span><span>自軍支配拠点を選択時に出現。予備・量産機を最大6機まで駐留させ、敵の襲撃に備えます（駐留中は通常侵攻へ出撃不可）。<strong>「🛡 防衛特化を自動配備」</strong>で防衛特化機・量産機を自動配置でき、<strong class="cyan">「防衛特化」ユニット</strong>（バンカー砲台・ミサイル砲台・各勢力専用防衛機）を配備すると<strong>駐留守備戦力1.55〜1.80倍＆手動防衛戦で開幕PA+200・防御+10</strong>の強力ボーナスを得られます。</span></div>
+              <div class="guide-row"><span class="guide-key gold">🏗 施設建設 [FACILITY]</span><span>占拠した自軍拠点に<strong>1拠点1枠</strong>で戦略施設を建設できます！<br>・<strong>🔧 前方整備ドック [D]</strong>：現地・隣接拠点での出撃補給費-25%＆開幕PA+120<br>・<strong>📡 監視レーダー網 [R]</strong>：隣接敵拠点の編成・傭兵を完全開示＆侵攻時味方火力+6%<br>・<strong>🛡 自動防空砲台 [T]</strong>：駐留防衛力+22%＆緊急防衛戦開幕に敵全体へ先制砲撃<br>・<strong>📦 採掘・補給中継所 [S]</strong>：その拠点の週次COAM収入+25%＆物資生産+3<br>（※解体時は建設費の40%COAM返還／拠点を奪還されると施設は破壊されます）</span></div>
               <div class="guide-row"><span class="guide-key coral">⚠ 緊急防衛出撃 / 🛡 自動迎撃</span><span>敵襲撃発生時に出現。期限内に手動防衛戦（現地守備隊＋主力共闘）で撃退するか、守備隊のみで自動迎撃させます。放置すると拠点が奪われます。</span></div>
             </div>
           </div>
@@ -773,7 +796,7 @@
               <div class="guide-row"><span class="guide-key cyan">② 人材・諜報</span><span>全12種の共通スタッフ・幹部に加え、<strong>各勢力専用の固有スタッフ各2種</strong>（再教育センター所長、レッドガン鬼教官、コーラルの語り部、封鎖システム統括官、傭兵戦闘データ解析ノード等）を採用できます。下部には<strong>諜報員が事前傍受した敵の襲撃計画</strong>が表示されます。</span></div>
               <div class="guide-row"><span class="guide-key">③ 傭兵・工作</span><span>・<strong>1作戦契約</strong>：独立傭兵（ランクD〜S / ネームド / イレギュラー C4-621）を<strong>1ミッション限り</strong>で雇用します（作戦終了後に解散）。<br>・<strong>リスト更新</strong>：新しい野良・ネームド傭兵を再抽選します。<br>・<strong>選択拠点で寝返り工作</strong>：資金を投じて敵守備隊を買収し、次の戦闘開始時に味方へ寝返らせます（諜報員で成功率UP）。</span></div>
               <div class="guide-row"><span class="guide-key green">④ 外交・停戦</span><span>AC6の世界観に沿った初期関係（企業⇔封鎖機構・解放戦線は強硬敵対、解放戦線⇔RaDは比較的友好、ALLMINDは表向き中立など）から始まり、外交交渉を行えます。<br>・<strong>21日停戦（18,000 COAM）</strong>：期間中は対象勢力からの<strong>拠点襲撃が完全停止</strong>します。<br>・<strong>親善・交易（12,000 COAM）</strong>：関係値上昇＆警戒低下。関係値+35以上の友好状態なら<strong>物資+12</strong>の交易ボーナス！<br>・<strong>停戦破棄・奇襲</strong>：評価と関係が大きく下がる代わり、次の同勢力拠点攻略戦で<strong>敵戦力を15%弱体化</strong>できます。</span></div>
-              <div class="guide-row"><span class="guide-key">⑤ 戦況報告</span><span>現在の最優先目標と、これまでの戦況報告・イベント結果の履歴ログを確認できます。</span></div>
+              <div class="guide-row"><span class="guide-key">⑤ 戦況報告 ＆ タブ通知ドット</span><span>現在の最優先目標と履歴ログを確認できます。5つの司令部タブ上に出る<strong>光る通知ドット</strong>は「終盤固有機の生産可 / 敵襲撃の事前察知 / 高ランク傭兵入荷 / 停戦期限間近 / 未読の重要報告」を教えてくれます（ホバーで理由表示）。</span></div>
             </div>
           </div>
         </div>
@@ -804,6 +827,7 @@
           <div class="manual-section">
             <h4>■ 戦闘中のダイナミック演出・特殊ギミック</h4>
             <div class="guide-table">
+              <div class="guide-row"><span class="guide-key cyan">戦場環境効果（全14種）＆ BGM曲名表示</span><span>各拠点やカスタム演習マップには<strong>作戦エリア固有の環境効果</strong>（極寒吹雪・砂塵嵐・地下閉所・高濃度コーラル・可燃ガス帯・軌道低重力など）が設定されており、近/遠距離火力・遮蔽防御・ACS衝撃・戦術ロール別ボーナス・偶数ターンスキル加速などが発動します。出撃画面や戦闘上部バッジで確認して編成を合わせましょう！またBGM切替時には画面隅に<strong>♪ NOW PLAYING</strong>曲名トーストが表示されます（SETTINGSでON/OFF可能）。</span></div>
               <div class="guide-row"><span class="guide-key coral">ボス必殺予告 (WARN マス)</span><span>偶数ターンにボスが強力な広域砲撃／掃射をチャージし、着弾予定マスが赤く点滅します。<strong>範囲外へ回避</strong>するか、敵フェーズ前にボスを<strong>スタッガー（ACS過負荷）／撃破すると発射を阻止</strong>できます！</span></div>
               <div class="guide-row"><span class="guide-key coral">コーラル嵐 (RED STORM)</span><span>コーラル・氷原系戦場の3ターン目に2ターン間発生。深紅の粒子が舞い、<strong>全機の攻撃力が+15%上昇</strong>する代わりに遠距離視界が低下します。</span></div>
               <div class="guide-row"><span class="guide-key warn">敵勢力雇用の独立傭兵 ＆ 第三勢力ブランチ乱入</span><span>他勢力も拠点防衛や襲撃部隊へ<strong>独立傭兵（ランクD〜S／ネームド）</strong>を雇用して投入してきます。さらに戦役中盤以降は伝説の独立傭兵集団<strong>「ブランチ（真のレイヴン・キング・シャルトルーズ）」</strong>が戦場へ突如乱入（または傭兵タブで3機一括特別契約）することがあります！撃破すれば高額報奨金＆実績対象になります。</span></div>
@@ -1004,6 +1028,7 @@
           <div class="cb-config-item">
             <label for="cb-terrain" class="sub-title" style="margin-bottom:3px;display:block;">戦場マップ（全14種）</label>
             <select id="cb-terrain" class="cb-select"></select>
+            <div id="cb-env-info" class="cb-env-info"></div>
           </div>
           <div class="cb-config-item">
             <label for="cb-support" class="sub-title" style="margin-bottom:3px;display:block;">自軍・戦術支援タイプ</label>
@@ -1245,6 +1270,15 @@
               <button id="set-shake-toggle" class="ac-btn mini cyan-outline">ON</button>
             </div>
           </div>
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-label">BGM 曲名表示（♪ NOW PLAYING）</div>
+              <div class="setting-desc">BGMが切り替わった際、画面隅に数秒間だけ曲名トーストを控えめに表示します。</div>
+            </div>
+            <div class="setting-control">
+              <button id="set-now-playing-toggle" class="ac-btn mini cyan-outline">ON</button>
+            </div>
+          </div>
         </div>
 
         <div class="settings-section">
@@ -1340,7 +1374,7 @@
           <div class="sub-title">アップデート確認 [UPDATE CHECKER — GitHub Releases連携]</div>
           <div class="setting-row">
             <div class="setting-info">
-              <div class="setting-label">現在のバージョン：<span id="set-current-version" class="gold">ver.3.7.1</span></div>
+              <div class="setting-label">現在のバージョン：<span id="set-current-version" class="gold">ver.3.8.0</span></div>
               <div id="set-update-status" class="setting-desc">起動時にアプリ版は自動で最新版をチェックします（オフライン時はスキップ）。</div>
             </div>
             <div class="setting-control" style="gap:6px;flex-wrap:wrap;justify-content:flex-end;">
@@ -1423,6 +1457,16 @@
         <span class="muted-note">※上記に同意のうえ、下のボタンからゲームを開始してください。</span>
         <button id="btn-disclaimer-accept" class="ac-btn primary hero-btn-compact">▶ 確認してタイトルへ進む [ACCEPT]</button>
       </div>
+    </div>
+  </div>
+
+  <!-- ========== BGM NOW PLAYING TOAST ========== -->
+  <div id="bgm-now-playing-toast" class="bgm-toast hidden" aria-live="polite">
+    <div class="bgm-toast-note" aria-hidden="true">♪</div>
+    <div class="bgm-toast-body">
+      <div class="bgm-toast-kicker">NOW PLAYING</div>
+      <div class="bgm-toast-title" id="bgm-toast-title">TRACK TITLE</div>
+      <div class="bgm-toast-sub" id="bgm-toast-sub"></div>
     </div>
   </div>
 

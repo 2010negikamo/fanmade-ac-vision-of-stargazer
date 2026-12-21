@@ -16,7 +16,7 @@
   const GALLERY_KEY = 'ac_vos_gallery_v1';
   const ACH_KEY = 'ac_vos_ach_v1';
   const STARGAZER_HINT_KEY = 'ac_vos_stargazer_hint_v1';
-  const APP_VERSION = ACGame.VERSION || '3.7.1';
+  const APP_VERSION = ACGame.VERSION || '3.8.0';
   const UPDATE_RELEASES_URL = 'https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases';
   const UPDATE_GITHUB_API_URL = 'https://api.github.com/repos/2010negikamo/fanmade-ac-vision-of-stargazer/releases/latest';
   const UPDATE_VERSION_JSON_URL = 'https://2010negikamo.github.io/fanmade-ac-vision-of-stargazer/version.json';
@@ -60,7 +60,8 @@
     commsMode: 'danmaku',
     confirmActions: true,
     keyboardHints: true,
-    visualAlerts: true
+    visualAlerts: true,
+    nowPlayingToast: true
   };
 
   let visualAlertFlashTimer = null;
@@ -207,6 +208,14 @@
       this.prodRoleFilter = 'all';
       this.rosterFilter = 'all';
       this.undefendedJumpIdx = 0;
+      this.activeStrategyTab = 'logistics';
+      this.unreadIntelCount = 0;
+      this.seenMercPoolSig = '';
+      this.bgmToastTimer = null;
+      this.bgmToastHideTimer = null;
+      this.lastBgmToastKey = null;
+      this.lastBgmToastAt = 0;
+      this.facilityNodeId = null;
 
       this.initUI();
       this.startTitleLoop();
@@ -593,6 +602,24 @@
         this.saveSettings();
         ACGame.audio.click();
       });
+      const npToggle = document.getElementById('set-now-playing-toggle');
+      if (npToggle) {
+        npToggle.addEventListener('click', () => {
+          ACGame.settings.nowPlayingToast = ACGame.settings.nowPlayingToast === false;
+          this.applySettings();
+          this.saveSettings();
+          ACGame.audio.click();
+          if (ACGame.settings.nowPlayingToast !== false) {
+            const curKey = ACGame.audio.getCurrentTrackKey();
+            const list = ACGame.audio.getTrackList(true);
+            const cur = list.find((t) => t.key === curKey);
+            if (cur) this.showNowPlayingToast(cur.key, cur, true);
+          }
+        });
+      }
+      ACGame.audio.onTrackStart = (trackKey, track) => {
+        this.showNowPlayingToast(trackKey, track, false);
+      };
       document.getElementById('set-reduced-motion-toggle').addEventListener('click', () => {
         ACGame.settings.reducedMotion = !ACGame.settings.reducedMotion;
         this.applySettings();
@@ -800,10 +827,16 @@
       document.querySelectorAll('.tab-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           ACGame.audio.click();
+          const tabKey = btn.dataset.tab || 'logistics';
+          this.activeStrategyTab = tabKey;
           document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
           document.querySelectorAll('.tab-pane').forEach((p) => p.classList.remove('active'));
           btn.classList.add('active');
-          document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+          const pane = document.getElementById('tab-' + tabKey);
+          if (pane) pane.classList.add('active');
+          if (tabKey === 'intel') this.unreadIntelCount = 0;
+          if (tabKey === 'mercs') this.seenMercPoolSig = this.getMercPoolSignature();
+          this.updateStrategyTabBadges();
         });
       });
 
@@ -830,6 +863,34 @@
           this.openGarrisonModal(this.state.selectedNodeId);
         }
       });
+      const btnFacNode = document.getElementById('btn-facility-node');
+      if (btnFacNode) {
+        btnFacNode.addEventListener('click', () => {
+          if (this.state && this.state.selectedNodeId) {
+            this.openFacilityModal(this.state.selectedNodeId);
+          }
+        });
+      }
+      const closeFacModal = () => {
+        ACGame.audio.click();
+        const el = document.getElementById('modal-facility');
+        if (el) el.classList.add('hidden');
+        this.renderStrategyUI();
+      };
+      const btnCloseFac = document.getElementById('btn-close-facility');
+      const btnDoneFac = document.getElementById('btn-facility-done');
+      const modalFac = document.getElementById('modal-facility');
+      if (btnCloseFac) btnCloseFac.addEventListener('click', closeFacModal);
+      if (btnDoneFac) btnDoneFac.addEventListener('click', closeFacModal);
+      if (modalFac) {
+        modalFac.addEventListener('click', (e) => {
+          if (e.target.id === 'modal-facility') closeFacModal();
+        });
+      }
+      const cbTerrainSel = document.getElementById('cb-terrain');
+      if (cbTerrainSel) {
+        cbTerrainSel.addEventListener('change', () => this.renderCustomEnvInfo());
+      }
       document.getElementById('btn-defend-raid').addEventListener('click', () => {
         if (this.state && this.state.activeRaid) {
           this.openDeployModal('raid', this.state.activeRaid.nodeId);
@@ -939,8 +1000,11 @@
           tip.style.top = Math.max(44, Math.min(rect.height - 105, e.clientY - rect.top + 12)) + 'px';
           const fName = (ACGame.FACTION_INFO[hit.owner] || {}).name || hit.owner;
           const isRaided = this.state.activeRaid && this.state.activeRaid.nodeId === hit.id;
+          const pfTip = this.state.playerFaction || 'arquebus';
+          const facTip = hit.owner === pfTip ? this.getNodeFacility(hit.id) : null;
+          const envTip = ACGame.getBattleEnvironment ? ACGame.getBattleEnvironment(hit.terrain) : null;
           tip.innerHTML = hit.unlocked
-            ? `<strong class="gold">${hit.name}</strong>${isRaided ? ' <span class="coral">[襲撃中!]</span>' : ''}<br>支配: ${fName}<br>週収: ${hit.incomeCoam.toLocaleString()} COAM / 物資${hit.incomeSup}`
+            ? `<strong class="gold">${hit.name}</strong>${isRaided ? ' <span class="coral">[襲撃中!]</span>' : ''}<br>支配: ${fName}${facTip ? ` | <span class="cyan">${facTip.icon}${facTip.name}</span>` : ''}<br>週収: ${hit.incomeCoam.toLocaleString()} COAM / 物資${hit.incomeSup}${envTip ? `<br>${envTip.icon} 環境: ${envTip.tag}（${envTip.summary}）` : ''}`
             : `<strong>${hit.name} [未解放]</strong><br>${hit.unlockHint || '条件未達'}`;
           tip.classList.remove('hidden');
         } else {
@@ -1028,7 +1092,7 @@
             this.combat.hideMercCutin();
             return;
           }
-          const closable = ['modal-unit-detail', 'modal-custom-battle', 'modal-save-slots', 'modal-settings', 'modal-gallery', 'modal-assemble', 'modal-lore', 'modal-manual', 'modal-deploy', 'modal-garrison'];
+          const closable = ['modal-unit-detail', 'modal-custom-battle', 'modal-save-slots', 'modal-settings', 'modal-gallery', 'modal-assemble', 'modal-lore', 'modal-manual', 'modal-deploy', 'modal-garrison', 'modal-facility'];
           for (const id of closable) {
             const el = document.getElementById(id);
             if (el && !el.classList.contains('hidden')) {
@@ -1134,7 +1198,7 @@
     hideAllGameModals() {
       [
         'modal-confirm', 'modal-unit-detail', 'modal-custom-battle', 'modal-save-slots', 'modal-deploy',
-        'modal-event', 'modal-result', 'modal-manual', 'modal-garrison',
+        'modal-event', 'modal-result', 'modal-manual', 'modal-garrison', 'modal-facility',
         'modal-intro', 'modal-lore', 'modal-settings', 'modal-assemble', 'modal-gallery'
       ].forEach((id) => {
         const el = document.getElementById(id);
@@ -1298,6 +1362,7 @@
       setToggleBtn('set-sfx-toggle', st.sfxEnabled !== false);
       setToggleBtn('set-crt-toggle', st.crtOverlay !== false);
       setToggleBtn('set-shake-toggle', st.screenShake !== false);
+      setToggleBtn('set-now-playing-toggle', st.nowPlayingToast !== false);
       setToggleBtn('set-reduced-motion-toggle', !!st.reducedMotion);
       setToggleBtn('set-colorblind-toggle', !!st.colorblindMode);
       setToggleBtn('set-confirm-actions-toggle', st.confirmActions !== false);
@@ -1455,12 +1520,57 @@
     }
 
     isModalOpen() {
-      return ['modal-confirm', 'modal-unit-detail', 'modal-custom-battle', 'modal-save-slots', 'modal-deploy', 'modal-event', 'modal-result', 'modal-manual', 'modal-garrison', 'modal-intro', 'modal-lore', 'modal-settings', 'modal-disclaimer', 'modal-assemble', 'modal-gallery'].some(
+      return ['modal-confirm', 'modal-unit-detail', 'modal-custom-battle', 'modal-save-slots', 'modal-deploy', 'modal-event', 'modal-result', 'modal-manual', 'modal-garrison', 'modal-facility', 'modal-intro', 'modal-lore', 'modal-settings', 'modal-disclaimer', 'modal-assemble', 'modal-gallery'].some(
         (id) => {
           const el = document.getElementById(id);
           return el && !el.classList.contains('hidden');
         }
       );
+    }
+
+    showNowPlayingToast(trackKey, track, force = false) {
+      if (!track || !track.title) return;
+      if (!force && ACGame.settings && ACGame.settings.nowPlayingToast === false) return;
+      const now = Date.now();
+      if (!force && this.lastBgmToastKey === trackKey && now - this.lastBgmToastAt < 1800) return;
+      this.lastBgmToastKey = trackKey;
+      this.lastBgmToastAt = now;
+
+      const el = document.getElementById('bgm-now-playing-toast');
+      const titleEl = document.getElementById('bgm-toast-title');
+      const subEl = document.getElementById('bgm-toast-sub');
+      if (!el || !titleEl) return;
+
+      titleEl.textContent = track.title;
+      if (subEl) subEl.textContent = track.desc || `${track.bpm || 120} BPM`;
+      el.classList.toggle('secret', !!track.isSecret);
+      el.classList.remove('hidden');
+      clearTimeout(this.bgmToastTimer);
+      clearTimeout(this.bgmToastHideTimer);
+
+      requestAnimationFrame(() => {
+        el.classList.add('show');
+      });
+      this.bgmToastTimer = setTimeout(() => {
+        el.classList.remove('show');
+        this.bgmToastHideTimer = setTimeout(() => {
+          el.classList.add('hidden');
+        }, 300);
+      }, 3200);
+    }
+
+    updateCombatEnvBadge(terrainKey) {
+      const badge = document.getElementById('combat-env-badge');
+      if (!badge) return;
+      const env = ACGame.getBattleEnvironment ? ACGame.getBattleEnvironment(terrainKey) : null;
+      if (!env) {
+        badge.classList.add('hidden');
+        return;
+      }
+      badge.classList.remove('hidden');
+      badge.textContent = `${env.icon} ${env.tag}: ${env.summary}`;
+      badge.title = `${env.name} — ${env.desc}`;
+      badge.style.borderColor = env.color || 'var(--cyan)';
     }
 
     setGameSpeed(spd) {
@@ -1629,7 +1739,12 @@
       if (tLbl) tLbl.textContent = fDef.id === 'rlf' ? '民衆支持' : fDef.id === 'pca' ? 'システム承認度' : fDef.id === 'allmind' ? '計画進捗率' : fDef.id === 'rad' ? '計画信頼度' : '本国評価';
       if (uLbl) uLbl.textContent = fDef.id === 'rlf' ? '企業包囲圧' : fDef.id === 'pca' ? '企業侵入脅威' : fDef.id === 'allmind' ? 'システム露見度' : fDef.id === 'rad' ? '企業・封鎖警戒' : '解放戦線警戒';
       const stTabBtn = document.querySelector('.tab-btn[data-tab="staff"]');
-      if (stTabBtn) stTabBtn.textContent = fDef.id === 'allmind' ? 'AI・諜報' : '人材・諜報';
+      if (stTabBtn) {
+        const lbl = stTabBtn.querySelector('.tab-label');
+        const txt = fDef.id === 'allmind' ? 'AI・諜報' : '人材・諜報';
+        if (lbl) lbl.textContent = txt;
+        else stTabBtn.textContent = txt;
+      }
     }
 
     getFactionEvents() {
@@ -1867,6 +1982,7 @@
         },
         mercPool: [],
         bribedNodes: {},
+        nodeFacilities: {},
         firedEvents: {},
         flags: isPca
           ? { sea_crossing_open: true, sea_crossing_method: 'pca_native' }
@@ -1965,9 +2081,14 @@
       this.prodRoleFilter = 'all';
       this.rosterFilter = 'all';
       this.undefendedJumpIdx = 0;
+      const actTab = document.querySelector('.tab-btn.active');
+      this.activeStrategyTab = (actTab && actTab.dataset.tab) || 'logistics';
+      this.facilityNodeId = null;
       this.state = this.createInitialState(factionId, opts);
       this.applyFactionTheme(factionId);
       this.refreshMercPool(false);
+      this.unreadIntelCount = 0;
+      this.seenMercPoolSig = this.getMercPoolSignature();
       const modeTag = (opts.hardMode ? ' [HARD MODE]' : '') + (opts.strictEcon ? ' [資金厳格]' : '');
       this.addSitrep(
         (factionId === 'balam'
@@ -1983,6 +2104,7 @@
                   : '【アーキバス司令部】ルビコン戦役2年3月13日、派遣部隊がベリウスへ展開。→ 結果：コーラル争奪戦の幕が上がった。') + modeTag,
         'gold'
       );
+      this.unreadIntelCount = 0;
       this.setGameSpeed(0);
       this.showScreen('strategy');
       this.mapRenderer.resetView(this.state);
@@ -2296,6 +2418,9 @@
       this.prodRoleFilter = 'all';
       this.rosterFilter = 'all';
       this.undefendedJumpIdx = 0;
+      const actTab = document.querySelector('.tab-btn.active');
+      this.activeStrategyTab = (actTab && actTab.dataset.tab) || 'logistics';
+      this.facilityNodeId = null;
       this.state = parsed;
       if (!Array.isArray(this.state.lastDeployUids)) this.state.lastDeployUids = [];
       if (!this.state.revealedRegions) {
@@ -2308,6 +2433,7 @@
       if (!this.state.hidden) this.state.hidden = { overseer: 0, rustyBond: 0, allmind: 0, ruthless: 0 };
       if (!this.state.firedEvents) this.state.firedEvents = {};
       if (!this.state.bribedNodes) this.state.bribedNodes = {};
+      if (!this.state.nodeFacilities || typeof this.state.nodeFacilities !== 'object') this.state.nodeFacilities = {};
       if (!this.state.interceptedPlots) this.state.interceptedPlots = [];
       if (!this.state.logs) this.state.logs = [];
       if (!this.state.mercPool) this.state.mercPool = [];
@@ -2425,6 +2551,15 @@
           n.enemies = this.buildOccupyingEnemies(n.owner, this.state.day || 0);
         }
       });
+      // Prune invalid or non-owned node facilities on load
+      Object.keys(this.state.nodeFacilities || {}).forEach((nid) => {
+        const nObj = (this.state.nodes || []).find((x) => x.id === nid);
+        if (!nObj || nObj.owner !== pfLoad || !ACGame.getNodeFacilityDef(this.state.nodeFacilities[nid])) {
+          delete this.state.nodeFacilities[nid];
+        }
+      });
+      this.unreadIntelCount = 0;
+      this.seenMercPoolSig = this.getMercPoolSignature();
       this.applyFactionTheme(pfLoad);
       if (this.combat && this.combat.running) this.combat.stop();
       this.setGameSpeed(0);
@@ -2547,7 +2682,7 @@
         this.updateTitleEndingProgress();
         this.refreshContinueButton();
         [
-          'modal-unit-detail', 'modal-custom-battle', 'modal-save-slots', 'modal-settings', 'modal-disclaimer', 'modal-deploy', 'modal-garrison',
+          'modal-unit-detail', 'modal-custom-battle', 'modal-save-slots', 'modal-settings', 'modal-disclaimer', 'modal-deploy', 'modal-garrison', 'modal-facility',
           'modal-event', 'modal-result', 'modal-manual', 'modal-lore',
           'modal-intro', 'modal-assemble', 'modal-gallery'
         ].forEach((mid) => {
@@ -2572,6 +2707,14 @@
         tone
       });
       if (this.state.logs.length > 50) this.state.logs.pop();
+      if (this.activeStrategyTab !== 'intel' && (tone === 'warn' || tone === 'gold' || tone === 'intel')) {
+        this.unreadIntelCount = Math.min(99, (this.unreadIntelCount || 0) + 1);
+      }
+    }
+
+    getMercPoolSignature() {
+      const pool = (this.state && this.state.mercPool) || [];
+      return pool.map((m) => `${m.poolId || m.name}:${m.rank || ''}`).join('|');
     }
 
     // ========== CUSTOM FREE BATTLE SIMULATOR ==========
@@ -2734,7 +2877,17 @@
       this.renderCustomBattleModal();
     }
 
+    renderCustomEnvInfo() {
+      const tSel = document.getElementById('cb-terrain');
+      const box = document.getElementById('cb-env-info');
+      if (!tSel || !box || !ACGame.getBattleEnvironment) return;
+      const env = ACGame.getBattleEnvironment(tSel.value || 'grid');
+      box.style.borderLeftColor = env.color || 'var(--cyan)';
+      box.innerHTML = `<strong style="color:${env.color || 'var(--cyan)'};">${env.icon} ${env.name}</strong>：${env.summary}`;
+    }
+
     renderCustomBattleModal() {
+      this.renderCustomEnvInfo();
       const cb = this.customBattle;
       document.getElementById('btn-cb-side-ally').classList.toggle('active', cb.addSide === 'ally');
       document.getElementById('btn-cb-side-enemy').classList.toggle('active', cb.addSide === 'enemy');
@@ -2912,6 +3065,7 @@
       if (customBgm) ACGame.audio.playBgm(customBgm);
       else ACGame.audio.playRandomCombatBgm();
       document.getElementById('combat-mission-name').textContent = this.pendingMission.title;
+      this.updateCombatEnvBadge(terrain);
 
       const bossTpl = cb.enemies.map((id) => ACGame.UNIT_TEMPLATES[id]).find((t) => t && t.gimmickHint);
       this.combat.start({
@@ -4051,8 +4205,18 @@
       const s = this.state;
       const pf = s.playerFaction || 'arquebus';
       const owned = s.nodes.filter((n) => n.owner === pf);
-      const incCoam = Math.round(owned.reduce((sum, n) => sum + n.incomeCoam, 0) * this.getIncomeMultiplier());
-      const incSup = Math.round(owned.reduce((sum, n) => sum + n.incomeSup, 0) * this.getSupplyOutputMultiplier());
+      let relayCount = 0;
+      const baseCoamSum = owned.reduce((sum, n) => {
+        const hasRelay = s.nodeFacilities && s.nodeFacilities[n.id] === 'relay';
+        if (hasRelay) relayCount++;
+        return sum + Math.round(n.incomeCoam * (hasRelay ? 1.25 : 1.0));
+      }, 0);
+      const baseSupSum = owned.reduce((sum, n) => {
+        const hasRelay = s.nodeFacilities && s.nodeFacilities[n.id] === 'relay';
+        return sum + n.incomeSup + (hasRelay ? 3 : 0);
+      }, 0);
+      const incCoam = Math.round(baseCoamSum * this.getIncomeMultiplier());
+      const incSup = Math.round(baseSupSum * this.getSupplyOutputMultiplier());
       const upkeep = this.getWeeklyUpkeep();
       const net = incCoam - upkeep;
 
@@ -4080,7 +4244,7 @@
       s.marketPrice = Math.max(1100, Math.min(3200, s.marketPrice + shift));
 
       this.addSitrep(
-        `【週次決算】拠点収入 ${incCoam.toLocaleString()} − 維持費/人件費 ${upkeep.toLocaleString()}。→ 結果：純収支 ${net >= 0 ? '+' : ''}${net.toLocaleString()} COAM / 物資+${incSup}。`,
+        `【週次決算】拠点収入 ${incCoam.toLocaleString()}${relayCount > 0 ? `(中継所×${relayCount}補正込)` : ''} − 維持費/人件費 ${upkeep.toLocaleString()}。→ 結果：純収支 ${net >= 0 ? '+' : ''}${net.toLocaleString()} COAM / 物資+${incSup}。`,
         net >= 0 ? 'cyan' : 'warn'
       );
 
@@ -4209,6 +4373,13 @@
       node.mercCheckedOwner = null;
       node.healerCheckedOwner = null;
       node.hasEnemyHealer = false;
+      if (this.state.nodeFacilities && this.state.nodeFacilities[node.id]) {
+        const lostFac = ACGame.getNodeFacilityDef ? ACGame.getNodeFacilityDef(this.state.nodeFacilities[node.id]) : null;
+        delete this.state.nodeFacilities[node.id];
+        if (lostFac) {
+          this.addSitrep(`【施設損壊】「${node.name}」の陥落に伴い、建設していた「${lostFac.name}」が破壊された！`, 'warn');
+        }
+      }
       this.state.roster.forEach((u) => {
         if (u.garrisonNodeId === node.id) u.garrisonNodeId = null;
       });
@@ -4545,8 +4716,11 @@
         return;
       }
 
+      const hasTurret = !!(s.nodeFacilities && s.nodeFacilities[raid.nodeId] === 'turret');
       const garrPower = Math.round(
-        garr.reduce((sum, u) => sum + this.getUnitGarrisonPower(u) * (0.5 + 0.5 * (u.currentAp / u.ap)), 0) * this.getGarrisonDefenseMultiplier()
+        garr.reduce((sum, u) => sum + this.getUnitGarrisonPower(u) * (0.5 + 0.5 * (u.currentAp / u.ap)), 0) *
+          this.getGarrisonDefenseMultiplier() *
+          (hasTurret ? 1.22 : 1.0)
       );
       const enemyPower =
         raid.enemies.reduce((sum, eid) => sum + ((ACGame.UNIT_TEMPLATES[eid] || {}).power || 30), 0) +
@@ -4563,7 +4737,7 @@
         s.unrest = Math.max(0, s.unrest - 10);
         ACGame.audio.victory();
         this.addSitrep(
-          `【守備隊・自動迎撃成功】「${node.name}」の駐留守備隊(${garr.length}機 / 戦力${garrPower})が${raid.attackerName}(戦力${enemyPower})を撃退！→ 結果：拠点を死守し報奨金+22,000 COAM獲得。`,
+          `【守備隊・自動迎撃成功】「${node.name}」の駐留守備隊(${garr.length}機 / 戦力${garrPower}${hasTurret ? '・防空砲台+22%' : ''})が${raid.attackerName}(戦力${enemyPower})を撃退！→ 結果：拠点を死守し報奨金+22,000 COAM獲得。`,
           'gold'
         );
       } else {
@@ -4588,6 +4762,163 @@
       s.activeRaid = null;
       this.renderStrategyUI();
       this.saveCampaign();
+    }
+
+    // ========== OCCUPIED NODE FACILITY MANAGEMENT (ver.3.8.0) ==========
+    getNodeFacility(nodeId) {
+      if (!this.state || !this.state.nodeFacilities || !nodeId) return null;
+      const facId = this.state.nodeFacilities[nodeId];
+      return facId && ACGame.getNodeFacilityDef ? ACGame.getNodeFacilityDef(facId) : null;
+    }
+
+    getBattleFacilityBuffs(nodeId, mode) {
+      const buffs = { dockPa: 0, dockExpenseDiscount: 0, radarReveal: false, radarAtkBonus: 0, turretBarrage: false, notes: [] };
+      if (!this.state || !nodeId || mode === 'custom') return buffs;
+      const pf = this.state.playerFaction || 'arquebus';
+      const targetNode = (this.state.nodes || []).find((n) => n.id === nodeId);
+      if (!targetNode) return buffs;
+
+      const facMap = this.state.nodeFacilities || {};
+      const neighborIds = Array.isArray(targetNode.neighbors) ? targetNode.neighbors : [];
+      const adjOwned = (this.state.nodes || []).filter(
+        (n) => n.owner === pf && (neighborIds.includes(n.id) || (Array.isArray(n.neighbors) && n.neighbors.includes(targetNode.id)))
+      );
+
+      const selfFac = targetNode.owner === pf ? facMap[targetNode.id] : null;
+      const hasDock = selfFac === 'dock' || adjOwned.some((n) => facMap[n.id] === 'dock');
+      const hasRadar = mode !== 'raid' && adjOwned.some((n) => facMap[n.id] === 'radar');
+      const hasTurret = mode === 'raid' && selfFac === 'turret';
+
+      if (hasDock) {
+        buffs.dockPa = 120;
+        buffs.dockExpenseDiscount = 0.25;
+        buffs.notes.push('🔧 前方整備ドック支援：補給費-25% / 開幕PA+120');
+      }
+      if (hasRadar) {
+        buffs.radarReveal = true;
+        buffs.radarAtkBonus = 0.06;
+        buffs.notes.push('📡 監視レーダー網支援：敵全編成開示 / 味方火力+6%');
+      }
+      if (hasTurret) {
+        buffs.turretBarrage = true;
+        buffs.notes.push('🛡 自動防空砲台稼働：開幕時に敵全体へ先制対空砲撃(AP-10%/ACS+25)');
+      }
+      return buffs;
+    }
+
+    openFacilityModal(nodeId) {
+      if (!this.state) return;
+      const pf = this.state.playerFaction || 'arquebus';
+      const node = (this.state.nodes || []).find((n) => n.id === nodeId);
+      if (!node || node.owner !== pf || node.isFinalNode) {
+        ACGame.audio.alert();
+        return;
+      }
+      this.facilityNodeId = nodeId;
+      ACGame.audio.click();
+      this.renderFacilityModal();
+      const modal = document.getElementById('modal-facility');
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    renderFacilityModal() {
+      const s = this.state;
+      if (!s || !this.facilityNodeId) return;
+      const pf = s.playerFaction || 'arquebus';
+      const node = (s.nodes || []).find((n) => n.id === this.facilityNodeId);
+      if (!node || node.owner !== pf) return;
+
+      const curFac = this.getNodeFacility(node.id);
+      const env = ACGame.getBattleEnvironment ? ACGame.getBattleEnvironment(node.terrain) : null;
+      document.getElementById('facility-modal-title').textContent = `BASE FACILITY // ${node.name}`;
+      document.getElementById('facility-briefing').innerHTML =
+        `<strong class="gold">${node.name}</strong>（現在資金: <span class="gold">${s.coam.toLocaleString()} COAM</span> / 物資: <span class="cyan">${s.supplies}</span>）${env ? ` | ${env.icon} 戦場環境: ${env.name}` : ''}<br>` +
+        `占拠拠点に戦略施設を1つ建設できます。前線には「整備ドック」「レーダー網」「防空砲台」、後方の高収入拠点には「補給中継所」が効果的です。`;
+
+      const curBox = document.getElementById('facility-current-box');
+      if (curFac) {
+        const refund = Math.round(curFac.costCoam * 0.4);
+        curBox.innerHTML = `
+          <div>
+            <div class="sub-title" style="margin-bottom:2px;">現在稼働中の施設</div>
+            <div><strong style="color:${curFac.color};">${curFac.icon} ${curFac.name}</strong> — <span class="muted-note">${curFac.shortDesc}</span></div>
+          </div>
+          <button id="btn-facility-demolish" class="ac-btn mini danger">解体・撤去 (+${refund.toLocaleString()} COAM返還)</button>
+        `;
+        const demBtn = document.getElementById('btn-facility-demolish');
+        if (demBtn) demBtn.addEventListener('click', () => this.demolishNodeFacility(node.id));
+      } else {
+        curBox.innerHTML = `<div class="muted-note" style="margin:0;">現在この拠点に施設は建設されていません。下の一覧から1つ選んで建設できます。</div>`;
+      }
+
+      const cat = document.getElementById('facility-catalog');
+      cat.innerHTML = '';
+      (ACGame.NODE_FACILITIES || []).forEach((f) => {
+        const isInstalled = curFac && curFac.id === f.id;
+        const canAfford = !curFac && s.coam >= f.costCoam && s.supplies >= f.costSup;
+        const card = document.createElement('div');
+        card.className = `facility-card ${isInstalled ? 'installed' : ''}`;
+        card.style.borderLeftColor = f.color || 'var(--cyan)';
+        card.innerHTML = `
+          <div>
+            <div class="facility-card-head">
+              <span class="facility-card-name">${f.icon} ${f.name}</span>
+              <span class="badge" style="border-color:${f.color};color:${f.color};">${isInstalled ? '稼働中' : `記号 [${f.code}]`}</span>
+            </div>
+            <div class="facility-card-desc" style="margin-top:5px;">${f.desc}</div>
+          </div>
+          <div class="facility-card-foot">
+            <span class="facility-cost">${f.costCoam.toLocaleString()} COAM / 物資${f.costSup}</span>
+            <button class="ac-btn mini ${isInstalled ? 'gold-outline' : 'cyan-outline'}" ${canAfford ? '' : 'disabled'}>
+              ${isInstalled ? '建設済み' : curFac ? '既存施設を解体後に建設可' : '建設する'}
+            </button>
+          </div>
+        `;
+        const btn = card.querySelector('button');
+        if (btn && canAfford) {
+          btn.addEventListener('click', () => this.buildNodeFacility(node.id, f.id));
+        }
+        cat.appendChild(card);
+      });
+    }
+
+    buildNodeFacility(nodeId, facId) {
+      const s = this.state;
+      if (!s) return;
+      const pf = s.playerFaction || 'arquebus';
+      const node = (s.nodes || []).find((n) => n.id === nodeId);
+      const f = ACGame.getNodeFacilityDef ? ACGame.getNodeFacilityDef(facId) : null;
+      if (!node || node.owner !== pf || !f) return;
+      if (!s.nodeFacilities) s.nodeFacilities = {};
+      if (s.nodeFacilities[nodeId]) return;
+      if (s.coam < f.costCoam || s.supplies < f.costSup) {
+        ACGame.audio.alert();
+        return;
+      }
+      s.coam -= f.costCoam;
+      s.supplies -= f.costSup;
+      s.nodeFacilities[nodeId] = f.id;
+      ACGame.audio.confirm();
+      this.addSitrep(`【施設建設】「${node.name}」に「${f.icon}${f.name}」を建設（${f.costCoam.toLocaleString()} COAM / 物資${f.costSup}）。→ 結果：${f.shortDesc}！`, 'cyan');
+      this.saveCampaign();
+      this.renderFacilityModal();
+      this.renderStrategyUI();
+    }
+
+    demolishNodeFacility(nodeId) {
+      const s = this.state;
+      if (!s || !s.nodeFacilities || !s.nodeFacilities[nodeId]) return;
+      const node = (s.nodes || []).find((n) => n.id === nodeId);
+      const f = ACGame.getNodeFacilityDef ? ACGame.getNodeFacilityDef(s.nodeFacilities[nodeId]) : null;
+      if (!f) return;
+      const refund = Math.round(f.costCoam * 0.4);
+      delete s.nodeFacilities[nodeId];
+      s.coam += refund;
+      ACGame.audio.click();
+      this.addSitrep(`【施設解体】「${node ? node.name : nodeId}」の「${f.name}」を解体撤去（+${refund.toLocaleString()} COAM返還）。`, 'cyan');
+      this.saveCampaign();
+      this.renderFacilityModal();
+      this.renderStrategyUI();
     }
 
     // ========== PERSONNEL / STAFF MANAGEMENT ==========
@@ -5496,9 +5827,17 @@
       const defectWarn = defects.length > 0
         ? '<br><strong class="coral">★ 緊急事態: 一部の主力エースが戦線離反し、敵として立ち塞がっています！</strong>'
         : '';
+      const envInfo = ACGame.getBattleEnvironment ? ACGame.getBattleEnvironment(m.terrain) : null;
+      const envHtml = envInfo
+        ? `<div class="env-brief-line" style="border-left-color:${envInfo.color || 'var(--cyan)'};"><strong style="color:${envInfo.color || 'var(--cyan)'};">${envInfo.icon} 戦場環境【${envInfo.name}】</strong>：${envInfo.summary}<br><span class="muted-note">${envInfo.desc}</span></div>`
+        : '';
+      const facBuffs = this.getBattleFacilityBuffs(m.nodeId, m.mode);
+      const facHtml = facBuffs.notes.length > 0
+        ? `<div class="env-brief-line" style="border-left-color:var(--gold);"><strong class="gold">🏗 自軍拠点施設支援</strong><br>${facBuffs.notes.join('<br>')}</div>`
+        : '';
 
       document.getElementById('deploy-briefing').innerHTML =
-        `${m.briefing}${bribed ? '<br><strong class="gold">★ 工作済み: 戦闘開始時に敵の一部が寝返ります！</strong>' : ''}${hqSupportWarn}${truceBreakWarn}${defectWarn}`;
+        `${m.briefing}${bribed ? '<br><strong class="gold">★ 工作済み: 戦闘開始時に敵の一部が寝返ります！</strong>' : ''}${hqSupportWarn}${truceBreakWarn}${defectWarn}${envHtml}${facHtml}`;
 
       // Ally Picker (Max 6 units on 9x9 grid; excludes units stationed at OTHER bases)
       const picker = document.getElementById('deploy-roster-picker');
@@ -5554,9 +5893,9 @@
         picker.appendChild(card);
       });
 
-      // Enemy Preview (Revealed based on Intel Staff count!)
+      // Enemy Preview (Revealed based on Intel Staff count or adjacent Radar Network!)
       const intelCount = this.state.staff.intel || 0;
-      const revealLimit = m.mode === 'final' ? 99 : Math.max(1, intelCount * 2);
+      const revealLimit = (m.mode === 'final' || facBuffs.radarReveal) ? 99 : Math.max(1, intelCount * 2);
       const preview = document.getElementById('deploy-enemy-preview');
       preview.innerHTML = '';
 
@@ -5593,7 +5932,7 @@
       // Preview Enemy-Hired Independent Mercenary (if enemy hired one!)
       if (m.enemyMerc) {
         const em = m.enemyMerc;
-        const revealedMerc = m.enemies.length < revealLimit || intelCount >= 2;
+        const revealedMerc = facBuffs.radarReveal || m.enemies.length < revealLimit || intelCount >= 2;
         const mCard = document.createElement('div');
         mCard.className = 'unit-card irregular';
         if (revealedMerc) {
@@ -5621,7 +5960,8 @@
       const estSortie = avail
         .filter((u) => this.selectedDeployUids.has(u.rosterUid))
         .reduce((sum, u) => sum + u.sortieCost, 0);
-      document.getElementById('deploy-summary').textContent = `選択中: ${this.selectedDeployUids.size} / 6 機（基本出撃費: ${estSortie.toLocaleString()} COAM）`;
+      const dockTag = facBuffs.dockExpenseDiscount > 0 ? ' / 整備ドック支援: 精算補給費-25%' : '';
+      document.getElementById('deploy-summary').textContent = `選択中: ${this.selectedDeployUids.size} / 6 機（基本出撃費: ${estSortie.toLocaleString()} COAM${dockTag}）`;
       document.getElementById('btn-launch-battle').disabled = this.selectedDeployUids.size === 0;
     }
 
@@ -5651,6 +5991,9 @@
       if (battleBgm) ACGame.audio.playBgm(battleBgm);
       else ACGame.audio.playRandomCombatBgm();
       document.getElementById('combat-mission-name').textContent = m.title;
+      this.updateCombatEnvBadge(m.terrain);
+      const facilityBuffs = this.getBattleFacilityBuffs(m.nodeId, m.mode);
+      m.facilityBuffs = facilityBuffs;
 
       const bossTpl = m.enemies.map((id) => ACGame.UNIT_TEMPLATES[id]).find((t) => t && t.gimmickHint);
       let softened =
@@ -5704,7 +6047,8 @@
         orcUnlocked: !!this.state.flags.orc_unlocked,
         playerFaction: this.state.playerFaction || 'arquebus',
         operatorAtkMult: this.getOperatorAtkMultiplier(),
-        doctorApMult: this.getDoctorApMultiplier()
+        doctorApMult: this.getDoctorApMultiplier(),
+        facilityBuffs
       });
     }
 
@@ -5961,10 +6305,12 @@
         delete this.state.bribedNodes[m.nodeId];
       }
 
-      // Strict AC6 Expense Deductions (Mechanic staff reduces costs!)
+      // Strict AC6 Expense Deductions (Mechanic staff + Forward Maintenance Dock reduce costs!)
       const disc = this.getExpenseDiscount();
-      const ammoCost = Math.round(summary.ammoExpense * (1 - disc));
-      const repairCost = Math.round(summary.repairExpense * (1 - disc));
+      const dockDisc = (m && m.facilityBuffs && m.facilityBuffs.dockExpenseDiscount) || 0;
+      const expenseMult = (1 - disc) * (1 - dockDisc);
+      const ammoCost = Math.round(summary.ammoExpense * expenseMult);
+      const repairCost = Math.round(summary.repairExpense * expenseMult);
       let grossReward = 0;
       let mercBounty = 0;
       const bountyTable = { D: 6000, C: 10000, B: 14000, A: 18000, S: 24000, IRREGULAR: 30000 };
@@ -6111,8 +6457,8 @@
           <div class="balance-row"><span>作戦成功報酬${this.state.hardMode ? ' (HARD +20%)' : ''}</span><span class="gold">+${grossReward.toLocaleString()} COAM</span></div>
           ${sRankBonus > 0 ? `<div class="balance-row"><span>Sランク達成 特別報奨金</span><span class="gold">+${sRankBonus.toLocaleString()} COAM</span></div>` : ''}
           ${mercBounty > 0 ? `<div class="balance-row"><span>独立傭兵撃破報奨 (${defeatedMercNames.join('・')})</span><span class="gold">+${mercBounty.toLocaleString()} COAM</span></div>` : ''}
-          <div class="balance-row"><span>弾薬・EN・支援費${disc > 0 ? ` (整備士-${Math.round(disc * 100)}%)` : ''}</span><span class="coral">-${ammoCost.toLocaleString()} COAM</span></div>
-          <div class="balance-row"><span>機体損傷修理費</span><span class="coral">-${repairCost.toLocaleString()} COAM</span></div>
+          <div class="balance-row"><span>弾薬・EN・支援費${(disc > 0 || dockDisc > 0) ? ` (${[disc > 0 ? `整備士-${Math.round(disc * 100)}%` : '', dockDisc > 0 ? `ドック-${Math.round(dockDisc * 100)}%` : ''].filter(Boolean).join('・')})` : ''}</span><span class="coral">-${ammoCost.toLocaleString()} COAM</span></div>
+          <div class="balance-row"><span>機体損傷修理費${dockDisc > 0 ? ` (ドック-${Math.round(dockDisc * 100)}%)` : ''}</span><span class="coral">-${repairCost.toLocaleString()} COAM</span></div>
           <div class="balance-row total"><span>純収支 (NET BALANCE)</span><span class="${netProfit >= 0 ? 'cyan' : 'coral'}">${netProfit >= 0 ? '+' : ''}${netProfit.toLocaleString()} COAM</span></div>
         </div>
         ${mvpHtml}
@@ -6690,6 +7036,7 @@
       const infoEl = document.getElementById('selected-node-info');
       const deployBtn = document.getElementById('btn-deploy-mission');
       const garrBtn = document.getElementById('btn-garrison-node');
+      const facBtn = document.getElementById('btn-facility-node');
       const bribeBtn = document.getElementById('btn-bribe-node');
       const bribeStatus = document.getElementById('bribe-status');
 
@@ -6698,10 +7045,16 @@
         const canAtk = ACGame.canAttackNode(s, node);
         const isOwned = node.owner === pf;
         const garr = isOwned ? this.getNodeGarrison(node.id) : [];
+        const fac = isOwned ? this.getNodeFacility(node.id) : null;
+        const env = ACGame.getBattleEnvironment ? ACGame.getBattleEnvironment(node.terrain) : null;
+        const effNodeCoam = fac && fac.id === 'relay' ? Math.round(node.incomeCoam * 1.25) : node.incomeCoam;
+        const effNodeSup = fac && fac.id === 'relay' ? (node.incomeSup + 3) : node.incomeSup;
         const garrText = isOwned ? ` | <span class="cyan">駐留守備隊: ${garr.length}機</span>` : '';
+        const facText = fac ? ` | <span style="color:${fac.color};">${fac.icon}${fac.name}</span>` : '';
+        const envText = env ? ` | <span style="color:${env.color};" title="${env.desc}">${env.icon}${env.tag}</span>` : '';
         const sBadge = s.sRankNodes && s.sRankNodes[node.id] ? ' <span class="badge gold">★RANK S制圧</span>' : '';
         infoEl.innerHTML = node.unlocked
-          ? `<strong class="${node.isFinalNode ? 'coral' : 'gold'}">${node.name}</strong>${sBadge} [${fName}]${node.incomeCoam ? ` — 週収:${node.incomeCoam.toLocaleString()} COAM / 物資+${node.incomeSup}` : ''}${garrText}<br>${node.desc}`
+          ? `<strong class="${node.isFinalNode ? 'coral' : 'gold'}">${node.name}</strong>${sBadge} [${fName}]${node.incomeCoam ? ` — 週収:${effNodeCoam.toLocaleString()} COAM / 物資+${effNodeSup}` : ''}${garrText}${facText}${envText}<br>${node.desc}`
           : `<strong>${node.name} [暗号化・未解放]</strong><br>解放条件: ${node.unlockHint}`;
         deployBtn.disabled = !canAtk;
         deployBtn.textContent = node.isFinalNode ? '▶ 最終決戦へ出撃 [FINAL BOSS]' : '▶ 作戦開始 [DEPLOY]';
@@ -6722,8 +7075,15 @@
         if (isOwned) {
           garrBtn.classList.remove('hidden');
           garrBtn.textContent = `🛡 守備隊配備 (${garr.length}機駐留)`;
+          if (facBtn && !node.isFinalNode) {
+            facBtn.classList.remove('hidden');
+            facBtn.textContent = fac ? `${fac.icon} 施設: ${fac.name}` : '🏗 施設建設 [未設]';
+          } else if (facBtn) {
+            facBtn.classList.add('hidden');
+          }
         } else {
           garrBtn.classList.add('hidden');
+          if (facBtn) facBtn.classList.add('hidden');
         }
         const bCost = this.getBribeCost();
         const bRate = this.getBribeSuccessRate();
@@ -6994,6 +7354,99 @@
       document.getElementById('intel-log').innerHTML = s.logs
         .map((l) => `<div class="log-item ${l.tone}"><span class="log-date">${l.date}</span>${l.msg}</div>`)
         .join('');
+
+      this.updateStrategyTabBadges();
+    }
+
+    updateStrategyTabBadges() {
+      const s = this.state;
+      if (!s) return;
+      const pf = s.playerFaction || 'arquebus';
+      const prodDisc = this.getProductionDiscount();
+
+      // 1. Logistics: Unlocked special unique flagship ready to build OR high supplies ready to sell when COAM is critically low
+      const specialReady = Object.values(ACGame.UNIT_TEMPLATES || []).some((tpl) => {
+        if (!tpl.producible || !tpl.requiresFlag || !s.flags[tpl.requiresFlag]) return false;
+        if (tpl.ownerFaction && tpl.ownerFaction !== pf && tpl.ownerFaction !== 'all') return false;
+        if (tpl.uniqueMax && s.roster.filter((u) => u.templateId === tpl.id).length >= tpl.uniqueMax) return false;
+        const cost = Math.round(tpl.costCoam * (1 - prodDisc));
+        return s.coam >= cost && s.supplies >= tpl.costSup;
+      });
+      const lowFundsCanSell = s.coam < 10000 && s.supplies >= 10;
+
+      // 2. Staff & Espionage: Detected incoming enemy raid plot!
+      const detectedPlots = (s.interceptedPlots || []).filter((p) => p.detected);
+
+      // 3. Mercs & Covert Ops: New high-rank merc unseen OR BRANCH contract available OR selected node bribeable
+      const curMercSig = this.getMercPoolSignature();
+      const hasUnseenHighMerc =
+        this.activeStrategyTab !== 'mercs' &&
+        curMercSig !== this.seenMercPoolSig &&
+        (s.mercPool || []).some((m) => m.isIrregular || m.rank === 'S' || m.rank === 'A');
+      const branchCost = this.getBranchContractCost();
+      const branchReady =
+        this.activeStrategyTab !== 'mercs' &&
+        !!(s.flags && s.flags.branch_pact) &&
+        !s.roster.some((u) => u.templateId === 'branch_p_nightfall') &&
+        s.coam >= branchCost;
+
+      // 4. Diplomacy: Truce expiring soon (<= 3 days)
+      const expiringTruces = Object.keys(s.diplomacy || {}).filter((fk) => {
+        const d = s.diplomacy[fk];
+        return d && d.truceDays > 0 && d.truceDays <= 3 && !(s.eliminatedFactions && s.eliminatedFactions[fk]);
+      });
+
+      // 5. Intel: Unread important SITREP entries
+      const unreadIntel = this.activeStrategyTab !== 'intel' && (this.unreadIntelCount || 0) > 0;
+
+      const states = {
+        logistics: specialReady
+          ? { show: true, tone: 'gold', reason: '終盤解放の固有主力機体が生産可能です' }
+          : lowFundsCanSell
+            ? { show: true, tone: 'coral', reason: '資金低下中：物資を売却して資金補充できます' }
+            : { show: false, tone: '', reason: '' },
+        staff: detectedPlots.length > 0
+          ? { show: true, tone: 'coral', reason: `諜報網が敵の襲撃計画（${detectedPlots.length}件）を事前察知しています` }
+          : { show: false, tone: '', reason: '' },
+        mercs: branchReady
+          ? { show: true, tone: 'gold', reason: '第三勢力「ブランチ」の特別契約が可能です' }
+          : hasUnseenHighMerc
+            ? { show: true, tone: 'cyan', reason: '高ランク独立傭兵が新規入荷しています' }
+            : { show: false, tone: '', reason: '' },
+        diplomacy: expiringTruces.length > 0
+          ? { show: true, tone: 'coral', reason: `一時休戦の期限切れ間近（残3日以内：${expiringTruces.length}勢力）` }
+          : { show: false, tone: '', reason: '' },
+        intel: unreadIntel
+          ? { show: true, tone: 'cyan', reason: `未確認の重要戦況報告が ${this.unreadIntelCount}件 あります` }
+          : { show: false, tone: '', reason: '' }
+      };
+
+      let anyAlert = false;
+      let anyUrgent = false;
+      Object.keys(states).forEach((tabKey) => {
+        const st = states[tabKey];
+        const btn = document.querySelector(`.tab-btn[data-tab="${tabKey}"]`);
+        const dot = document.querySelector(`.tab-alert-dot[data-tab-dot="${tabKey}"]`);
+        if (dot) {
+          dot.classList.toggle('hidden', !st.show);
+          dot.classList.toggle('coral', st.tone === 'coral');
+          dot.classList.toggle('cyan', st.tone === 'cyan');
+        }
+        if (btn) {
+          btn.title = st.show ? st.reason : '';
+        }
+        if (st.show) {
+          anyAlert = true;
+          if (st.tone === 'coral') anyUrgent = true;
+        }
+      });
+
+      const mobileDot = document.getElementById('mobile-right-alert-dot');
+      if (mobileDot) {
+        mobileDot.classList.toggle('hidden', !anyAlert);
+        mobileDot.classList.toggle('coral', anyUrgent);
+        mobileDot.classList.toggle('cyan', anyAlert && !anyUrgent);
+      }
     }
   }
 

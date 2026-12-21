@@ -1280,10 +1280,23 @@ canvas {
   min-height: 46px;
 }
 .map-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 250px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  min-width: 280px;
+}
+.map-actions .hero-btn,
+.map-actions #btn-sea-crossing,
+.map-actions #btn-auto-defend {
+  grid-column: 1 / -1;
+}
+.map-actions #btn-garrison-node,
+.map-actions #btn-facility-node {
+  font-size: 11.5px;
+  padding: 7px 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Roster & Cards */
@@ -4256,5 +4269,237 @@ body.hide-kbd-hints .kbd-hint {
     flex-direction: column;
     gap: 6px;
     text-align: left;
+  }
+}
+
+/* ========== ver.3.8.0: TAB ALERT DOTS, NOW PLAYING TOAST, BATTLE ENV, NODE FACILITIES ========== */
+.tab-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.tab-alert-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 8px rgba(240, 194, 75, 0.9);
+  pointer-events: none;
+  animation: tabDotPulse 1.8s ease-in-out infinite;
+}
+.tab-alert-dot.coral {
+  background: var(--coral);
+  box-shadow: 0 0 8px rgba(255, 71, 94, 0.95);
+}
+.tab-alert-dot.cyan {
+  background: var(--cyan);
+  box-shadow: 0 0 8px rgba(72, 229, 255, 0.9);
+}
+.mobile-nav-btn {
+  position: relative;
+}
+.mobile-nav-dot {
+  position: absolute;
+  top: 5px;
+  right: 8px;
+}
+@keyframes tabDotPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.25); opacity: 0.65; }
+}
+body.reduced-motion .tab-alert-dot {
+  animation: none;
+}
+
+/* BGM NOW PLAYING Toast (Bottom-Left so it NEVER overlaps Achievement Toast or Comms) */
+.bgm-toast {
+  position: fixed;
+  bottom: 16px;
+  left: 16px;
+  z-index: 210;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(340px, calc(100vw - 32px));
+  padding: 8px 13px;
+  background: rgba(8, 14, 26, 0.94);
+  border: 1px solid rgba(72, 229, 255, 0.65);
+  border-left: 3px solid var(--cyan);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.55), 0 0 14px rgba(72, 229, 255, 0.2);
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 0.28s ease, transform 0.28s ease;
+}
+.bgm-toast.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+.bgm-toast.secret {
+  border-color: rgba(240, 194, 75, 0.8);
+  border-left-color: var(--gold);
+  box-shadow: 0 4px 22px rgba(0, 0, 0, 0.6), 0 0 18px rgba(240, 194, 75, 0.3);
+}
+.bgm-toast-note {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  color: var(--cyan);
+  background: rgba(72, 229, 255, 0.12);
+  border: 1px solid rgba(72, 229, 255, 0.45);
+}
+.bgm-toast.secret .bgm-toast-note {
+  color: var(--gold);
+  background: rgba(240, 194, 75, 0.16);
+  border-color: rgba(240, 194, 75, 0.55);
+}
+.bgm-toast-body {
+  min-width: 0;
+}
+.bgm-toast-kicker {
+  font-family: var(--font-en);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  color: var(--cyan);
+}
+.bgm-toast.secret .bgm-toast-kicker {
+  color: var(--gold);
+}
+.bgm-toast-title {
+  font-family: var(--font-en);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bgm-toast-sub {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body.reduced-motion .bgm-toast {
+  transition: none;
+  transform: none;
+}
+
+/* Combat Environment Badge & Deploy / Custom Env Info */
+.combat-title-wrap {
+  flex-wrap: wrap;
+}
+.badge.env-badge {
+  border-color: rgba(72, 229, 255, 0.6);
+  color: #e6f7ff;
+  background: rgba(14, 30, 48, 0.85);
+  cursor: help;
+  white-space: nowrap;
+}
+.env-brief-line {
+  margin-top: 6px;
+  padding: 5px 8px;
+  background: rgba(12, 24, 40, 0.72);
+  border-left: 3px solid var(--cyan);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+.cb-env-info {
+  margin-top: 5px;
+  padding: 4px 7px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-sub);
+  background: rgba(10, 20, 34, 0.75);
+  border-left: 2px solid var(--cyan);
+}
+
+/* Node Facility Modal & Cards */
+.facility-current-box {
+  margin-top: 8px;
+  padding: 10px 12px;
+  background: rgba(12, 22, 38, 0.85);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.facility-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 6px;
+}
+.facility-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  background: rgba(10, 17, 30, 0.9);
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--cyan);
+}
+.facility-card.installed {
+  border-color: var(--gold);
+  background: rgba(34, 28, 12, 0.45);
+}
+.facility-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.facility-card-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+}
+.facility-card-desc {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-sub);
+}
+.facility-card-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 6px;
+  border-top: 1px solid rgba(148, 184, 214, 0.16);
+}
+.facility-cost {
+  font-family: var(--font-en);
+  font-size: 11px;
+  color: var(--gold);
+}
+
+@media (max-width: 900px) {
+  .bgm-toast {
+    bottom: 60px;
+    left: 8px;
+    right: 8px;
+    max-width: none;
+    padding: 7px 10px;
+  }
+  .facility-grid {
+    grid-template-columns: 1fr;
+  }
+  .badge.env-badge {
+    font-size: 10px;
+    padding: 2px 6px;
   }
 }

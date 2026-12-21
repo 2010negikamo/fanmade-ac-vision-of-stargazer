@@ -627,6 +627,22 @@
           ctx.fillRect(node.x + 8, node.y + 4, 4, 4);
         }
 
+        // Constructed Node Facility Badge (owned bases only; shifts to bottom-right in CUD mode to avoid faction tag)
+        if (node.owner === pf && state.nodeFacilities && state.nodeFacilities[node.id]) {
+          const facDef = ACGame.getNodeFacilityDef ? ACGame.getNodeFacilityDef(state.nodeFacilities[node.id]) : null;
+          if (facDef) {
+            const fx = cbMode ? node.x + 7 : node.x - 16;
+            const fy = node.y + 3;
+            ctx.fillStyle = '#07101c';
+            ctx.fillRect(fx, fy, 10, 9);
+            ctx.strokeStyle = facDef.color || '#48e5ff';
+            ctx.strokeRect(fx + 0.5, fy + 0.5, 9, 8);
+            ctx.fillStyle = facDef.color || '#48e5ff';
+            ctx.font = 'bold 7px monospace';
+            ctx.fillText(facDef.code || 'F', fx + 2.5, fy + 7.2);
+          }
+        }
+
         if (isSelected || isHover) {
           const b = isSelected ? 12 : 10;
           ctx.fillStyle = isSelected ? '#f0c24b' : '#48e5ff';
