@@ -72,6 +72,7 @@
     pal_ayre_ac: { d: '#282630', m: '#dce0ea', l: '#ffffff', a: '#d49aa6', g: '#ff6680' },
     pal_nineball: { d: '#1c0508', m: '#a80f18', l: '#ee222b', a: '#f0c24b', g: '#fff08a' },
     pal_seraph: { d: '#160307', m: '#9e0c18', l: '#ff1f32', a: '#f5c84c', g: '#fff6a8' },
+    pal_white_glint: { d: '#1e2530', m: '#cfd9e6', l: '#ffffff', a: '#4f647d', g: '#5ce8ff' },
 
     // --- 12 WILD MERCENARY CUSTOM PALETTES ---
     merc_desert: { d: '#362d20', m: '#9e8862', l: '#cfc09b', a: '#c45e2b', g: '#ffbe40' },
@@ -390,6 +391,34 @@
       '........................',
       '........................',
       '........................'
+    ],
+
+    // 26x24 WHITE GLINT High-Mobility NEXT Super-Boss (Custom Free Battle Enemy Exclusive)
+    ac_white_glint: [
+      '..........................',
+      '..kk................kk....',
+      '.kllk......kkkk....kllk...',
+      '.klggk....kllllk..kgglk...',
+      '..kllmk..klgllglkkmlkk....',
+      '..kddmllklllaaallmddk.....',
+      '...kdllmmllllllllmmdk.....',
+      '....kkmmllaaaallmmkk......',
+      '..kkkkdmmllllllmmdkkkk....',
+      '.kggllkddmmmmmmddkllggk...',
+      '.kllmmkddddddddddkmmllk...',
+      '..kkkk.kllmaamllk.kkkk....',
+      '.......kmmlkklmmk.........',
+      '......kdddk..kdddk........',
+      '......klllk..klllk........',
+      '.....kmmllk..kllmmk.......',
+      '.....kddddk..kddddk.......',
+      '....kllmmk....kmmllk......',
+      '....kddggk....kggddk......',
+      '...kllllk......kllllk.....',
+      '...kdddk........kdddk.....',
+      '...kkkk..........kkkk.....',
+      '..........................',
+      '..........................'
     ],
 
     // 26x24 NINE-BALL SERAPH Giant Winged Crimson Super-Boss (Custom Free Battle Enemy Exclusive)

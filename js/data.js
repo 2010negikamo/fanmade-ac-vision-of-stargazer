@@ -7,7 +7,7 @@
 (function () {
   const ACGame = (window.ACGame = window.ACGame || {});
 
-  ACGame.VERSION = '3.8.3';
+  ACGame.VERSION = '3.8.4';
 
   ACGame.FACTION_INFO = {
     arquebus: { name: 'アーキバス', color: '#48e5ff', accent: '#f0c24b' },
@@ -1037,6 +1037,7 @@
     { id: 'custom_commander', name: '仮想戦場の設計者', desc: 'カスタム演習（フリーバトル）で勝利を収める', icon: '❖' },
     { id: 'nine_breaker', name: 'ナインブレイカー', desc: 'カスタム演習（フリーバトル）で赤いAC「ナインボール」を撃破する', icon: '9' },
     { id: 'irregular', name: 'イレギュラー', desc: 'カスタム演習（フリーバトル）で最終修正プログラム「ナインボール＝セラフ」を撃破する', icon: '★9' },
+    { id: 'flash_fall', name: '閃光堕とし', desc: 'カスタム演習（フリーバトル）で白き閃光「ホワイト・グリント」を撃破する', icon: '⚡✦' },
     { id: 'total_domination', name: 'ルビコン完全制覇', desc: '1つのキャンペーン内で通常拠点（全24拠点）をすべて制圧する', icon: '♛' },
     { id: 'true_stargazer', name: '星を見上げる者', desc: 'いずれかの勢力で勝利エンディングに到達する', icon: '✦' },
     { id: 'overseer_with_621', name: '共に見上げた花火', desc: 'RaD / オーバーシアールートでC4-621と仲間として共闘し、「レイヴンの火」を完遂する', icon: '◈' },
@@ -1197,6 +1198,11 @@
     seraph: {
       half: '「想定外の損傷を検知。……最終リミッター解除、全火器による完全排除へ移行します」',
       defeat: '「……システム機能停止……修正プログラム、完全喪失……『イレギュラー』を確認……」'
+    },
+    white_glint: {
+      half: '「装甲損傷を確認……だが、まだ落ちるわけにはいかない」',
+      reboot: '「ネクスト、ホワイト・グリントの撃破を… いや、待て… 再起動だと！ 有り得るのか、こんなネクストが…」',
+      defeat: '「……出力完全停止……白き閃光、沈黙……。見事だ、これほどの操縦者とは……」'
     }
   };
 
@@ -1314,6 +1320,18 @@
       startStorm: false,
       allies: ['am_p_raven_621', 'vesper_freud', 'balam_g1_michigan', 'rad_p_walter', 'rlf_p_ayre_echo', 'am_p_final_unit'],
       enemies: ['boss_nineball_seraph']
+    },
+    {
+      id: 'preset_white_glint_6v1',
+      name: '⑨ 【超絶】白き閃光「ホワイト・グリント」討伐（6対1）',
+      desc: '演習・敵専用の超高機動ネクスト「ホワイト・グリント」単騎へ挑む洋上6対1演習！超機動と広域スキル「アサルトアーマー」を撃ち破り実績「閃光堕とし」解除！',
+      terrain: 'ocean',
+      supportFaction: 'arquebus',
+      hardMode: false,
+      orcUnlocked: false,
+      startStorm: false,
+      allies: ['am_p_raven_621', 'vesper_rusty', 'balam_g1_michigan', 'rad_p_walter', 'vesper_freud', 'rlf_p_ayre_echo'],
+      enemies: ['boss_white_glint']
     }
   ];
 
@@ -3243,6 +3261,16 @@
       bossSkill: '月光レーザー光波＆肩部グレネード最終排除連撃',
       gimmickHint: '極限SUPER BOSS：毎T PA+450自動再生・スタッガー緊急復帰・第2形態で毎ターン3回連続行動！',
       desc: 'ナインボールが真の姿を現した最終修正プログラム機。翼状バインダーと双刃の月光ブレードを備え、PA自動再生と最大3回連続行動で最強の6機すら容赦なく排除する。撃破すると実績「イレギュラー」を解除！'
+    },
+
+    boss_white_glint: {
+      id: 'boss_white_glint', name: 'ホワイト・グリント', role: '【演習・敵専用】白き閃光・ネクスト',
+      sprite: 'ac_white_glint', factionPal: 'pal_white_glint',
+      power: 165, ap: 3800, atk: 430, def: 40, move: 7, range: 4, vision: 7, shieldMax: 1500,
+      weaponType: 'laser', isBoss: true, isFinalBoss: true, isCustomEnemyOnly: true, tacticalClass: 'assault',
+      bossSkill: 'アサルトアーマー（コジマ粒子広域爆発）',
+      gimmickHint: '演習・敵専用NEXT：低AP(3800)ながら超機動(移7・QB回避25%)＆2回行動＆範囲スキル「アサルトアーマー」で戦場を翻弄する白き閃光！',
+      desc: 'カスタム演習にのみ敵専用として出現する、白銀の超高機動ネクスト。ナインボールに匹敵する戦闘力に加え、圧倒的な機動力と広域スキル「アサルトアーマー」で戦場を駆け抜ける。撃破すると実績「閃光堕とし」を解除！'
     }
   };
 

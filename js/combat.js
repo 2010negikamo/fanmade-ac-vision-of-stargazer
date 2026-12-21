@@ -57,6 +57,7 @@
       this.kbCursor = null;
       this.lastMoveUndo = null;
       this.subtitleTimer = null;
+      this.commsSeqTimers = [];
 
       this.paCooldown = 0;
       this.orcCooldown = 0;
@@ -377,11 +378,36 @@
       const mercAlly = this.units.find((u) => u.side === 'ally' && u.alive && (u.isMerc || u.isIrregular));
       const seraphUnit = this.units.find((u) => u.side === 'enemy' && u.alive && u.templateId === 'boss_nineball_seraph');
       const nineballUnit = this.units.find((u) => u.side === 'enemy' && u.alive && u.templateId === 'boss_nineball');
+      const whiteGlintUnit = this.units.find((u) => u.side === 'enemy' && u.alive && u.templateId === 'boss_white_glint');
       if (seraphUnit) {
         seraphUnit.spotted = true;
         this.pushFeed('⚠ 緊急警報：ナインボール＝セラフ出現！「修正プログラム最終レベル、全システムチェック終了。戦闘モード起動……ターゲット確認、排除開始」');
         this.showMercCutin(seraphUnit, 'SERAPH', true);
         this.showCommsToast('ナインボール＝セラフ', '「修正プログラム最終レベル、全システムチェック終了。戦闘モード起動……ターゲット確認、排除開始」');
+      } else if (whiteGlintUnit) {
+        whiteGlintUnit.spotted = true;
+        this.pushFeed('⚠ 緊急警報：白き閃光「ホワイト・グリント」確認！超機動および広域スキル「アサルトアーマー」に厳重警戒せよ！');
+        this.showMercCutin(whiteGlintUnit, 'WHITE GLINT', true);
+        const wgIntroLines = [
+          '「こちらホワイト・グリント オペレーターです」',
+          '「貴方達は、ラインアークの主権領域を侵犯しています。速やかに退去してください」',
+          '「さもなければ、実力で排除します」'
+        ];
+        const isSubMode = ((ACGame.settings && ACGame.settings.commsMode) || 'danmaku') === 'subtitle';
+        const wgDelays = isSubMode ? [0, 2600, 6200] : [0, 1400, 3200];
+        wgIntroLines.forEach((line, idx) => {
+          const d = wgDelays[idx] || 0;
+          if (d === 0) {
+            this.showCommsToast('ホワイト・グリント オペレーター', line);
+          } else {
+            const tid = setTimeout(() => {
+              if (this.running && !this.finished) {
+                this.showCommsToast('ホワイト・グリント オペレーター', line);
+              }
+            }, d);
+            this.commsSeqTimers.push(tid);
+          }
+        });
       } else if (nineballUnit) {
         nineballUnit.spotted = true;
         this.pushFeed('⚠ 警告：正体不明の赤いAC「ナインボール」を確認！ 毎ターン2回行動・超高火力に警戒せよ！');
@@ -503,6 +529,8 @@
         isBoss: !!data.isBoss,
         isFinalBoss: !!data.isFinalBoss,
         phase2Triggered: false,
+        rebooted: false,
+        aaCd: 0,
         isAce: !!data.isAce,
         isIrregular: !!data.isIrregular,
         expendable: !!data.expendable,
@@ -512,7 +540,7 @@
         skillUsesLeft: (data.skill && data.skill.maxUses) ? data.skill.maxUses : null,
         skillMaxUses: (data.skill && data.skill.maxUses) ? data.skill.maxUses : null,
         acs: 0,
-        acsMax: data.id === 'boss_nineball_seraph' ? 340 : (data.id === 'boss_nineball' ? 240 : (data.isFinalBoss ? 220 : (data.isBoss ? 170 : 100))),
+        acsMax: data.id === 'boss_nineball_seraph' ? 340 : (data.id === 'boss_nineball' ? 240 : (data.id === 'boss_white_glint' ? 230 : (data.isFinalBoss ? 220 : (data.isBoss ? 170 : 100)))),
         staggered: false,
         guarding: false,
         moved: false,
@@ -532,6 +560,10 @@
       this.autoEndTimer = null;
       clearTimeout(this.aiWatchTimer);
       this.aiWatchTimer = null;
+      if (Array.isArray(this.commsSeqTimers)) {
+        this.commsSeqTimers.forEach((t) => clearTimeout(t));
+        this.commsSeqTimers = [];
+      }
       this.hideMercCutin();
       this.hideCommsToast();
       if (this.rafId) {
@@ -558,6 +590,7 @@
       if (s.includes('rummy') || s.includes('ラミー')) return 'rummy';
       if (s.includes('seraph') || s.includes('セラフ')) return 'seraph';
       if (s.includes('nineball') || s.includes('ナインボール')) return 'nineball';
+      if (s.includes('white_glint') || s.includes('ホワイト・グリント')) return 'white_glint';
       if (s.includes('nightfall') || s.includes('真のレイヴン')) return 'nightfall';
       if (s.includes('branch_king') || s.includes('キング')) return 'king';
       if (s.includes('chartreuse') || s.includes('シャルトルーズ')) return 'chartreuse';
@@ -573,7 +606,7 @@
       const mode = (ACGame.settings && ACGame.settings.commsMode) || 'danmaku';
       if (mode === 'off') return;
 
-      const isBossVoice = /ナインボール|セラフ|オールマインド|スネイル|エア|SOL|ブランチ/.test(String(speaker || ''));
+      const isBossVoice = /ナインボール|セラフ|ホワイト・グリント|オールマインド|スネイル|エア|SOL|ブランチ/.test(String(speaker || ''));
 
       if (mode === 'subtitle') {
         const subBox = document.getElementById('combat-comms-subtitle');
@@ -670,8 +703,10 @@
     showMercCutin(unit, rankLabel, isEnemy) {
       const box = document.getElementById('combat-merc-cutin');
       if (!box || !unit) return;
+      const isWg = unit.templateId === 'boss_white_glint';
+      const isWgReboot = isWg && rankLabel === 'REBOOT';
       clearTimeout(this.mercCutinTimer);
-      this.mercCutinTimer = setTimeout(() => this.hideMercCutin(), 2800);
+      this.mercCutinTimer = setTimeout(() => this.hideMercCutin(), isWgReboot ? 4600 : 2800);
 
       const rankEl = document.getElementById('cutin-rank');
       const roleEl = document.getElementById('cutin-role');
@@ -685,21 +720,29 @@
         console.error('Cutin sprite render error:', err);
       }
       if (rankEl) {
-        rankEl.textContent = `RANK ${rankLabel}`;
-        rankEl.className = `badge ${isEnemy ? 'coral' : 'gold'}`;
+        rankEl.textContent = isWgReboot ? 'NEXT // REBOOT' : isWg ? 'NEXT // WHITE GLINT' : `RANK ${rankLabel}`;
+        rankEl.className = `badge ${isWg ? 'cyan' : (isEnemy ? 'coral' : 'gold')}`;
       }
       if (roleEl) {
-        roleEl.textContent = isEnemy
-          ? (unit.isBranchIntruder ? '第三勢力・ブランチ戦場乱入' : unit.isEnemyMerc ? '敵勢力雇用・独立傭兵' : '独立傭兵・確認')
-          : '自軍契約・独立傭兵';
-        roleEl.className = `badge ${isEnemy ? 'gold' : 'cyan'}`;
+        roleEl.textContent = isWgReboot
+          ? 'ホワイト・グリント 再起動確認'
+          : isWg
+            ? '白き閃光・ネクスト確認'
+            : isEnemy
+              ? (unit.isBranchIntruder ? '第三勢力・ブランチ戦場乱入' : unit.isEnemyMerc ? '敵勢力雇用・独立傭兵' : '独立傭兵・確認')
+              : '自軍契約・独立傭兵';
+        roleEl.className = `badge ${isWgReboot ? 'coral' : (isEnemy ? 'gold' : 'cyan')}`;
       }
       if (lineEl) {
-        lineEl.textContent = isEnemy
-          ? (unit.isBranchIntruder
-              ? `「第三勢力ブランチを確認！ ランク【${rankLabel}】、『${unit.name}』が戦場へ乱入！」`
-              : `「独立傭兵を確認！ ランク【${rankLabel}】、『${unit.name}』です！ 警戒してください！」`)
-          : `「独立傭兵を確認！ ランク【${rankLabel}】、『${unit.name}』が戦線へ合流します！」`;
+        lineEl.textContent = isWgReboot
+          ? '「ネクスト、ホワイト・グリントの撃破を… いや、待て… 再起動だと！ 有り得るのか、こんなネクストが…」'
+          : isWg
+            ? '「超高機動ネクスト『ホワイト・グリント』を確認！ 圧倒的な機動力と広域スキル「アサルトアーマー」に厳重警戒！」'
+            : isEnemy
+              ? (unit.isBranchIntruder
+                  ? `「第三勢力ブランチを確認！ ランク【${rankLabel}】、『${unit.name}』が戦場へ乱入！」`
+                  : `「独立傭兵を確認！ ランク【${rankLabel}】、『${unit.name}』です！ 警戒してください！」`)
+              : `「独立傭兵を確認！ ランク【${rankLabel}】、『${unit.name}』が戦線へ合流します！」`;
       }
       if (subEl) {
         const sk = unit.skill ? unit.skill.name : (unit.bossSkill || '標準武装');
@@ -1304,6 +1347,13 @@
         notes.push('コーラル防壁-85%!');
       }
 
+      // White Glint NEXT Quick Boost Hyper-Evasion (disabled while staggered!)
+      if (defender.templateId === 'boss_white_glint' && !defender.staggered) {
+        const qbAvoid = defender.rebooted ? 0.38 : 0.25;
+        dmg *= (1 - qbAvoid);
+        notes.push(`超機動QB回避-${Math.round(qbAvoid * 100)}%`);
+      }
+
       // ACS Stagger doubles damage!
       if (defender.staggered) {
         const stagMult = 1.85 + ((env && env.staggerExtraMult) || 0);
@@ -1737,8 +1787,8 @@
         }
       }
 
-      // Final Boss Phase 2 Overdrive at <= 50% AP!
-      if (unit.alive && unit.ap > 0 && (unit.isFinalBoss || unit.templateId === 'cel240') && !unit.phase2Triggered && unit.ap <= unit.maxAp * 0.5) {
+      // Final Boss Phase 2 Overdrive at <= 50% AP! (White Glint uses dedicated 0-AP Reboot instead)
+      if (unit.alive && unit.ap > 0 && unit.templateId !== 'boss_white_glint' && (unit.isFinalBoss || unit.templateId === 'cel240') && !unit.phase2Triggered && unit.ap <= unit.maxAp * 0.5) {
         unit.phase2Triggered = true;
         const isSeraph = unit.templateId === 'boss_nineball_seraph';
         unit.shield = Math.max(unit.shield, Math.round((unit.shieldMax || 500) * (isSeraph ? 1.0 : 0.75)));
@@ -1759,6 +1809,40 @@
         const ck = this.getCharKey(unit);
         const q = ck && ACGame.CHARACTER_QUOTES && ACGame.CHARACTER_QUOTES[ck];
         if (q && q.half) this.showCommsToast(unit.name, q.half);
+      }
+
+      // White Glint Dedicated REBOOT (1st AP 0 -> Revives with lower AP 2400, higher mobility 9/QB38%, and Seraph-surpassing ATK 640 + 3 actions!)
+      if (unit.ap <= 0 && unit.templateId === 'boss_white_glint' && !unit.rebooted) {
+        unit.rebooted = true;
+        unit.phase2Triggered = true;
+        unit.alive = true;
+        unit.maxAp = 2400;
+        unit.ap = 2400;
+        unit.shieldMax = 1200;
+        unit.shield = 1200;
+        unit.move = 9;
+        unit.atk = 640;
+        unit.acs = 0;
+        unit.staggered = false;
+        unit.aaCd = 0;
+        if (this.activeTelegraph && this.activeTelegraph.bossUid === unit.uid) {
+          this.activeTelegraph = null;
+        }
+        const pos = this.tileCenter(unit.x, unit.y);
+        this.effects.push({ type: 'assault_armor', x: pos.cx, y: pos.cy, life: 30 });
+        this.effects.push({ type: 'burst', x: pos.cx, y: pos.cy, color: '#5ce8ff', life: 26 });
+        this.shakeTimer = 30;
+        ACGame.audio.coralBeam();
+        ACGame.audio.pulseArmor();
+        this.addFloatText(unit.x, unit.y, 'REBOOT!!', '#5ce8ff');
+        this.showBanner('REBOOT // ホワイト・グリント 再起動（機動力・攻撃性能 限界突破！）', 2.8);
+        this.showMercCutin(unit, 'REBOOT', true);
+        this.pushFeed('通信[戦術観測] 「ネクスト、ホワイト・グリントの撃破を… いや、待て… 再起動だと！ 有り得るのか、こんなネクストが…」');
+        this.pushFeed('⚡ 緊急警告：ホワイト・グリントが撃墜寸前で【再起動】！APは2400へ低下したが、機動力(移9/QB回避38%)と攻撃性能(攻640・毎ターン3回行動)がセラフを超越！！');
+        if (ACGame.showVisualAlert) {
+          ACGame.showVisualAlert('⚡ ホワイト・グリント再起動！セラフ越えの超火力＆超機動へ移行！', 'warn');
+        }
+        return;
       }
 
       if (unit.ap <= 0) {
@@ -2040,8 +2124,16 @@
               const victim = this.getUnitAt(pt.x, pt.y);
               if (victim && victim.side === 'ally') {
                 const isSeraph = boss.templateId === 'boss_nineball_seraph';
-                const dmg = isSeraph ? (victim.guarding ? 300 : 460) : (victim.guarding ? 215 : 330);
-                this.applyDamage(victim, dmg, isSeraph ? 85 : 65, 1.2);
+                const isWgReboot = boss.templateId === 'boss_white_glint' && boss.rebooted;
+                const isWg = boss.templateId === 'boss_white_glint';
+                const dmg = isWgReboot
+                  ? (victim.guarding ? 340 : 510)
+                  : isSeraph
+                    ? (victim.guarding ? 300 : 460)
+                    : isWg
+                      ? (victim.guarding ? 260 : 400)
+                      : (victim.guarding ? 215 : 330);
+                this.applyDamage(victim, dmg, isWgReboot ? 90 : (isSeraph ? 85 : (isWg ? 75 : 65)), isWg ? 1.5 : 1.2, boss);
               }
             });
             this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
@@ -2065,11 +2157,20 @@
 
           const isSeraph = e.templateId === 'boss_nineball_seraph';
           const isNineball = e.templateId === 'boss_nineball';
+          const isWhiteGlint = e.templateId === 'boss_white_glint';
           if (isSeraph && e.shield < e.shieldMax) {
             const regen = Math.min(450, e.shieldMax - e.shield);
             e.shield += regen;
             this.addFloatText(e.x, e.y, `PA +${regen}`, '#ff6b7f');
             this.pushFeed(`ナインボール＝セラフのパルスアーマー自動再生（+${regen}）！`);
+          }
+          if (isWhiteGlint) {
+            if (e.aaCd > 0) e.aaCd = Math.max(0, e.aaCd - 1);
+            if (!e.staggered && e.shield < e.shieldMax) {
+              const paRegen = Math.min(e.rebooted ? 360 : 280, e.shieldMax - e.shield);
+              e.shield += paRegen;
+              this.addFloatText(e.x, e.y, `PA +${paRegen}`, '#5ce8ff');
+            }
           }
 
           let wasStaggered = false;
@@ -2184,8 +2285,12 @@
             }
           }
 
-          // Nine-Ball acts TWICE/turn; Seraph acts TWICE in Phase 1 and THREE TIMES in Phase 2 (1 action when recovering from stagger)!
-          const actionCount = isSeraph ? (wasStaggered ? 1 : (e.phase2Triggered ? 3 : 2)) : (isNineball ? 2 : 1);
+          // Nine-Ball acts TWICE/turn; White Glint acts TWICE (THREE TIMES after Reboot); Seraph acts TWICE in Phase 1 and THREE TIMES in Phase 2!
+          const actionCount = isSeraph
+            ? (wasStaggered ? 1 : (e.phase2Triggered ? 3 : 2))
+            : isWhiteGlint
+              ? (e.rebooted ? 3 : 2)
+              : (isNineball ? 2 : 1);
           for (let actIdx = 0; actIdx < actionCount; actIdx++) {
             if (!this.running || this.finished) return;
             if (!e.alive) break;
@@ -2235,6 +2340,14 @@
                 sc += 1000 + (canShootTarget ? 60 : 0);
                 sc += (tInfo.defBonus || 0) * 80 + (tInfo.atkBonus || 0) * 60;
                 sc -= pathDist * 4;
+                // White Glint aggressively rushes within distance <= 2 when Assault Armor is ready!
+                if (isWhiteGlint && e.aaCd === 0) {
+                  let nearCnt = 0;
+                  for (const a of allies) {
+                    if (Math.abs(mx - a.x) + Math.abs(my - a.y) <= 2) nearCnt++;
+                  }
+                  if (nearCnt > 0) sc += 160 + nearCnt * 95;
+                }
               } else {
                 sc -= pathDist * 30;
                 sc += (tInfo.defBonus || 0) * 6 + (tInfo.atkBonus || 0) * 5;
@@ -2287,34 +2400,90 @@
 
               const from = this.tileCenter(e.x, e.y);
               const to = this.tileCenter(victim.x, victim.y);
-              const col = (isNineball || isSeraph) ? '#ff2233' : (e.weaponType === 'coral' ? '#ff334b' : (e.weaponType === 'laser' ? '#70e8ff' : '#ff9944'));
+
+              // White Glint Signature Skill: ASSAULT ARMOR (Wide Kojima Blast within Manhattan distance <= 2; consumes own PA!)
+              const nearForAA = isWhiteGlint
+                ? allies.filter((a) => Math.abs(a.x - e.x) + Math.abs(a.y - e.y) <= 2)
+                : [];
+              const triggerAssaultArmor =
+                isWhiteGlint &&
+                e.aaCd === 0 &&
+                nearForAA.length > 0 &&
+                (nearForAA.length >= 2 || actIdx >= 1 || e.rebooted);
+
+              if (triggerAssaultArmor) {
+                e.aaCd = 2;
+                e.shield = 0; // Authentic ACfA trade-off: discharges Primal Armor into a Kojima shockwave!
+                this.shakeTimer = 28;
+                this.effects.push({ type: 'assault_armor', x: from.cx, y: from.cy, life: 28 });
+                ACGame.audio.coralBeam();
+                ACGame.audio.explosion();
+                this.addFloatText(e.x, e.y, 'ASSAULT ARMOR!!', '#5ce8ff');
+                this.showBanner(
+                  e.rebooted
+                    ? 'ASSAULT ARMOR [OVERLOAD] // 臨界コジマ衝撃波！'
+                    : 'ASSAULT ARMOR // ホワイト・グリント 広域コジマ爆発！',
+                  1.9
+                );
+                this.pushFeed(
+                  `⚡ ${e.name} が【アサルトアーマー】を発動！周囲2マスへ超高密度コジマ衝撃波を解放（自身のPAは一時消失）！`
+                );
+                const aaMult = e.rebooted ? 1.28 : 1.15;
+                const aaAcs = e.rebooted ? 85 : 65;
+                nearForAA.forEach((a) => {
+                  const ac = this.tileCenter(a.x, a.y);
+                  this.effects.push({ type: 'burst', x: ac.cx, y: ac.cy, color: '#5ce8ff', life: 22 });
+                  const { dmg: baseAa } = this.computeDamagePreview(e, a, false);
+                  this.applyDamage(a, Math.round(baseAa * aaMult), aaAcs, 1.6, e);
+                });
+                this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
+                if (this.checkBattleEnd()) return;
+                await this.sleep(480);
+                continue;
+              }
+
+              const col = (isNineball || isSeraph)
+                ? '#ff2233'
+                : isWhiteGlint
+                  ? (e.rebooted ? '#99f8ff' : '#5ce8ff')
+                  : (e.weaponType === 'coral' ? '#ff334b' : (e.weaponType === 'laser' ? '#70e8ff' : '#ff9944'));
               this.effects.push({ type: 'beam', x1: from.cx, y1: from.cy, x2: to.cx, y2: to.cy, color: col, life: 18 });
               if (e.weaponType === 'coral' || isNineball || isSeraph) ACGame.audio.coralBeam();
-              else if (e.weaponType === 'laser') ACGame.audio.laser();
+              else if (e.weaponType === 'laser' || isWhiteGlint) ACGame.audio.laser();
               else ACGame.audio.kinetic();
 
               const { dmg } = this.computeDamagePreview(e, victim, false);
               this.checkRivalBanter(e, victim);
-              // Nine-Ball / Seraph 2nd action fires shoulder grenade AoE; Seraph 3rd action in Phase 2 fires Moonlight Slash!
+              // Nine-Ball / Seraph 2nd action fires shoulder grenade AoE; Seraph 3rd action in Phase 2 fires Moonlight Slash; White Glint Reboot 3rd action fires Overed Missile Salvo!
               const isNineballGrenade = (isNineball || isSeraph) && actIdx === 1;
               const isSeraphMoonlight = isSeraph && actIdx === 2;
-              if (isNineballGrenade || isSeraphMoonlight || (e.isBoss && this.turn % 2 === 0 && e.uid !== telegraphedBossUid && (e.weaponType === 'coral' || e.weaponType === 'missile_swarm' || e.weaponType === 'plasma_burst'))) {
+              const isWhiteGlintSalvo = isWhiteGlint && (actIdx === 2 || (e.rebooted && actIdx === 1));
+              if (isNineballGrenade || isSeraphMoonlight || isWhiteGlintSalvo || (e.isBoss && !isWhiteGlint && this.turn % 2 === 0 && e.uid !== telegraphedBossUid && (e.weaponType === 'coral' || e.weaponType === 'missile_swarm' || e.weaponType === 'plasma_burst'))) {
                 this.pushFeed(
                   isSeraphMoonlight
                     ? `ナインボール＝セラフ第2形態・3連撃【月光レーザーブレード光波】！`
-                    : isNineballGrenade
-                      ? `${e.name} の連続行動【肩部グレネードキャノン掃射】！`
-                      : `${e.name} の必殺攻撃【${e.bossSkill || '広範囲掃射'}】！`
+                    : isWhiteGlintSalvo
+                      ? `ホワイト・グリント再起動連撃【051ANNR＆SALINE05超高速飽和射撃】！`
+                      : isNineballGrenade
+                        ? `${e.name} の連続行動【肩部グレネードキャノン掃射】！`
+                        : `${e.name} の必殺攻撃【${e.bossSkill || '広範囲掃射'}】！`
                 );
                 allies.forEach((a) => {
                   if (Math.abs(a.x - victim.x) + Math.abs(a.y - victim.y) <= 1) {
                     const { dmg: aoeDmg } = this.computeDamagePreview(e, a, false);
-                    this.applyDamage(a, Math.round(aoeDmg * (isSeraphMoonlight ? 1.05 : 0.92)), isSeraph ? 42 : 38, isSeraph ? 1.15 : 1.0, e);
+                    const mult = isWhiteGlintSalvo ? 1.08 : (isSeraphMoonlight ? 1.05 : 0.92);
+                    const acsHit = isWhiteGlintSalvo ? 48 : (isSeraph ? 42 : 38);
+                    this.applyDamage(a, Math.round(aoeDmg * mult), acsHit, (isSeraph || isWhiteGlintSalvo) ? 1.2 : 1.0, e);
                   }
                 });
               } else {
-                this.applyDamage(victim, dmg, isSeraph ? 42 : (isNineball ? 38 : 28), 1.0, e);
-                this.pushFeed(`${e.name} が ${victim.name} へ攻撃（${dmg}ダメージ）！`);
+                const singleDmg = isWhiteGlint && e.rebooted ? Math.round(dmg * 1.08) : dmg;
+                this.applyDamage(victim, singleDmg, isWhiteGlint ? (e.rebooted ? 48 : 38) : (isSeraph ? 42 : (isNineball ? 38 : 28)), 1.0, e);
+                this.pushFeed(
+                  isWhiteGlint
+                    ? `${e.name} が ${victim.name} へ超高速射撃（${singleDmg}ダメージ）！`
+                    : `${e.name} が ${victim.name} へ攻撃（${singleDmg}ダメージ）！`
+                );
               }
 
               this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
@@ -2522,7 +2691,7 @@
           const dropSpots = this.findOpenSpawns(7, 8, 18).filter((sp) => !this.getUnitAt(sp.x, sp.y));
           const bp = livingBoss.factionPal || '';
           const reinfId =
-            bp === 'pal_nineball' || bp === 'pal_seraph'
+            bp === 'pal_nineball' || bp === 'pal_seraph' || bp === 'pal_white_glint'
               ? null
               : bp === 'pca'
               ? 'pca_lc'
@@ -2579,8 +2748,20 @@
           if (aliveAllies.length > 0) {
             const aim = aliveAllies[Math.floor(Math.random() * aliveAllies.length)];
             const tiles = [];
-            const useLine = (this.turn % 4 === 0);
-            if (useLine) {
+            const isWgBoss = livingBoss.templateId === 'boss_white_glint';
+            const useLine = !isWgBoss && (this.turn % 4 === 0);
+            if (isWgBoss) {
+              for (let dy = -2; dy <= 2; dy++) {
+                for (let dx = -2; dx <= 2; dx++) {
+                  if (Math.abs(dx) + Math.abs(dy) <= 2) {
+                    const tx = aim.x + dx, ty = aim.y + dy;
+                    if (tx >= 0 && tx < GRID_N && ty >= 0 && ty < GRID_N && this.grid[ty][tx] !== 'W') {
+                      tiles.push({ x: tx, y: ty });
+                    }
+                  }
+                }
+              }
+            } else if (useLine) {
               for (let x = 0; x < GRID_N; x++) {
                 if (this.grid[aim.y][x] !== 'W') tiles.push({ x, y: aim.y });
               }
@@ -2669,6 +2850,10 @@
       this.autoEndTimer = null;
       clearTimeout(this.aiWatchTimer);
       this.aiWatchTimer = null;
+      if (Array.isArray(this.commsSeqTimers)) {
+        this.commsSeqTimers.forEach((t) => clearTimeout(t));
+        this.commsSeqTimers = [];
+      }
       this.hideMercCutin();
       this.hideCommsToast();
       if (this.rafId) {
@@ -2719,6 +2904,7 @@
         icewormSlain: this.units.some((u) => u.side === 'enemy' && u.templateId === 'iceworm' && !u.alive),
         nineballSlain: this.units.some((u) => u.side === 'enemy' && u.templateId === 'boss_nineball' && !u.alive),
         seraphSlain: this.units.some((u) => u.side === 'enemy' && u.templateId === 'boss_nineball_seraph' && !u.alive),
+        whiteGlintSlain: this.units.some((u) => u.side === 'enemy' && u.templateId === 'boss_white_glint' && !u.alive),
         branchDefeated: this.units.filter((u) => u.side === 'enemy' && !u.alive && ['nightfall', 'branch_king', 'branch_chartreuse'].includes(u.templateId)).length,
         onlyMtAllies: realAllies.length > 0 && realAllies.every((u) => ACGame.getUnitChassisType && ACGame.getUnitChassisType(u) === 'mt'),
         enemiesDestroyed: this.units.filter((u) => u.side === 'enemy' && !u.alive).length,
@@ -3052,6 +3238,17 @@
         });
         ctx.globalAlpha = 1.0;
 
+        // White Glint Reboot Overed-Boost Kojima Aura Ring
+        if (u.templateId === 'boss_white_glint' && u.rebooted) {
+          const pulseR = 14 + Math.sin(this.tick * 0.25) * 2.5;
+          ctx.strokeStyle = 'rgba(92, 232, 255, 0.85)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(Math.round(u.drawX), Math.round(u.drawY), pulseR, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.lineWidth = 1;
+        }
+
         // Shield / Coral Barrier indicator
         if (u.shield > 0) {
           ctx.strokeStyle = u.coralBarrier ? '#ff334b' : '#48e5ff';
@@ -3095,6 +3292,17 @@
           ctx.fillStyle = '#48e5ff';
           ctx.font = '8px monospace';
           ctx.fillText('DEF', bx + 5, by - 2);
+        } else if (u.templateId === 'boss_white_glint' && u.rebooted) {
+          const tagW = 32;
+          const tagX = Math.round(u.drawX - tagW / 2);
+          const tagY = Math.max(1, by - 10);
+          ctx.fillStyle = '#071d2c';
+          ctx.fillRect(tagX, tagY, tagW, 9);
+          ctx.strokeStyle = '#5ce8ff';
+          ctx.strokeRect(tagX + 0.5, tagY + 0.5, tagW - 1, 8);
+          ctx.fillStyle = '#99f8ff';
+          ctx.font = 'bold 7px monospace';
+          ctx.fillText('REBOOT', tagX + 2, tagY + 7);
         } else if (u.isHealer) {
           // Prominent Healer Tag so enemy & ally repair rigs are unmistakable on the grid!
           const tagW = u.side === 'enemy' ? 30 : 12;
@@ -3215,6 +3423,25 @@
           ctx.fillStyle = '#c4ffe0';
           ctx.fillRect(Math.round(ef.x - 5), Math.round(ef.y - 1.5), 10, 3);
           ctx.fillRect(Math.round(ef.x - 1.5), Math.round(ef.y - 5), 3, 10);
+          ctx.lineWidth = 1;
+        } else if (ef.type === 'assault_armor') {
+          const prog = 30 - ef.life;
+          const r1 = 10 + prog * 3.0;
+          const r2 = Math.max(4, prog * 2.1);
+          ctx.fillStyle = `rgba(92, 232, 255, ${Math.max(0.06, ef.life / 85)})`;
+          ctx.beginPath();
+          ctx.arc(ef.x, ef.y, r1, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#99f8ff';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(ef.x, ef.y, r1, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(ef.x, ef.y, r2, 0, Math.PI * 2);
+          ctx.stroke();
           ctx.lineWidth = 1;
         } else if (ef.type === 'burst') {
           const r = (24 - ef.life) * 1.4;

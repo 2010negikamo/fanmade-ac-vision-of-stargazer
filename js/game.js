@@ -16,7 +16,7 @@
   const GALLERY_KEY = 'ac_vos_gallery_v1';
   const ACH_KEY = 'ac_vos_ach_v1';
   const STARGAZER_HINT_KEY = 'ac_vos_stargazer_hint_v1';
-  const APP_VERSION = ACGame.VERSION || '3.8.3';
+  const APP_VERSION = ACGame.VERSION || '3.8.4';
   const UPDATE_RELEASES_URL = 'https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases';
   const UPDATE_GITHUB_API_URL = 'https://api.github.com/repos/2010negikamo/fanmade-ac-vision-of-stargazer/releases/latest';
   const UPDATE_VERSION_JSON_URL = 'https://2010negikamo.github.io/fanmade-ac-vision-of-stargazer/version.json';
@@ -3854,7 +3854,7 @@
     resolveBattleBgmKey(enemies, missionMode = 'attack', isSecretFinal = false) {
       if (isSecretFinal) return 'boss_quiet_star';
       const list = Array.isArray(enemies) ? enemies : [];
-      if (list.includes('boss_nineball') || list.includes('boss_nineball_seraph')) return 'boss_nineball';
+      if (list.includes('boss_nineball') || list.includes('boss_nineball_seraph') || list.includes('boss_white_glint')) return 'boss_nineball';
       if (list.includes('boss_allmind_final')) return 'boss_allmind';
       if (list.includes('boss_sol644')) return 'boss_sol';
       if (list.includes('boss_snail_final')) return 'boss_snail';
@@ -6430,7 +6430,10 @@
       const bossHud = document.getElementById('boss-hud');
       if (boss) {
         bossHud.classList.remove('hidden');
-        document.getElementById('boss-name').textContent = `${boss.name} (AP:${boss.ap}/${boss.maxAp})`;
+        const bossTag = boss.templateId === 'boss_white_glint' && boss.rebooted
+          ? ' [⚡REBOOT]'
+          : '';
+        document.getElementById('boss-name').textContent = `${boss.name}${bossTag} (AP:${boss.ap}/${boss.maxAp})`;
         document.getElementById('boss-ap-fill').style.width = `${Math.max(0, (boss.ap / boss.maxAp) * 100)}%`;
         document.getElementById('boss-acs-fill').style.width = `${Math.min(100, (boss.acs / boss.acsMax) * 100)}%`;
         const shTag = document.getElementById('boss-shield-tag');
@@ -6493,6 +6496,7 @@
             this.unlockAchievement('custom_commander');
             if (summary.nineballSlain) this.unlockAchievement('nine_breaker');
             if (summary.seraphSlain) this.unlockAchievement('irregular');
+            if (summary.whiteGlintSlain) this.unlockAchievement('flash_fall');
           }
         }
         const titleEl = document.getElementById('result-title');
@@ -6510,6 +6514,9 @@
             : '') +
           (summary.outcome === 'victory' && summary.seraphSlain
             ? '<div class="coral" style="margin-top:6px;font-weight:700;">★ 最終修正プログラム「ナインボール＝セラフ」撃破！ 実績【イレギュラー】達成！</div>'
+            : '') +
+          (summary.outcome === 'victory' && summary.whiteGlintSlain
+            ? '<div class="cyan" style="margin-top:6px;font-weight:700;">★ 白き閃光「ホワイト・グリント」撃破！ 実績【閃光堕とし】達成！</div>'
             : '')
           : '';
         const mvpHtml = this.renderBattleMvpHtml(summary.allies);
