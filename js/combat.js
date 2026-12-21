@@ -188,6 +188,7 @@
       this.hqReinfWavesDone = 0;
       this.hardMode = !!missionConfig.hardMode;
       this.overseerPressure = !!missionConfig.overseerPressure;
+      this.isRaidDefense = !!missionConfig.isRaidDefense;
       this.rivalPairsFired = new Set();
       this.commsLaneIdx = 0;
       this.hideCommsToast();
@@ -204,9 +205,17 @@
 
       // Spawn Player Allies on West side (cols 0-1)
       const allySpots = this.findOpenSpawns(0, 1, 9);
+      let defSpecCount = 0;
       (missionConfig.allies || []).forEach((uData, idx) => {
         const spot = allySpots[idx % allySpots.length] || { x: 0, y: idx % 9 };
-        this.units.push(this.createUnit(uData, 'ally', spot.x, spot.y, idx));
+        const au = this.createUnit(uData, 'ally', spot.x, spot.y, idx);
+        if (this.isRaidDefense && au.garrisonSpecialist) {
+          au.shieldMax += 200;
+          au.shield += 200;
+          au.def += 10;
+          defSpecCount++;
+        }
+        this.units.push(au);
         this.ammoExpense += uData.sortieCost || 2500;
       });
 
@@ -292,6 +301,9 @@
 
       this.recomputeVision();
       this.pushFeed(`作戦開始: ${missionConfig.title}`);
+      if (this.isRaidDefense && defSpecCount > 0) {
+        this.pushFeed(`🛡 陣地防衛展開：防衛特化ユニット（${defSpecCount}機）が重防壁(PA+200)＆防御+10を展開！`);
+      }
       if (this.hqSupportCount > 0) {
         this.pushFeed(`警告：敵本拠点防衛網が稼働中！残存拠点（${this.hqSupportNames.slice(0, 3).join('・')}）から増援部隊が投入されます！`);
       }
@@ -412,6 +424,8 @@
         cdReduce: eff ? (eff.cdReduce || 0) : 0,
         coralBarrier: !!data.coralBarrier,
         frontArmor: !!data.frontArmor,
+        garrisonSpecialist: !!data.garrisonSpecialist,
+        garrisonMult: data.garrisonMult || 1.0,
         stealth: !!data.stealth,
         reconBonus: eff ? !!eff.reconBonus : !!data.reconBonus,
         isBoss: !!data.isBoss,
@@ -1197,7 +1211,7 @@
         this.paCooldown = 3;
         this.ammoExpense += 3600;
         ACGame.audio.explosion();
-        this.showBanner('FULL COURSE // 「とびきりの花火を見せてやるぜ！」', 1.8);
+        this.showBanner('FULL COURSE // 「とびきりの花火を見せてやるよ！」', 1.8);
         this.pushFeed(`戦術支援: RaD特製フルコース飽和爆撃（敵${hitCount}体へ直撃）＆全味方PA+140！`);
         this.checkBattleEnd();
       } else {
@@ -1706,7 +1720,15 @@
                     ? ['rad_mt', 'rummy']
                     : fk === 'allmind'
                       ? ['ghost_unit', 'baws_quad']
-                      : ['rlf_mt', 'baws_quad'];
+                      : fk === 'coyotes'
+                        ? ['coyote_mt', 'coyote_quad']
+                        : fk === 'dosers_ash'
+                          ? ['ash_mt', 'coyote_mt']
+                          : fk === 'rubicon_guild'
+                            ? ['guild_mt', 'guild_quad']
+                            : fk === 'ice_mercs'
+                              ? ['coyote_mt', 'merc_grunt_ac']
+                              : ['rlf_mt', 'baws_quad'];
           if (dropSpots.length > 0) {
             this.hqReinfWavesDone++;
             const waveCnt = Math.min(dropSpots.length, this.hqSupportCount >= 3 ? 2 : (this.turn === 2 ? Math.min(2, this.hqSupportCount) : 1));
@@ -1765,9 +1787,17 @@
                   ? 'enemy_arq_mt'
                   : ['rad', 'pal_carla', 'pal_brute', 'pal_rummy', 'pal_walter'].includes(bp)
                     ? 'rad_mt'
-                    : ['institute', 'allmind', 'pal_ayre_ac'].includes(bp)
-                      ? 'ghost_unit'
-                      : 'rlf_mt';
+                    : bp === 'coyotes'
+                      ? 'coyote_mt'
+                      : bp === 'dosers_ash'
+                        ? 'ash_mt'
+                        : bp === 'rubicon_guild'
+                          ? 'guild_mt'
+                          : bp === 'ice_mercs'
+                            ? 'coyote_mt'
+                            : ['institute', 'allmind', 'pal_ayre_ac'].includes(bp)
+                              ? 'ghost_unit'
+                              : 'rlf_mt';
           const reinfTpl = reinfId ? ACGame.UNIT_TEMPLATES[reinfId] : null;
           if (reinfTpl && dropSpots.length > 0) {
             const spawnCnt = Math.min(dropSpots.length, livingBoss.isFinalBoss ? 2 : 1);

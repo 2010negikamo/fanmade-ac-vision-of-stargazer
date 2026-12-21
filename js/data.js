@@ -7,7 +7,7 @@
 (function () {
   const ACGame = (window.ACGame = window.ACGame || {});
 
-  ACGame.VERSION = '3.2.10';
+  ACGame.VERSION = '3.3.0';
 
   ACGame.FACTION_INFO = {
     arquebus: { name: 'アーキバス', color: '#48e5ff', accent: '#f0c24b' },
@@ -16,7 +16,11 @@
     pca: { name: '惑星封鎖機構(PCA)', color: '#7d92ff', accent: '#4df2ff' },
     rad: { name: 'RaD / ドーザー', color: '#f07428', accent: '#ff9b38' },
     institute: { name: '旧技研 / コーラル', color: '#ff3855', accent: '#ff99a6' },
-    allmind: { name: 'オールマインド', color: '#38ffc4', accent: '#6ba4bd' }
+    allmind: { name: 'オールマインド', color: '#38ffc4', accent: '#6ba4bd' },
+    coyotes: { name: 'ジャンカー・コヨーテス', color: '#d98b32', accent: '#dec052' },
+    dosers_ash: { name: '灰燼ドーザー連合', color: '#d45d5d', accent: '#ff9642' },
+    rubicon_guild: { name: 'ルビコン独立鉱山組合', color: '#6bb6c9', accent: '#f0c24b' },
+    ice_mercs: { name: '氷原独立傭兵団', color: '#c2a86b', accent: '#ff475e' }
   };
 
   // Faction Selection Catalog (Play -> Choose Simulation Faction)
@@ -240,7 +244,7 @@
       speaker: 'シンダー・カーラ // グリッド086 頭目・オーバーシアー',
       portrait: 'carla',
       portraitFaction: 'rad',
-      quote: '「さあ、そろそろ大仕事の時間だぜ。星外企業も封鎖機構もまとめて出し抜いて、とびきりの『花火』を打ち上げようじゃないか！」',
+      quote: '「さあ、そろそろ大仕事の時間だよ。星外企業も封鎖機構もまとめて出し抜いて、とびきりの『花火』を打ち上げようじゃないか」',
       story: 'ルビコン戦役2年3月13日。表向きはジャンク屋・ドーザー集団「RaD」の頭目シンダー・カーラと相棒AI「チャティ・スティック」は、グリッド086から秘密裏にコーラル焼却計画を進めていた。大災害の再来を防ぐため、ハンドラー・ウォルターやRaDの荒くれ者たちと共にバスキュラープラントを目指せ！',
       directives: [
         {
@@ -679,7 +683,11 @@
     rlf: 'the_wall',
     pca: 'wp_delta',
     rad: 'grid086',
-    allmind: 'baws_2'
+    allmind: 'baws_2',
+    coyotes: 'grid012',
+    dosers_ash: 'old_foundry',
+    rubicon_guild: 'geothermal_plant',
+    ice_mercs: 'east_ice_tower'
   };
 
   // Dramatic annihilation reports when a faction loses ALL its map territories!
@@ -718,6 +726,26 @@
       title: 'オールマインド 地上秘密ノード網 壊滅！',
       speaker: '戦域統括通信 // 勢力消滅確認',
       body: 'オールマインドが地下に隠匿していた地上ノード拠点がすべて制圧され、実戦無人機網の拠点支配は解体された！\n\n以後、ALLMINDからの拠点襲撃は発生しない。'
+    },
+    coyotes: {
+      title: 'ジャンカー・コヨーテス 拠点網 壊滅！',
+      speaker: '戦域統括通信 // 勢力消滅確認',
+      body: 'オーネスト・ブルートゥらが根城としていたグリッド012と廃材ヤードがすべて制圧され、ドーザー派閥「ジャンカー・コヨーテス」の勢力網は完全に瓦解した！\n\n残存するジャンクパーツと備蓄資材はすべて自軍の管轄下へ収められた。'
+    },
+    dosers_ash: {
+      title: '灰燼ドーザー連合 解体！',
+      speaker: '戦域統括通信 // 勢力消滅確認',
+      body: 'ベリウス旧製鉄所を根城にしていた「灰燼ドーザー連合」の頭目と改造MT部隊が一掃され、同連合は完全に解体された！'
+    },
+    rubicon_guild: {
+      title: 'ルビコン独立鉱山組合 武装解除！',
+      speaker: '戦域統括通信 // 勢力消滅確認',
+      body: 'ガリア地熱発電区と南岸補給デポの防衛網が突破され、武装中立を掲げていた「ルビコン独立鉱山組合」は正式に降伏・武装解除した！\n\nベリウス南岸の鉱業・電力インフラは完全に自軍の支配下へ組み込まれた。'
+    },
+    ice_mercs: {
+      title: '氷原独立傭兵団 撤収！',
+      speaker: '戦域統括通信 // 勢力消滅確認',
+      body: '中央氷原のレーダー基地および東氷原の衛星管制塔を拠点としていた独立傭兵集団はすべて撃破・撤収した！\n\n中央氷原における第三勢力の干渉リスクは大きく低下した。'
     }
   };
 
@@ -805,7 +833,7 @@
     { id: 's_rank_5', name: '戦場の完璧主義者', desc: '1つのキャンペーン内で累計5拠点以上を「RANK S」制圧する', icon: 'S+' },
     { id: 'ace_pilot', name: 'ルビコンの亡霊', desc: 'いずれか1機体で累計10撃墜（LEGEND昇格）を達成する', icon: '☠' },
     { id: 'merc_hunter', name: '傭兵狩り', desc: '敵勢力が雇用した独立傭兵を撃破する', icon: '⚔' },
-    { id: 'branch_breaker', name: '飛翔する鴉の翼を折る', desc: '戦場乱入またはグリッド012で第三勢力「ブランチ」のACを撃破する', icon: '🪶' },
+    { id: 'branch_breaker', name: '飛翔する鴉の翼を折る', desc: '戦場乱入または東氷原・衛星管制塔で第三勢力「ブランチ」のACを撃破する', icon: '🪶' },
     { id: 'faction_killer', name: '覇権への布石', desc: 'いずれかの敵勢力の全拠点を制圧して完全壊滅させる', icon: '⚑' },
     { id: 'iceworm_slayer', name: '「外しません」', desc: 'ウォッチポイント・アルファでIA-02 アイスワームを討伐する', icon: '⚡' },
     { id: 'flawless_boss', name: '無傷の制圧', desc: '味方大破ゼロでボス戦（ボス機体を含む作戦）に勝利する', icon: '🛡' },
@@ -816,7 +844,7 @@
     { id: 'custom_commander', name: '仮想戦場の設計者', desc: 'カスタム演習（フリーバトル）で勝利を収める', icon: '❖' },
     { id: 'nine_breaker', name: 'ナインブレイカー', desc: 'カスタム演習（フリーバトル）で赤いAC「ナインボール」を撃破する', icon: '9' },
     { id: 'irregular', name: 'イレギュラー', desc: 'カスタム演習（フリーバトル）で最終修正プログラム「ナインボール＝セラフ」を撃破する', icon: '★9' },
-    { id: 'total_domination', name: 'ルビコン完全制覇', desc: '1つのキャンペーン内で通常拠点（全18拠点）をすべて制圧する', icon: '♛' },
+    { id: 'total_domination', name: 'ルビコン完全制覇', desc: '1つのキャンペーン内で通常拠点（全24拠点）をすべて制圧する', icon: '♛' },
     { id: 'true_stargazer', name: '星を見上げる者', desc: 'いずれかの勢力で勝利エンディングに到達する', icon: '✦' },
     { id: 'overseer_with_621', name: '共に見上げた花火', desc: 'RaD / オーバーシアールートでC4-621と仲間として共闘し、「レイヴンの火」を完遂する', icon: '◈' },
     { id: 'overseer_lone_wolf', name: 'さらば、621', desc: 'RaD / オーバーシアールートで離反したC4-621を退け、「レイヴンの火」を完遂する', icon: '✖' },
@@ -926,7 +954,7 @@
     },
     carla: {
       half: '「おっと、やるじゃないか！ チャティ、とっておきの花火を回しな！」',
-      defeat: '「……悪くない仕事だったぜ。あとは頼んだよ、ビジター……」'
+      defeat: '「……悪くない仕事だったよ。あとは頼んだよ、ビジター……」'
     },
     chatty: {
       half: '「ボス、装甲値が半減。……でも、まだ笑える余裕はあります」',
@@ -1703,16 +1731,16 @@
 
     // --- BALAM / REDGUN UNNAMED MASS-PRODUCED UNITS ---
     balam_turret: {
-      id: 'balam_turret', name: 'ベイラム自走砲台小隊', role: '拠点防衛砲兵',
-      sprite: 'turret_battery', factionPal: 'balam', power: 20,
-      ap: 380, atk: 112, def: 22, move: 2, range: 4, vision: 3,
-      weaponType: 'kinetic_heavy', sortieCost: 900,
-      costCoam: 6500, costSup: 3, upkeep: 420, producible: true, ownerFaction: 'balam',
+      id: 'balam_turret', name: 'ベイラム自走砲台小隊', role: '拠点防衛砲兵 [防衛特化]',
+      sprite: 'turret_battery', factionPal: 'balam', power: 22,
+      ap: 420, atk: 114, def: 26, move: 2, range: 4, vision: 3,
+      weaponType: 'kinetic_heavy', sortieCost: 900, garrisonSpecialist: true, garrisonMult: 1.55,
+      costCoam: 6500, costSup: 3, upkeep: 380, producible: true, ownerFaction: 'balam',
       skill: {
         name: '長距離榴弾迎撃', cd: 2, type: 'aoe_arc', range: 4, mult: 1.2, acs: 45, ignoreLoS: true,
         desc: '安価ながら射程4の曲射砲撃で接近する敵を足止めする。'
       },
-      desc: '超安価で配備できる拠点防衛用の重砲ユニット。守備隊の要。'
+      desc: '超安価で配備できる拠点防衛用の重砲ユニット。駐留時は防衛特化補正(×1.55)が働く守備隊の要。'
     },
     balam_p_mt: {
       id: 'balam_p_mt', name: 'ベイラム重装二脚MT', role: '実弾量産機',
@@ -1965,16 +1993,16 @@
       desc: '極めて安価で維持費も軽い解放戦線の主力民兵MT。拠点守備隊の要。'
     },
     rlf_rocket_battery: {
-      id: 'rlf_rocket_battery', name: '解放戦線・自走ロケット砲隊', role: '拠点防衛砲兵',
-      sprite: 'turret_battery', factionPal: 'rlf', power: 22,
-      ap: 390, atk: 116, def: 20, move: 2, range: 4, vision: 3,
-      weaponType: 'missile_swarm', sortieCost: 950,
-      costCoam: 8000, costSup: 4, upkeep: 480, producible: true, ownerFaction: 'rlf',
+      id: 'rlf_rocket_battery', name: '解放戦線・自走ロケット砲隊', role: '拠点防衛砲兵 [防衛特化]',
+      sprite: 'turret_battery', factionPal: 'rlf', power: 24,
+      ap: 430, atk: 118, def: 24, move: 2, range: 4, vision: 3,
+      weaponType: 'missile_swarm', sortieCost: 950, garrisonSpecialist: true, garrisonMult: 1.55,
+      costCoam: 8000, costSup: 4, upkeep: 420, producible: true, ownerFaction: 'rlf',
       skill: {
         name: '壁越しロケット斉射', cd: 2, type: 'aoe_arc', range: 4, mult: 1.25, acs: 50, ignoreLoS: true,
         desc: '壁越しに無誘導ロケット弾幕を浴びせ、侵入企業部隊を足止めする。'
       },
-      desc: 'BAWS改造の格安ロケット砲車。東西から迫る企業の襲撃を防ぐ防衛網の柱。'
+      desc: 'BAWS改造の格安ロケット砲車。駐留時は防衛特化補正(×1.55)が働く防衛網の柱。'
     },
     rlf_baws_quad: {
       id: 'rlf_baws_quad', name: 'BAWS四脚重MT(解放仕様)', role: '重装甲支援機',
@@ -2477,13 +2505,13 @@
       desc: '廃品センサーを魔改造したRaD製ドローン。安価な索敵とグリッド守備に最適。'
     },
     rad_p_turret: {
-      id: 'rad_p_turret', name: 'RaD自走ジャンク砲台', role: '拠点防衛砲兵',
-      sprite: 'turret_battery', factionPal: 'rad', power: 34,
-      ap: 620, atk: 146, def: 28, move: 2, range: 4, vision: 4,
-      weaponType: 'missile_swarm', sortieCost: 1500,
-      costCoam: 13500, costSup: 6, upkeep: 950, producible: true, ownerFaction: 'rad',
+      id: 'rad_p_turret', name: 'RaD自走ジャンク砲台', role: '拠点防衛砲兵 [防衛特化]',
+      sprite: 'turret_battery', factionPal: 'rad', power: 36,
+      ap: 680, atk: 148, def: 32, move: 2, range: 4, vision: 4,
+      weaponType: 'missile_swarm', sortieCost: 1500, garrisonSpecialist: true, garrisonMult: 1.6,
+      costCoam: 13500, costSup: 6, upkeep: 780, producible: true, ownerFaction: 'rad',
       skill: { name: '自家製ロケット斉射', cd: 2, type: 'aoe_arc', range: 4, mult: 1.35, acs: 55, ignoreLoS: true, desc: '壁越しに目標と周囲1マスへ曲射ロケットを浴びせる。' },
-      desc: 'グリッド086の溶接工房で仕立てられた重砲台。守備隊の要。'
+      desc: 'グリッド086の溶接工房で仕立てられた重砲台。駐留時は防衛特化補正(×1.60)が働く守備隊の要。'
     },
     rad_p_mt: {
       id: 'rad_p_mt', name: 'RaD改造重機MT', role: 'ドーザー量産重機',
@@ -2831,6 +2859,150 @@
       gimmickHint: '演習・敵専用SUPER BOSS：毎ターン2回連続行動＋PA1200＋超火力！6対1でも油断すれば殲滅される！',
       desc: 'カスタム演習にのみ敵専用として出現する、正体不明の伝説の赤いAC。圧倒的な機動・装甲・2回連続行動で6機編成すら単騎で蹂躙する。撃破すると実績「ナインブレイカー」を解除！'
     },
+    // --- BASE DEFENSE / GARRISON-SPECIALIST UNITS (防衛戦力特化ユニット) ---
+    def_auto_bunker: {
+      id: 'def_auto_bunker', name: '固定機関砲バンカー小隊', role: '拠点防衛特化 [駐留×1.75]',
+      sprite: 'turret_battery', factionPal: 'merc_steel', power: 28,
+      ap: 660, atk: 122, def: 34, move: 1, range: 3, vision: 4,
+      weaponType: 'kinetic', sortieCost: 850, garrisonSpecialist: true, garrisonMult: 1.75,
+      costCoam: 9500, costSup: 4, upkeep: 350, producible: true, ownerFaction: 'all',
+      skill: {
+        name: '十字砲火バリケード', cd: 2, type: 'attack', range: 3, mult: 1.4, acs: 50,
+        desc: '拠点周囲の死角を塞ぐ連装機関砲の一斉掃射。接近する敵のACSを削り足止めする。'
+      },
+      desc: '全勢力で生産可能な超低維持費の拠点防衛特化ユニット。機動性は低いが、駐留時の守備戦力が1.75倍＆手動防衛戦では開幕PA+200＆防御+10！'
+    },
+    def_missile_silo: {
+      id: 'def_missile_silo', name: '迎撃ミサイル砲台バッテリー', role: '広域拠点防衛 [駐留×1.75]',
+      sprite: 'turret_battery', factionPal: 'merc_cobalt', power: 44,
+      ap: 920, atk: 156, def: 36, move: 1, range: 5, vision: 4,
+      weaponType: 'missile_swarm', sortieCost: 1400, garrisonSpecialist: true, garrisonMult: 1.75,
+      costCoam: 19500, costSup: 9, upkeep: 650, producible: true, ownerFaction: 'all',
+      skill: {
+        name: '多弾頭迎撃ミサイル幕', cd: 2, type: 'aoe_arc', range: 5, mult: 1.35, acs: 60, ignoreLoS: true,
+        desc: '射程5・壁越しで侵入部隊へ迎撃ミサイル弾幕を浴びせる要塞防衛の切り札。'
+      },
+      desc: '全勢力共通の本格的・拠点防衛特化バッテリー。駐留戦力1.75倍＋超長射程で襲撃部隊を遠方から叩き潰す。'
+    },
+    arq_def_aegis: {
+      id: 'arq_def_aegis', name: 'アーキバス・イージス防壁MT', role: 'EN防壁守備機 [駐留×1.70]',
+      sprite: 'mt_shield', factionPal: 'arquebus', power: 42,
+      ap: 880, atk: 146, def: 38, move: 2, range: 3, vision: 4,
+      weaponType: 'plasma', sortieCost: 1450, shieldMax: 240, garrisonSpecialist: true, garrisonMult: 1.7,
+      costCoam: 18500, costSup: 8, upkeep: 650, producible: true, ownerFaction: 'arquebus',
+      skill: {
+        name: 'イージス防壁＆プラズマ迎撃', cd: 3, type: 'aoe_self_shield', range: 3, mult: 1.35, acs: 55,
+        desc: '自身のパルスアーマーを再生しつつ、侵入敵へプラズマ迎撃弾を浴びせる。'
+      },
+      desc: '大型パルスシールドを備えたアーキバス拠点防衛特化MT。低維持費で鉄壁の守備網を構築する。'
+    },
+    balam_def_fortress: {
+      id: 'balam_def_fortress', name: '大豊・要塞防衛重四脚MT', role: '重装甲要塞守備 [駐留×1.70]',
+      sprite: 'mt_quad', factionPal: 'balam', power: 48,
+      ap: 1180, atk: 162, def: 44, move: 1, range: 4, vision: 3,
+      weaponType: 'kinetic_heavy', sortieCost: 1650, frontArmor: true, garrisonSpecialist: true, garrisonMult: 1.7,
+      costCoam: 21000, costSup: 10, upkeep: 720, producible: true, ownerFaction: 'balam',
+      skill: {
+        name: '正面鉄壁・重カノン斉射', cd: 2, type: 'aoe_arc', range: 4, mult: 1.38, acs: 65, ignoreLoS: true,
+        desc: '東からの正面砲火を70%軽減する重装甲で陣地を死守し、大口径榴弾を叩き込む！'
+      },
+      desc: '大豊核心工業が拠点防衛専用に仕立てた正面鉄壁の超重四脚MT。駐留戦力1.70倍。'
+    },
+    rlf_def_pillbox: {
+      id: 'rlf_def_pillbox', name: 'BAWS改・地下トーチカ重砲台', role: '焦土防衛砲台 [駐留×1.75]',
+      sprite: 'turret_battery', factionPal: 'rlf', power: 40,
+      ap: 940, atk: 152, def: 38, move: 1, range: 4, vision: 4,
+      weaponType: 'kinetic_heavy', sortieCost: 1200, garrisonSpecialist: true, garrisonMult: 1.75,
+      costCoam: 15500, costSup: 7, upkeep: 500, producible: true, ownerFaction: 'rlf',
+      skill: {
+        name: '焦土防衛・連装榴弾砲', cd: 2, type: 'aoe_arc', range: 4, mult: 1.4, acs: 65, ignoreLoS: true,
+        desc: '壁越しに重榴弾を連続投射し、星外企業の侵攻部隊を拠点前で食い止める！'
+      },
+      desc: '「壁」の防衛思想を転用したBAWS製トーチカ砲台。極めて安価で維持費も安く駐留戦力1.75倍！'
+    },
+    pca_def_laser_node: {
+      id: 'pca_def_laser_node', name: 'PCA監視レーザー固定砲台', role: '封鎖拠点レーザー砲 [駐留×1.75]',
+      sprite: 'turret_battery', factionPal: 'pca', power: 52,
+      ap: 1060, atk: 178, def: 40, move: 1, range: 5, vision: 5,
+      weaponType: 'laser', sortieCost: 1850, shieldMax: 260, garrisonSpecialist: true, garrisonMult: 1.75,
+      costCoam: 24000, costSup: 11, upkeep: 800, producible: true, ownerFaction: 'pca',
+      skill: {
+        name: '封鎖規格・長射程レーザー掃射', cd: 2, type: 'pierce_stun', range: 5, mult: 1.55, acs: 75,
+        desc: '射程5からパルスシールドを貫通する高出力監視レーザーで侵入機を焼き切る。'
+      },
+      desc: 'ウォッチポイント防衛規格の大型レーザー固定砲台。駐留戦力1.75倍＆PA標準装備。'
+    },
+    am_def_aegis_node: {
+      id: 'am_def_aegis_node', name: 'ALLMIND防衛オービット・タレット', role: '無人防衛ノード [駐留×1.75]',
+      sprite: 'drone_squad', factionPal: 'allmind', power: 46,
+      ap: 860, atk: 168, def: 34, move: 2, range: 4, vision: 5,
+      weaponType: 'plasma', sortieCost: 1400, reconBonus: true, shieldMax: 240, garrisonSpecialist: true, garrisonMult: 1.75,
+      costCoam: 20000, costSup: 9, upkeep: 620, producible: true, ownerFaction: 'allmind',
+      skill: {
+        name: '防衛ノード・ECM＆プラズマ斉射', cd: 2, type: 'aoe_self_shield', range: 4, mult: 1.42, acs: 60,
+        desc: '広域索敵とPA再生を同時に行いつつ、侵入者へ高精度プラズマ弾を浴びせる。'
+      },
+      desc: '秘密ノード防衛に特化した自律オービット砲台群。ステルス看破と駐留戦力1.75倍を兼備。'
+    },
+    rad_def_furnace: {
+      id: 'rad_def_furnace', name: 'RaD溶鉱炉バリケード重機', role: '魔改造要塞重機 [駐留×1.80]',
+      sprite: 'smartcleaner', factionPal: 'rad', power: 50,
+      ap: 1320, atk: 166, def: 46, move: 1, range: 3, vision: 4,
+      weaponType: 'missile_swarm', sortieCost: 1600, frontArmor: true, garrisonSpecialist: true, garrisonMult: 1.8,
+      costCoam: 22000, costSup: 10, upkeep: 700, producible: true, ownerFaction: 'rad',
+      skill: {
+        name: '溶岩バリケード＆焼夷弾幕', cd: 2, type: 'aoe_arc', range: 3, mult: 1.45, acs: 70, ignoreLoS: true,
+        desc: '正面鉄壁の焼却炉装甲で進路を封鎖し、高熱の溶岩弾とロケットを周囲へ撒き散らす！'
+      },
+      desc: 'グリッド防衛のためチャティが設計した正面鉄壁の簡易スマートクリーナー。全勢力最高の駐留倍率×1.80！'
+    },
+
+    // --- MINOR FACTION ENEMY UNITS (ジャンカー・コヨーテス / 灰燼ドーザー連合 / 独立鉱山組合 / 氷原独立傭兵団) ---
+    coyote_mt: {
+      id: 'coyote_mt', name: 'ジャンカー・コヨーテス改造MT', sprite: 'mt_biped', factionPal: 'coyotes',
+      power: 22, ap: 410, atk: 112, def: 16, move: 3, range: 2, vision: 3, weaponType: 'kinetic'
+    },
+    coyote_quad: {
+      id: 'coyote_quad', name: 'コヨーテス重装ジャンク四脚', sprite: 'mt_quad', factionPal: 'coyotes',
+      power: 38, ap: 760, atk: 146, def: 28, move: 2, range: 3, vision: 3, weaponType: 'missile_swarm'
+    },
+    coyote_ac_slow: {
+      id: 'coyote_ac_slow', name: 'スロウ・ランナー [コヨーテス幹部]', sprite: 'ac_wrecker', factionPal: 'coyotes',
+      power: 62, ap: 1120, atk: 182, def: 30, move: 3, range: 2, vision: 4, weaponType: 'kinetic_heavy',
+      isBoss: true, bossSkill: 'スクラップ散弾＆突進'
+    },
+    ash_mt: {
+      id: 'ash_mt', name: '灰燼ドーザー改造MT', sprite: 'mt_biped', factionPal: 'dosers_ash',
+      power: 24, ap: 430, atk: 118, def: 18, move: 3, range: 2, vision: 3, weaponType: 'missile_swarm'
+    },
+    ash_ac_hyena: {
+      id: 'ash_ac_hyena', name: '赤錆のハイエナ [灰燼ドーザー頭目]', sprite: 'ac_basho', factionPal: 'dosers_ash',
+      power: 58, ap: 1040, atk: 176, def: 28, move: 3, range: 2, vision: 4, weaponType: 'kinetic_heavy',
+      isBoss: true, bossSkill: '焼夷グレネード＆火炎強襲'
+    },
+    guild_mt: {
+      id: 'guild_mt', name: '鉱山組合・作業防衛MT', sprite: 'mt_biped', factionPal: 'rubicon_guild',
+      power: 24, ap: 460, atk: 114, def: 22, move: 3, range: 2, vision: 3, weaponType: 'kinetic'
+    },
+    guild_turret: {
+      id: 'guild_turret', name: '鉱山組合・採掘重砲台', sprite: 'turret_battery', factionPal: 'rubicon_guild',
+      power: 30, ap: 620, atk: 132, def: 30, move: 1, range: 4, vision: 3, weaponType: 'kinetic_heavy',
+      garrisonSpecialist: true
+    },
+    guild_quad: {
+      id: 'guild_quad', name: '鉱山組合・重掘削四脚MT', sprite: 'mt_quad', factionPal: 'rubicon_guild',
+      power: 42, ap: 840, atk: 152, def: 32, move: 2, range: 3, vision: 3, weaponType: 'kinetic_heavy'
+    },
+    guild_ac_garcia: {
+      id: 'guild_ac_garcia', name: '鉄杭のガルシア [鉱山組合防衛隊長]', sprite: 'ac_melander', factionPal: 'rubicon_guild',
+      power: 64, ap: 1180, atk: 188, def: 34, move: 3, range: 3, vision: 4, weaponType: 'kinetic_heavy',
+      isBoss: true, bossSkill: '削岩パイル＆重機関砲'
+    },
+    merc_grunt_ac: {
+      id: 'merc_grunt_ac', name: '流れ独立傭兵AC [氷原遊撃隊]', sprite: 'ac_freud', factionPal: 'ice_mercs',
+      power: 66, ap: 1160, atk: 196, def: 30, move: 4, range: 3, vision: 4, weaponType: 'laser'
+    },
+
     boss_nineball_seraph: {
       id: 'boss_nineball_seraph', name: 'ナインボール＝セラフ', role: '【演習・敵専用】最終修正プログラム',
       sprite: 'ac_nineball_seraph', factionPal: 'pal_seraph',
@@ -2842,7 +3014,7 @@
     }
   };
 
-  // 18 Strategic Landmarks matching Reference Map (640x360 coordinates!)
+  // 25 Strategic Landmarks across Belius, Central Ice Field, Alea Ocean & Orbit (640x360 coordinates!)
   // iconType: 'hq' | 'diamond' | 'grid' | 'radar' | 'city' | 'dam' | 'wall' | 'xylem' | 'alpha' | 'dot' | 'orbit'
   ACGame.MAP_NODES = [
     // === BELIUS REGION (West / South-West) ===
@@ -2860,43 +3032,79 @@
       x: 112, y: 298, iconType: 'diamond', region: 'belius',
       owner: 'pca', unlocked: true, terrain: 'grid',
       incomeCoam: 18000, incomeSup: 16, coralGain: 3,
-      neighbors: ['arq_hq', 'bona_dea', 'polluted_city', 'grid086'],
+      neighbors: ['arq_hq', 'bona_dea', 'polluted_city', 'grid086', 'old_foundry'],
       desc: 'C4-621が密航降下した廃棄グリッド。封鎖機構の監視先遣隊と解放戦線の偵察部隊が展開している。',
       enemies: ['rlf_mt', 'rlf_mt', 'pca_lc']
+    },
+    {
+      id: 'old_foundry', name: 'ベリウス旧製鉄所', en: 'BELIUS OLD FOUNDRY',
+      x: 148, y: 272, iconType: 'dot', region: 'belius',
+      owner: 'dosers_ash', unlocked: true, terrain: 'fuel',
+      incomeCoam: 16000, incomeSup: 16, coralGain: 2,
+      neighbors: ['grid135', 'polluted_city', 'grid086', 'the_wall'],
+      desc: '旧時代の製鉄プラント跡を根城とする弱小ドーザー派閥「灰燼ドーザー連合」の拠点。序盤の資金・物資確保に狙い目。',
+      enemies: ['ash_mt', 'ash_mt', 'ash_ac_hyena']
     },
     {
       id: 'polluted_city', name: '汚染市街', en: 'CONTAMINATED CITY',
       x: 180, y: 318, iconType: 'city', region: 'belius',
       owner: 'rlf', unlocked: true, terrain: 'city',
       incomeCoam: 20000, incomeSup: 16, coralGain: 4,
-      neighbors: ['arq_hq', 'grid135', 'gallia_dam', 'the_wall', 'grid086'],
+      neighbors: ['arq_hq', 'grid135', 'old_foundry', 'belius_depot', 'gallia_dam', 'the_wall', 'grid086'],
       desc: '廃墟と遮蔽ビルが密集する汚染市街。解放戦線のインデックス・ダナムが防衛を指揮している。',
       enemies: ['rlf_mt', 'rlf_mt', 'baws_quad', 'index_dunham']
+    },
+    {
+      id: 'belius_depot', name: '南岸鉱山補給デポ', en: 'SOUTH COAST MINING DEPOT',
+      x: 228, y: 336, iconType: 'dot', region: 'belius',
+      owner: 'rubicon_guild', unlocked: true, terrain: 'mine',
+      incomeCoam: 15000, incomeSup: 18, coralGain: 2,
+      neighbors: ['polluted_city', 'gallia_dam'],
+      desc: '地元採掘業者による弱小勢力「ルビコン独立鉱山組合」の前線補給デポ。堅実な作業MTと固定砲台が守っている。',
+      enemies: ['guild_mt', 'guild_mt', 'guild_turret']
     },
     {
       id: 'bona_dea', name: 'ボナ・デア砂丘', en: 'BONA DEA DUNES',
       x: 54, y: 262, iconType: 'diamond', region: 'belius',
       owner: 'rlf', unlocked: true, terrain: 'desert',
       incomeCoam: 22000, incomeSup: 18, coralGain: 6,
-      neighbors: ['arq_hq', 'grid135', 'grid086'],
+      neighbors: ['arq_hq', 'grid135', 'grid086', 'scrap_yard_086'],
       desc: '広大な砂丘地帯。リトル・ツィイーと超巨大武装採掘艦「ストライダー」が長距離レーザーで制圧している。',
       enemies: ['rlf_mt', 'little_ziyi', 'strider']
+    },
+    {
+      id: 'scrap_yard_086', name: '廃材ヤード086-S', en: 'SCRAP YARD 086-S',
+      x: 86, y: 192, iconType: 'dot', region: 'belius',
+      owner: 'coyotes', unlocked: true, terrain: 'grid',
+      incomeCoam: 16500, incomeSup: 19, coralGain: 2,
+      neighbors: ['bona_dea', 'grid086', 'baws_2'],
+      desc: 'ジャンカー・コヨーテスがベリウス側に設けたジャンク回収前哨基地。旧式MTと重装四脚がスクラップ資材を守っている。',
+      enemies: ['coyote_mt', 'coyote_mt', 'coyote_quad']
     },
     {
       id: 'gallia_dam', name: 'ガリア多重ダム', en: 'GALLIA DAM',
       x: 270, y: 302, iconType: 'dam', region: 'belius',
       owner: 'balam', unlocked: true, terrain: 'dam',
       incomeCoam: 24000, incomeSup: 20, coralGain: 6,
-      neighbors: ['polluted_city', 'the_wall', 'balam_hq'],
+      neighbors: ['polluted_city', 'belius_depot', 'the_wall', 'geothermal_plant', 'balam_hq'],
       desc: 'ベイラム工業のレッドガン（G4ヴォルタ・G5イグアス・G6レッド）が守る水力発電ダム。',
       enemies: ['balam_mt', 'redgun_g6red', 'redgun_iguazu', 'redgun_volta']
+    },
+    {
+      id: 'geothermal_plant', name: 'ガリア地熱発電区', en: 'GALLIA GEOTHERMAL SECTOR',
+      x: 244, y: 256, iconType: 'diamond', region: 'belius',
+      owner: 'rubicon_guild', unlocked: true, terrain: 'fuel',
+      incomeCoam: 21000, incomeSup: 20, coralGain: 4,
+      neighbors: ['the_wall', 'gallia_dam', 'balam_hq', 'wp_delta'],
+      desc: 'ルビコン独立鉱山組合の本拠地たる地熱発電区画。防衛隊長ガルシアが率いる重掘削部隊が武装中立を保っている。',
+      enemies: ['guild_mt', 'guild_turret', 'guild_quad', 'guild_ac_garcia']
     },
     {
       id: 'balam_hq', name: 'ベイラム前線駐屯基地', en: 'BALAM BELIUS GARRISON',
       x: 318, y: 316, iconType: 'hq', region: 'belius',
       owner: 'balam', unlocked: true, terrain: 'grid',
       incomeCoam: 21000, incomeSup: 18, coralGain: 5,
-      neighbors: ['gallia_dam', 'the_wall'],
+      neighbors: ['gallia_dam', 'the_wall', 'geothermal_plant'],
       desc: 'ベイラム工業と大豊核心工業がベリウス南東岸に築いた重装甲前線駐屯基地。レッドガン主力部隊の拠点。',
       enemies: ['balam_mt', 'dafeng_quad', 'redgun_g3wu', 'redgun_nile']
     },
@@ -2905,7 +3113,7 @@
       x: 194, y: 246, iconType: 'wall', region: 'belius',
       owner: 'rlf', unlocked: true, terrain: 'wall',
       incomeCoam: 28000, incomeSup: 22, coralGain: 10,
-      neighbors: ['polluted_city', 'gallia_dam', 'balam_hq', 'grid086', 'baws_2', 'wp_delta'],
+      neighbors: ['polluted_city', 'old_foundry', 'gallia_dam', 'geothermal_plant', 'balam_hq', 'grid086', 'baws_2', 'wp_delta'],
       desc: '難攻不落の巨大防壁要塞。ミドル・フラットウェルと正面鉄壁の多脚戦車「ジャガーノート」が待ち構える。',
       enemies: ['rlf_mt', 'baws_quad', 'flatwell', 'juggernaut']
     },
@@ -2914,16 +3122,16 @@
       x: 180, y: 170, iconType: 'grid', region: 'belius',
       owner: 'rlf', unlocked: true, terrain: 'underground',
       incomeCoam: 25000, incomeSup: 30, coralGain: 8,
-      neighbors: ['the_wall', 'grid086', 'wp_delta'],
+      neighbors: ['scrap_yard_086', 'the_wall', 'grid086', 'wp_delta'],
       desc: '地下柱が並ぶ暗闇の工廠。未知のステルス機群「ゴースト」の潜伏報告あり。',
       enemies: ['rlf_mt', 'baws_quad', 'ghost_unit', 'ghost_unit', 'ghost_unit']
     },
     {
       id: 'wp_delta', name: 'ウォッチポイント・デルタ', en: 'WATCHPOINT DELTA',
       x: 226, y: 184, iconType: 'radar', region: 'belius',
-      owner: 'pca', unlocked: false, unlockHint: '「壁」または「BAWS第2工廠」の制圧で解放',
+      owner: 'pca', unlocked: false, unlockHint: '「壁」「BAWS第2工廠」または「ガリア地熱発電区」の制圧で解放',
       terrain: 'watchpoint', incomeCoam: 30000, incomeSup: 20, coralGain: 16,
-      neighbors: ['the_wall', 'baws_2'],
+      neighbors: ['the_wall', 'baws_2', 'geothermal_plant'],
       desc: '封鎖機構が監視するコーラル井戸。凄腕傭兵「スッラ」と自律決戦機「バルテウス」が待ち受ける。',
       enemies: ['pca_lc', 'sulla', 'pca_balteus']
     },
@@ -2932,9 +3140,9 @@
       x: 114, y: 232, iconType: 'grid', region: 'belius',
       owner: 'rad', unlocked: true, terrain: 'ocean',
       incomeCoam: 28000, incomeSup: 26, coralGain: 10,
-      neighbors: ['grid135', 'bona_dea', 'polluted_city', 'the_wall', 'baws_2', 'bertram_port'],
-      desc: 'RaDが管理する大陸間カーゴランチャー拠点。ラミー・ブルートゥ・スマートクリーナー・シースパイダーを越え中央氷原へ！',
-      enemies: ['rummy', 'brute', 'smartcleaner', 'seaspider']
+      neighbors: ['grid135', 'old_foundry', 'bona_dea', 'scrap_yard_086', 'polluted_city', 'the_wall', 'baws_2', 'bertram_port'],
+      desc: 'RaDが管理する大陸間カーゴランチャー拠点。ラミー・スマートクリーナー・シースパイダーを越え中央氷原へ！',
+      enemies: ['rummy', 'rad_mt', 'smartcleaner', 'seaspider']
     },
 
     // === CENTRAL ICE FIELD (North-East, reached via Cargo Launcher!) ===
@@ -2943,16 +3151,25 @@
       x: 376, y: 114, iconType: 'radar', region: 'ice',
       owner: 'pca', unlocked: false, unlockHint: 'グリッド086制圧（カーゴランチャー大洋越え）で解放',
       terrain: 'ice', incomeCoam: 34000, incomeSup: 24, coralGain: 12,
-      neighbors: ['grid086', 'hjalmar_mine', 'engebret_tunnel', 'jorgen_fuel'],
+      neighbors: ['grid086', 'arctic_radar', 'hjalmar_mine', 'engebret_tunnel', 'jorgen_fuel'],
       desc: 'カーゴランチャーの着弾点近くにある旧宇宙港。PCA主力艦隊の重戦艦と執行機群が停泊している。',
       enemies: ['pca_lc', 'pca_lc', 'pca_hc', 'pca_warship']
+    },
+    {
+      id: 'arctic_radar', name: '旧氷原レーダー基地', en: 'OLD ICE FIELD RADAR',
+      x: 354, y: 76, iconType: 'radar', region: 'ice',
+      owner: 'ice_mercs', unlocked: false, unlockHint: 'バートラム旧宇宙港の制圧で解放',
+      terrain: 'ice', incomeCoam: 26000, incomeSup: 22, coralGain: 6,
+      neighbors: ['bertram_port', 'hjalmar_mine'],
+      desc: '氷原北西端の放棄レーダー基地。流れの独立傭兵団とドーザー残党が仮設拠点として占拠しており、中央氷原進出直後の足掛かりに最適。',
+      enemies: ['coyote_mt', 'merc_grunt_ac', 'ash_ac_hyena']
     },
     {
       id: 'hjalmar_mine', name: 'ヒアルマー採掘場', en: 'HJALMAR MINE',
       x: 414, y: 82, iconType: 'diamond', region: 'ice',
       owner: 'balam', unlocked: false, unlockHint: 'バートラム旧宇宙港の制圧で解放',
       terrain: 'mine', incomeCoam: 32000, incomeSup: 30, coralGain: 10,
-      neighbors: ['bertram_port', 'engebret_tunnel'],
+      neighbors: ['bertram_port', 'arctic_radar', 'engebret_tunnel', 'east_ice_tower'],
       desc: '氷原北部の重工業採掘場。レッドガン（G2ナイル・G3ウー・ホアハイ）とPCA「カタフラクト」が激突する混戦区。',
       enemies: ['redgun_g3wu', 'redgun_nile', 'pca_hc', 'cataphract']
     },
@@ -2970,17 +3187,26 @@
       x: 428, y: 178, iconType: 'dot', region: 'ice',
       owner: 'rlf', unlocked: false, unlockHint: 'バートラム旧宇宙港の制圧で解放',
       terrain: 'fuel', incomeCoam: 36000, incomeSup: 34, coralGain: 10,
-      neighbors: ['bertram_port', 'engebret_tunnel', 'wp_alpha'],
+      neighbors: ['bertram_port', 'engebret_tunnel', 'grid012', 'wp_alpha'],
       desc: '氷原最大の燃料補給拠点。解放戦線指導者サム・ドルマヤンとPCAエクドロモイが睨み合う要衝。',
       enemies: ['pca_lc', 'dolmayan', 'ekdromoi', 'ekdromoi']
     },
     {
-      id: 'grid012', name: 'グリッド012', en: 'GRID 012',
-      x: 476, y: 140, iconType: 'diamond', region: 'ice',
-      owner: 'balam', unlocked: false, unlockHint: 'エンゲブレト坑道の制圧で解放',
-      terrain: 'grid', incomeCoam: 38000, incomeSup: 28, coralGain: 12,
-      neighbors: ['engebret_tunnel', 'wp_alpha'],
-      desc: '氷原東端の高高度グリッド。第三勢力「ブランチ」（キング・シャルトルーズ・真のレイヴン）が揃い踏み！',
+      id: 'grid012', name: 'グリッド012', en: 'GRID 012 [COYOTES]',
+      x: 476, y: 140, iconType: 'grid', region: 'ice',
+      owner: 'coyotes', unlocked: false, unlockHint: 'エンゲブレト坑道またはヨルゲン燃料基地の制圧で解放',
+      terrain: 'grid', incomeCoam: 35000, incomeSup: 30, coralGain: 10,
+      neighbors: ['engebret_tunnel', 'jorgen_fuel', 'east_ice_tower', 'wp_alpha'],
+      desc: 'ドーザー派閥「ジャンカー・コヨーテス」の本拠地グリッド012！RaDから機材を奪ったオーネスト・ブルートゥとコヨーテス精鋭が待ち構える。',
+      enemies: ['coyote_mt', 'coyote_quad', 'coyote_ac_slow', 'brute']
+    },
+    {
+      id: 'east_ice_tower', name: '東氷原・衛星管制塔', en: 'EAST ICE RELAY TOWER',
+      x: 472, y: 102, iconType: 'diamond', region: 'ice',
+      owner: 'ice_mercs', unlocked: false, unlockHint: 'ヒアルマー採掘場またはグリッド012の制圧で解放',
+      terrain: 'ice', incomeCoam: 40000, incomeSup: 28, coralGain: 12,
+      neighbors: ['hjalmar_mine', 'grid012', 'wp_alpha'],
+      desc: '氷原北東の高高度通信管制塔。独立傭兵団の本営にして、第三勢力「ブランチ」（キング・シャルトルーズ・真のレイヴン）が揃い踏みする激戦区！',
       enemies: ['branch_king', 'branch_chartreuse', 'nightfall']
     },
     {
@@ -2988,7 +3214,7 @@
       x: 468, y: 168, iconType: 'alpha', region: 'ice',
       owner: 'institute', unlocked: false, unlockHint: '中央氷原の拠点を2ヶ所以上制圧で解放',
       terrain: 'coral_city', incomeCoam: 52000, incomeSup: 32, coralGain: 30,
-      neighbors: ['engebret_tunnel', 'jorgen_fuel', 'grid012', 'xylem_city', 'loc_station31'],
+      neighbors: ['engebret_tunnel', 'jorgen_fuel', 'grid012', 'east_ice_tower', 'xylem_city', 'loc_station31'],
       desc: '地下に旧技研都市と集積コーラルを擁する最重要地点。アイスワーム＆CEL 240＆ミシガンが立ち塞がる総力戦！',
       enemies: ['redgun_michigan', 'cel240', 'iceworm']
     },
@@ -3371,7 +3597,7 @@
       speaker: 'シンダー・カーラ [RaD頭目] // 秘匿回線',
       portrait: 'carla',
       portraitFaction: 'rad',
-      body: '「おや、アーキバスの司令さんかい？ 中央氷原のデカブツ『アイスワーム』には手を焼いてるようだな。笑えるだろ、RaDがとっておきの花火を用意してやったぜ」\nジャンカー集団「RaD」の頭目シンダー・カーラから極秘通信。彼女は旧技研の遺物を改修した対アイスワーム用超巨大砲**『オーバードレールキャノン』**を共同戦線へ提供する代わりに、見返りを要求してきた。',
+      body: '「おや、アーキバスの司令さんかい？ 中央氷原のデカブツ『アイスワーム』には手を焼いてるようだね。笑えるだろ、RaDがとっておきの花火を用意してやったよ」\nジャンカー集団「RaD」の頭目シンダー・カーラから極秘通信。彼女は旧技研の遺物を改修した対アイスワーム用超巨大砲**『オーバードレールキャノン』**を共同戦線へ提供する代わりに、見返りを要求してきた。',
       choices: [
         {
           label: '「RaDの条件を飲む。対価を支払い、オーバードレールキャノンと狙撃管制を即座に受領する」',
@@ -3613,7 +3839,7 @@
       speaker: 'シンダー・カーラ [RaD頭目] // 秘匿回線',
       portrait: 'carla',
       portraitFaction: 'rad',
-      body: '「やあベイラムの司令さん、元気にしてるかい？ 氷原の『アイスワーム』にはさすがのレッドガンも手を焼いてるようだな。RaDからとっておきの大砲を融通してやるぜ」\nRaDの頭目シンダー・カーラが、旧技研の遺物を改修した超巨大砲**『オーバードレールキャノン』**を共同戦線へ提供すると持ちかけてきた。',
+      body: '「やあベイラムの司令さん、元気にしてるかい？ 氷原の『アイスワーム』にはさすがのレッドガンも手を焼いてるようだね。RaDからとっておきの大砲を融通してやるよ」\nRaDの頭目シンダー・カーラが、旧技研の遺物を改修した超巨大砲**『オーバードレールキャノン』**を共同戦線へ提供すると持ちかけてきた。',
       choices: [
         {
           label: '「恩に着るぜカーラ！戦費を支払ってオーバードレールキャノンを即座に受領する」',
@@ -3854,7 +4080,7 @@
       speaker: 'シンダー・カーラ [RaD頭目] // 秘匿回線',
       portrait: 'carla',
       portraitFaction: 'rad',
-      body: '「やあ解放戦線さん、景気はどうだい？ 氷原のデカブツを片付けたいのはお互い様だろ。うちの『オーバードレールキャノン』、貸してやってもいいぜ」\nドーザー集団RaDの頭目シンダー・カーラから、対アイスワーム用超巨大砲**『オーバードレールキャノン』**の貸与提案が届いた。だがカーラの背後には別の思惑も見え隠れする……。',
+      body: '「やあ解放戦線さん、景気はどうだい？ 氷原のデカブツを片付けたいのはお互い様だろ。うちの『オーバードレールキャノン』、貸してやってもいいよ」\nドーザー集団RaDの頭目シンダー・カーラから、対アイスワーム用超巨大砲**『オーバードレールキャノン』**の貸与提案が届いた。だがカーラの背後には別の思惑も見え隠れする……。',
       choices: [
         {
           label: '「対価を支払う。アイスワームを討つためオーバードレールキャノンを受領する」',
@@ -4433,10 +4659,10 @@
       speaker: 'シンダー・カーラ // チャティ・スティック',
       portrait: 'carla',
       portraitFaction: 'rad',
-      body: '「おやチャティ、ウォルターの旦那が新しい猟犬を連れてきたみたいだぜ？ 『C4-621』、レイヴンのライセンスを奪ったってさ」\nチャティが淡々と応答する。「ボス、興味深いですね。傭兵ネットワーク経由で仕事を発注できるよう登録しておきますか？」',
+      body: '「おやチャティ、ウォルターの旦那が新しい猟犬を連れてきたみたいだよ？ 『C4-621』、レイヴンのライセンスを奪ったってさ」\nチャティが淡々と応答する。「ボス、興味深いですね。傭兵ネットワーク経由で仕事を発注できるよう登録しておきますか？」',
       choices: [
         {
-          label: '「ああ、登録しておきなチャティ！ いい腕をしてるなら、うちの仕事にも付き合ってもらおうぜ」',
+          label: '「ああ、登録しておきなチャティ。いい腕をしてるなら、うちの仕事にも付き合ってもらおうじゃないか」',
           apply(state) {
             state.flags.raven_available = true;
             state.coam += 12000;
@@ -4466,7 +4692,7 @@
       body: '「……カーラ、聞こえているか。星外企業どもが本気でコーラル集積地へ迫りつつある。我々『オーバーシアー』の使命を忘れるな。二度とアイビスの火を超える破滅を起こさせるわけにはいかん」\nウォルターから秘密裏に工作資金と、旧技研機『HAL 826』の整備計画が共有された。',
       choices: [
         {
-          label: '「分かってるさ、旦那。あんたの『HAL 826』もいつでも出せるように整備を進めとくぜ！」',
+          label: '「分かってるさ、旦那。あんたの『HAL 826』もいつでも出せるように整備を進めとくよ」',
           apply(state) {
             state.flags.rad_walter_unlocked = true;
             state.coam += 22000;
@@ -4496,7 +4722,7 @@
       body: '「ボス、旧技研の遺物を流用した対アイスワーム用超巨大レールキャノンが完成しました。出力テストも良好です」\nカーラがニヤリと笑う。「上出来だチャティ！ 他勢力に売り渡す前に、まずはうちら自身で思う存分ブッ放してやろうじゃないか！」',
       choices: [
         {
-          label: '「自前で使わせてもらうぜ！ アイスワーム討伐戦の切り札として管制を直結しろ！」',
+          label: '「自前で使わせてもらうよ！ アイスワーム討伐戦の切り札として管制を直結しな！」',
           apply(state) {
             state.flags.orc_unlocked = true;
             state.trust = Math.min(100, state.trust + 8);
@@ -4504,7 +4730,7 @@
           }
         },
         {
-          label: '「設計の劣化コピーを企業へ高値で売りつけつつ、本命の実機はうちらが握るぜ！」',
+          label: '「設計の劣化コピーを企業へ高値で売りつけつつ、本命の実機はうちらが握るよ！」',
           apply(state) {
             state.flags.orc_unlocked = true;
             state.coam += 36000;
@@ -4581,7 +4807,7 @@
       speaker: 'シンダー・カーラ // ザイレム艦橋',
       portrait: 'carla',
       portraitFaction: 'rad',
-      body: 'ついに旧移民船「ザイレム」の制御中枢が完全に目覚めた！\n「チャティ、ウォルター……準備はいいかい？ バスキュラープラントへザイレムを突っ込ませて、コーラルごとこの地獄にケリをつける。……さあ、とびきりの『レイヴンの火』を打ち上げるぜ！」',
+      body: 'ついに旧移民船「ザイレム」の制御中枢が完全に目覚めた！\n「チャティ、ウォルター……準備はいいかい？ バスキュラープラントへザイレムを突っ込ませて、コーラルごとこの地獄にケリをつける。……さあ、とびきりの『レイヴンの火』を打ち上げようじゃないか！」',
       choices: [
         {
           label: '「全艦発進！ 邪魔するアーキバスも解放戦線も薙ぎ払い、バスキュラープラントへ突入する！」',

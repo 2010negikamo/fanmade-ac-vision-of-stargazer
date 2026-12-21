@@ -30,6 +30,10 @@
     merc: { d: '#222630', m: '#687182', l: '#a8b3c4', a: '#d48c3b', g: '#5ce1ff' },
     raven621: { d: '#1c1f26', m: '#585e6b', l: '#8c94a3', a: '#c87042', g: '#ff4238' },
     allmind: { d: '#121c26', m: '#2c485e', l: '#6ba4bd', a: '#42ffc1', g: '#66ffd1' },
+    coyotes: { d: '#2e1f14', m: '#9e6228', l: '#d98b32', a: '#dec052', g: '#70ff88' },
+    dosers_ash: { d: '#2b1619', m: '#8c383d', l: '#d45d5d', a: '#e09a48', g: '#ff5266' },
+    rubicon_guild: { d: '#162830', m: '#3c7a8c', l: '#6bb6c9', a: '#e0b84c', g: '#78f4ff' },
+    ice_mercs: { d: '#26231c', m: '#7d6e4c', l: '#c2a86b', a: '#4f6278', g: '#ffe880' },
 
     // --- 33 NAMED AC PALETTES (Faithful to User Reference Screenshots) ---
     pal_621: { d: '#232730', m: '#5d6473', l: '#969fad', a: '#b86840', g: '#ff4438' },
@@ -1809,7 +1813,11 @@
         rlf: ['emblem_rlf', 'rlf'],
         pca: ['emblem_pca', 'pca'],
         allmind: ['emblem_allmind', 'allmind'],
-        rad: ['emblem_rad', 'rad']
+        rad: ['emblem_rad', 'rad'],
+        coyotes: ['emblem_rad', 'coyotes'],
+        dosers_ash: ['emblem_rad', 'dosers_ash'],
+        rubicon_guild: ['emblem_rlf', 'rubicon_guild'],
+        ice_mercs: ['emblem_arquebus', 'ice_mercs']
       };
       const [sprKey, palKey] = keyMap[factionKey] || keyMap.arquebus;
       this.drawSprite(ctx, sprKey, palKey, canvas.width / 2, canvas.height / 2, scale);

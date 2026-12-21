@@ -1,5 +1,5 @@
 {
-  "version": "3.2.10",
+  "version": "3.3.0",
   "url": "https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases",
-  "notes": "PC・スマホ双方のUI重なり8件修正（ボスバー×弾幕・ギャラリー4タブ・モーダル見切れ等）＆戦闘後イベント連続発火対策"
+  "notes": "グリッド012（ジャンカー・コヨーテス）刷新・弱小勢力4勢力＆攻略可能拠点＋6拠点（計25拠点）・防衛特化ユニット8種追加"
 }

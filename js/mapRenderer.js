@@ -635,7 +635,8 @@
         ['#f2c14e', '解放戦線'],
         ['#7d92ff', 'PCA'],
         ['#f07428', 'RaD'],
-        ['#ff3855', '技研/コーラル']
+        ['#ff3855', '技研/コーラル'],
+        ['#d98b32', 'コヨーテス他']
       ];
       if (pf === 'allmind') leg.push(['#38ffc4', 'ALLMIND']);
       const lh = 10 + leg.length * 11;
@@ -767,20 +768,26 @@
       const offsets = {
         arq_hq: [22, 16],
         balam_hq: [18, 16],
-        bona_dea: [0, 15],
-        grid135: [4, -12],
-        polluted_city: [0, 19],
-        gallia_dam: [-6, -12],
-        grid086: [0, 16],
+        bona_dea: [-4, 15],
+        scrap_yard_086: [-8, -10],
+        grid135: [-14, -10],
+        old_foundry: [4, -10],
+        polluted_city: [-14, 18],
+        belius_depot: [8, 13],
+        gallia_dam: [6, -11],
+        geothermal_plant: [16, -10],
+        grid086: [-10, 15],
         the_wall: [16, 2],
-        baws_2: [0, 15],
+        baws_2: [0, -11],
         wp_delta: [12, 16],
         xylem_city: [0, 21],
         bertram_port: [-26, 15],
-        hjalmar_mine: [-26, -10],
-        engebret_tunnel: [28, -8],
-        jorgen_fuel: [-30, 14],
-        grid012: [24, -8],
+        arctic_radar: [-12, -10],
+        hjalmar_mine: [-20, -10],
+        engebret_tunnel: [26, -8],
+        jorgen_fuel: [-28, 14],
+        grid012: [24, 3],
+        east_ice_tower: [0, -11],
         wp_alpha: [28, 18],
         loc_station31: [-4, 15],
         vascular_plant: [26, -8]

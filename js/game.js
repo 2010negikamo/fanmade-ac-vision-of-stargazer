@@ -13,7 +13,7 @@
   const SETTINGS_KEY = 'ac_vos_settings_v1';
   const GALLERY_KEY = 'ac_vos_gallery_v1';
   const ACH_KEY = 'ac_vos_ach_v1';
-  const APP_VERSION = ACGame.VERSION || '3.2.10';
+  const APP_VERSION = ACGame.VERSION || '3.3.0';
   const UPDATE_RELEASES_URL = 'https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases';
   const UPDATE_GITHUB_API_URL = 'https://api.github.com/repos/2010negikamo/fanmade-ac-vision-of-stargazer/releases/latest';
   const UPDATE_VERSION_JSON_URL = 'https://2010negikamo.github.io/fanmade-ac-vision-of-stargazer/version.json';
@@ -118,6 +118,9 @@
       weaponType: extra.weaponType || tpl.weaponType,
       sortieCost: extra.sortieCost !== undefined ? extra.sortieCost : (tpl.sortieCost || 2500),
       shieldMax: extra.shieldMax || tpl.shieldMax || 0,
+      frontArmor: !!tpl.frontArmor,
+      garrisonSpecialist: !!tpl.garrisonSpecialist,
+      garrisonMult: tpl.garrisonMult || 1.0,
       reconBonus: !!tpl.reconBonus,
       skill: extra.skill || tpl.skill || null,
       isAce: !!tpl.isAce,
@@ -1701,6 +1704,9 @@
         if (!u.isMerc && u.templateId && ACGame.UNIT_TEMPLATES[u.templateId]) {
           const tpl = ACGame.UNIT_TEMPLATES[u.templateId];
           if (tpl.skill) u.skill = Object.assign({}, tpl.skill);
+          u.frontArmor = !!tpl.frontArmor;
+          u.garrisonSpecialist = !!tpl.garrisonSpecialist;
+          u.garrisonMult = tpl.garrisonMult || 1.0;
         }
       });
       if (refundedCoam > 0 || refundedSup > 0) {
@@ -1732,6 +1738,37 @@
           }
         });
       }
+      // Seamless migration for older saves: inject new map nodes & merge updated neighbor links!
+      if (!Array.isArray(this.state.nodes)) this.state.nodes = [];
+      const existingNodeMap = {};
+      this.state.nodes.forEach((n) => (existingNodeMap[n.id] = n));
+      let addedNewNodes = 0;
+      (ACGame.MAP_NODES || []).forEach((tplNode) => {
+        const cur = existingNodeMap[tplNode.id];
+        if (!cur) {
+          const cloned = JSON.parse(JSON.stringify(tplNode));
+          this.state.nodes.push(cloned);
+          existingNodeMap[cloned.id] = cloned;
+          addedNewNodes++;
+        } else {
+          // Merge any newly introduced neighbor connections without overwriting ownership/progress
+          const nbSet = new Set(Array.isArray(cur.neighbors) ? cur.neighbors : []);
+          (tplNode.neighbors || []).forEach((nb) => nbSet.add(nb));
+          cur.neighbors = Array.from(nbSet);
+        }
+      });
+      if (addedNewNodes > 0) {
+        const isOwnedByPlayer = (id) => existingNodeMap[id] && existingNodeMap[id].owner === pfLoad;
+        if (isOwnedByPlayer('bertram_port') && existingNodeMap.arctic_radar) existingNodeMap.arctic_radar.unlocked = true;
+        if ((isOwnedByPlayer('engebret_tunnel') || isOwnedByPlayer('jorgen_fuel')) && existingNodeMap.grid012) {
+          existingNodeMap.grid012.unlocked = true;
+        }
+        if ((isOwnedByPlayer('hjalmar_mine') || isOwnedByPlayer('grid012')) && existingNodeMap.east_ice_tower) {
+          existingNodeMap.east_ice_tower.unlocked = true;
+        }
+        this.addSitrep(`【戦域マップ拡張】ver.${APP_VERSION} への移行により新規攻略拠点（+${addedNewNodes}拠点）を戦域マップへ統合しました。`, 'cyan');
+      }
+
       (this.state.nodes || []).forEach((n) => {
         if (n.owner !== pfLoad && !n.isFinalNode && (!n.enemies || n.enemies.length === 0)) {
           n.enemies = this.buildOccupyingEnemies(n.owner, this.state.day || 0);
@@ -2187,6 +2224,8 @@
       if (u.role || u.archetypeLabel) badges.push(`<span class="badge cyan">${u.role || u.archetypeLabel}</span>`);
       badges.push(`<span class="badge">${ctLabel}</span>`);
       if (u.isBoss || u.isFinalBoss) badges.push('<span class="badge coral">BOSS</span>');
+      if (u.garrisonSpecialist) badges.push(`<span class="badge cyan">🛡 防衛特化 ×${(u.garrisonMult || 1.5).toFixed(2)}</span>`);
+      if (u.frontArmor) badges.push('<span class="badge gold">正面鉄壁(-70%)</span>');
       if (u.isIrregular) badges.push('<span class="badge coral">IRREGULAR</span>');
       if (u.mercRank || u.rank) badges.push(`<span class="badge gold">RANK ${u.mercRank || u.rank}</span>`);
       if (u.isEnemyMerc) badges.push('<span class="badge coral">敵雇用・独立傭兵</span>');
@@ -2214,6 +2253,9 @@
         ['移動 / 射程 / 視界', `移${move} / 射${range} / 視${vision}`],
         ['経費・コスト', costLine]
       ];
+      if (u.garrisonSpecialist) {
+        statsCells.push(['拠点駐留ボーナス', `守備戦力×${(u.garrisonMult || 1.5).toFixed(2)} / 防衛戦PA+200＆防+10`]);
+      }
       if (u.kills !== undefined || u.sorties !== undefined) {
         statsCells.push(['累計戦績 (撃墜/出撃)', `${u.kills || 0}撃墜 / ${u.sorties || 0}出撃`]);
       }
@@ -3145,6 +3187,18 @@
       if (factionKey === 'allmind') {
         return ['ghost_unit', 'ghost_unit', 'baws_quad'];
       }
+      if (factionKey === 'coyotes') {
+        return ['coyote_mt', 'coyote_mt', 'coyote_quad'];
+      }
+      if (factionKey === 'dosers_ash') {
+        return ['ash_mt', 'ash_mt', 'coyote_quad'];
+      }
+      if (factionKey === 'rubicon_guild') {
+        return ['guild_mt', 'guild_turret', 'guild_quad'];
+      }
+      if (factionKey === 'ice_mercs') {
+        return ['coyote_mt', 'merc_grunt_ac', 'coyote_quad'];
+      }
       const rlfList = ['rlf_mt', 'rlf_mt', 'baws_quad'];
       if (day > 40) rlfList.push('index_dunham');
       return rlfList;
@@ -3249,7 +3303,8 @@
       const node = this.state.nodes.find((n) => n.id === raid.nodeId);
       if (!node) return;
       const garr = this.getNodeGarrison(node.id);
-      const garrPower = garr.reduce((sum, u) => sum + ACGame.getUnitEffectiveStats(u).power, 0);
+      const garrPower = garr.reduce((sum, u) => sum + this.getUnitGarrisonPower(u), 0);
+      const defSpecCnt = garr.filter((u) => u.garrisonSpecialist).length;
       const enemyNames = raid.enemies
         .map((id) => (ACGame.UNIT_TEMPLATES[id] ? ACGame.UNIT_TEMPLATES[id].name : id))
         .concat(raid.enemyMerc ? [`【敵雇用・独立傭兵 RANK ${raid.enemyMerc.rank}】${raid.enemyMerc.name}`] : [])
@@ -3262,7 +3317,7 @@
       document.getElementById('event-body').textContent =
         `${raid.attackerName}の奇襲部隊が支配拠点「${node.name}」へ強襲を仕掛けてきました！\n` +
         `【接近中の敵戦力】${enemyNames}\n` +
-        `【現地の駐留守備隊】${garr.length > 0 ? `${garr.length}機（守備戦力 ${garrPower} / 防衛ボーナス+25%）` : '配備なし（守備隊不在！）'}\n\n` +
+        `【現地の駐留守備隊】${garr.length > 0 ? `${garr.length}機（守備戦力 ${garrPower}${defSpecCnt > 0 ? ` / 内 防衛特化${defSpecCnt}機` : ''} / 拠点防衛ボーナス+25%）` : '配備なし（守備隊不在！）'}\n\n` +
         `${raid.daysLeft}日以内に迎撃しない場合、拠点が奪還されてしまいます。今すぐ対処を選んでください。`;
 
       const pCanvas = document.getElementById('event-portrait');
@@ -3305,6 +3360,13 @@
     }
 
     // ========== BASE GARRISON (守備隊) SYSTEM ==========
+    getUnitGarrisonPower(u) {
+      if (!u) return 0;
+      const base = ACGame.getUnitEffectiveStats(u).power;
+      const mult = u.garrisonSpecialist ? (u.garrisonMult || 1.55) : 1.0;
+      return Math.round(base * mult);
+    }
+
     getNodeGarrison(nodeId) {
       return this.state.roster.filter((u) => !u.destroyed && u.garrisonNodeId === nodeId);
     }
@@ -3325,7 +3387,7 @@
       if (!node) return;
       document.getElementById('garrison-modal-title').textContent = `GARRISON // ${node.name} 守備隊編成`;
       document.getElementById('garrison-briefing').innerHTML =
-        `ここに配備した守備隊は、敵の襲撃時に<strong>拠点防衛ボーナス(+25%)</strong>を得て自動迎撃または手動防衛戦へ即座に参戦します（1作戦契約の傭兵は駐留不可）。`;
+        `ここに配備した守備隊は、敵の襲撃時に<strong>拠点防衛ボーナス(+25%)</strong>を得て自動迎撃または手動防衛戦へ即座に参戦します。<br><span class="cyan">🛡 防衛特化ユニット</span>は駐留戦力がさらに<strong>1.55〜1.80倍</strong>になり、手動防衛戦でも開幕PA+200＆防御+10を獲得します！`;
 
       const assigned = this.getNodeGarrison(node.id);
       const available = this.state.roster.filter(
@@ -3339,6 +3401,7 @@
       }
       assigned.forEach((u) => {
         const eff = ACGame.getUnitEffectiveStats(u);
+        const gPow = this.getUnitGarrisonPower(u);
         const effCurAp = Math.round(eff.ap * (u.currentAp / Math.max(1, u.ap)));
         const card = document.createElement('div');
         card.className = 'unit-card selected';
@@ -3346,8 +3409,8 @@
         card.innerHTML = `
           <canvas class="unit-icon-canvas" width="36" height="36"></canvas>
           <div class="unit-meta">
-            <div class="unit-name">${u.name}</div>
-            <div class="unit-sub">戦力:${eff.power} / AP:${effCurAp}/${eff.ap}</div>
+            <div class="unit-name">${u.name}${u.garrisonSpecialist ? ` <span class="badge cyan">🛡×${(u.garrisonMult || 1.55).toFixed(2)}</span>` : ''}</div>
+            <div class="unit-sub">守備戦力:${gPow}${u.garrisonSpecialist ? ` (素:${eff.power})` : ''} / AP:${effCurAp}/${eff.ap}</div>
           </div>
           <button class="ac-btn mini danger">解除</button>
         `;
@@ -3368,6 +3431,7 @@
       }
       available.forEach((u) => {
         const eff = ACGame.getUnitEffectiveStats(u);
+        const gPow = this.getUnitGarrisonPower(u);
         const effCurAp = Math.round(eff.ap * (u.currentAp / Math.max(1, u.ap)));
         const card = document.createElement('div');
         card.className = 'unit-card';
@@ -3375,8 +3439,8 @@
         card.innerHTML = `
           <canvas class="unit-icon-canvas" width="36" height="36"></canvas>
           <div class="unit-meta">
-            <div class="unit-name">${u.name}</div>
-            <div class="unit-sub">戦力:${eff.power} / AP:${effCurAp}/${eff.ap}</div>
+            <div class="unit-name">${u.name}${u.garrisonSpecialist ? ` <span class="badge cyan">🛡防衛特化×${(u.garrisonMult || 1.55).toFixed(2)}</span>` : ''}</div>
+            <div class="unit-sub">守備戦力:${gPow}${u.garrisonSpecialist ? ` (素:${eff.power})` : ''} / AP:${effCurAp}/${eff.ap}</div>
           </div>
           <button class="ac-btn mini cyan-outline">配備</button>
         `;
@@ -3395,7 +3459,7 @@
       });
 
       const gMult = this.getGarrisonDefenseMultiplier();
-      const gPower = assigned.reduce((sum, u) => sum + Math.round(ACGame.getUnitEffectiveStats(u).power * (u.currentAp / u.ap)), 0);
+      const gPower = assigned.reduce((sum, u) => sum + Math.round(this.getUnitGarrisonPower(u) * (u.currentAp / u.ap)), 0);
       document.getElementById('garrison-power-summary').textContent =
         `駐留守備隊: ${assigned.length} / 6機（防衛補正+${Math.round((gMult - 1) * 100)}%込み推定戦力: ${Math.round(gPower * gMult)}）`;
     }
@@ -3412,7 +3476,7 @@
       }
 
       const garrPower = Math.round(
-        garr.reduce((sum, u) => sum + ACGame.getUnitEffectiveStats(u).power * (0.5 + 0.5 * (u.currentAp / u.ap)), 0) * this.getGarrisonDefenseMultiplier()
+        garr.reduce((sum, u) => sum + this.getUnitGarrisonPower(u) * (0.5 + 0.5 * (u.currentAp / u.ap)), 0) * this.getGarrisonDefenseMultiplier()
       );
       const enemyPower =
         raid.enemies.reduce((sum, eid) => sum + ((ACGame.UNIT_TEMPLATES[eid] || {}).power || 30), 0) +
@@ -4470,10 +4534,10 @@
       const targetNodeForHq = m.mode === 'attack' ? this.state.nodes.find((n) => n.id === m.nodeId) : null;
       const hqSupports = targetNodeForHq ? this.getEnemyHqSupportNodes(targetNodeForHq) : [];
 
-      // Third-Party "BRANCH" Random Battlefield Intrusion (Mid-to-late normal attacks, never on Grid 012 or if hired by player!)
+      // Third-Party "BRANCH" Random Battlefield Intrusion (Mid-to-late normal attacks, never on East Ice Tower or if hired by player!)
       const hasHiredBranch = allies.some((u) => u.templateId === 'branch_p_nightfall');
       let branchIntrusion = false;
-      if (m.mode === 'attack' && m.nodeId !== 'grid012' && this.state.day >= 75 && !hasHiredBranch) {
+      if (m.mode === 'attack' && m.nodeId !== 'east_ice_tower' && this.state.day >= 75 && !hasHiredBranch) {
         const intrudeProb = this.state.flags.branch_hostile ? 0.28 : this.state.flags.branch_pact ? 0.08 : 0.16;
         if (Math.random() < intrudeProb) branchIntrusion = true;
       }
@@ -4486,6 +4550,7 @@
         enemyMerc: m.enemyMerc || null,
         bribed: m.mode === 'attack' && !!this.state.bribedNodes[m.nodeId],
         softened,
+        isRaidDefense: m.mode === 'raid',
         branchIntrusion,
         hqSupportCount: hqSupports.length,
         hqOwnerFaction: targetNodeForHq ? targetNodeForHq.owner : null,
@@ -4882,7 +4947,7 @@
       const pfNow = this.state.playerFaction || 'arquebus';
 
       // Belius progression
-      if (conqueredId === 'the_wall' || conqueredId === 'baws_2') {
+      if (conqueredId === 'the_wall' || conqueredId === 'baws_2' || conqueredId === 'geothermal_plant') {
         unlock('wp_delta');
       }
       // Grid 086 -> Cargo Launcher across Alea Ocean (One of the sea-crossing options!)
@@ -4901,6 +4966,7 @@
       }
       // Central Ice Field expansion + Late-game Prototype Unlocks!
       if (conqueredId === 'bertram_port') {
+        unlock('arctic_radar');
         unlock('hjalmar_mine');
         unlock('engebret_tunnel');
         unlock('jorgen_fuel');
@@ -4924,13 +4990,16 @@
           if (lateMsg) unlocked.push(lateMsg);
         }
       }
-      if (conqueredId === 'engebret_tunnel') {
+      if (conqueredId === 'engebret_tunnel' || conqueredId === 'jorgen_fuel') {
         unlock('grid012');
+      }
+      if (conqueredId === 'hjalmar_mine' || conqueredId === 'grid012') {
+        unlock('east_ice_tower');
       }
 
       // Unlock Watchpoint Alpha once 2+ Ice Field landmarks are conquered
       const pf = this.state.playerFaction || 'arquebus';
-      const iceIds = ['bertram_port', 'hjalmar_mine', 'engebret_tunnel', 'jorgen_fuel', 'grid012'];
+      const iceIds = ['bertram_port', 'arctic_radar', 'hjalmar_mine', 'engebret_tunnel', 'jorgen_fuel', 'grid012', 'east_ice_tower'];
       const iceOwned = iceIds.filter((id) => {
         const n = this.state.nodes.find((x) => x.id === id);
         return n && n.owner === pf;
@@ -5120,7 +5189,7 @@
           dispCode = 'ENDING A-O // FIRES OF RAVEN (WITH C4-621)';
           dispTitle = 'レイヴンの火 — 仲間と共に打ち上げた花火';
           dispText =
-            '軌道上の死闘の末、シンダー・カーラ、チャティ、ハンドラー・ウォルター、そして真実を共有した相棒 C4-621（レイヴン）は、アーキバスと解放戦線の防衛網をすべて突破した。\n\n巨大戦艦ザイレムがバスキュラープラントへ激突した瞬間、星系全体を包み込む深紅の炎——「レイヴンの火」が夜空を焼き尽くす。\n\n燃えゆく空の彼方で、カーラは晴れやかに笑った——「よくやってくれたな、ビジター……あんたと打ち上げた花火、一生忘れやしないぜ」。傍らでウォルターが静かに呟く。「……よくやったな、621。これで、お前も自由だ」';
+            '軌道上の死闘の末、シンダー・カーラ、チャティ、ハンドラー・ウォルター、そして真実を共有した相棒 C4-621（レイヴン）は、アーキバスと解放戦線の防衛網をすべて突破した。\n\n巨大戦艦ザイレムがバスキュラープラントへ激突した瞬間、星系全体を包み込む深紅の炎——「レイヴンの火」が夜空を焼き尽くす。\n\n燃えゆく空の彼方で、カーラは晴れやかに笑った——「よくやってくれたね、ビジター……あんたと打ち上げた花火、一生忘れやしないよ」。傍らでウォルターが静かに呟く。「……よくやったな、621。これで、お前も自由だ」';
         } else {
           dispCode = 'ENDING A-O // FIRES OF RAVEN (LONE OVERSEER)';
           dispTitle = 'レイヴンの火 — 離反した猟犬を越えて';
@@ -5249,7 +5318,7 @@
         card.innerHTML = `
           <canvas class="unit-icon-canvas" width="38" height="38"></canvas>
           <div class="unit-meta">
-            <div class="unit-name">${u.name}${vetBadge}${gNode ? ` <span class="badge cyan">🛡${gNode.name.slice(0, 6)}</span>` : ''}${modCnt > 0 ? ` <span class="badge gold">🔧×${modCnt}</span>` : ''}</div>
+            <div class="unit-name">${u.name}${vetBadge}${u.garrisonSpecialist ? ` <span class="badge cyan">🛡防衛特化</span>` : ''}${gNode ? ` <span class="badge cyan">🛡${gNode.name.slice(0, 6)}</span>` : ''}${modCnt > 0 ? ` <span class="badge gold">🔧×${modCnt}</span>` : ''}</div>
             <div class="unit-sub">${u.role} | AP:${effCurAp}/${eff.ap}${u.destroyed ? ' <span class="coral">[大破]</span>' : ''}</div>
             ${u.skill ? `<div class="unit-skill-line">固有: ${u.skill.name}</div>` : ''}
             <div class="bar-track"><div class="bar-fill ${pct < 40 ? 'coral' : ''}" style="width:${pct}%"></div></div>
@@ -5372,6 +5441,7 @@
           <div class="unit-meta">
             <div class="unit-name">
               ${tpl.name}
+              ${tpl.garrisonSpecialist ? `<span class="badge cyan">🛡防衛特化×${(tpl.garrisonMult || 1.55).toFixed(2)}</span>` : ''}
               ${isLocked ? '<span class="badge warn">🔒 終盤解放</span>' : tpl.uniqueMax ? '<span class="badge gold">固有1機</span>' : ''}
             </div>
             ${
