@@ -1333,7 +1333,7 @@ canvas {
   }
 }
 
-/* ========== ACCESSIBILITY SUITE (ver.3.4.0) ========== */
+/* ========== ACCESSIBILITY SUITE ========== */
 /* 1. High-visibility Keyboard Focus Ring */
 button:focus-visible,
 select:focus-visible,
@@ -1526,6 +1526,80 @@ body.hide-kbd-hints .kbd-hint {
 }
 .visual-alert-flash.cyan {
   box-shadow: inset 0 0 0 4px rgba(72, 229, 255, 0.7), inset 0 0 32px rgba(72, 229, 255, 0.28);
+}
+
+/* ========== QoL & VISIBILITY IMPROVEMENTS ========== */
+.cmd-sub-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  margin-bottom: 5px;
+}
+.cmd-sub-row .ac-btn {
+  width: 100%;
+  justify-content: center;
+  text-align: center;
+  padding: 5px 4px;
+  font-size: 11.5px;
+}
+.roster-filter-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+  margin-top: 5px;
+}
+.roster-filter-btn {
+  appearance: none;
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 4px 2px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(11, 18, 30, 0.85);
+  color: var(--text-ice);
+  cursor: pointer;
+  text-align: center;
+  line-height: 1.15;
+}
+.roster-filter-btn:hover {
+  border-color: var(--border-bright);
+  color: #fff;
+}
+.roster-filter-btn .rf-cnt {
+  display: block;
+  font-size: 9.5px;
+  font-weight: 400;
+  opacity: 0.85;
+}
+.roster-filter-btn.active {
+  background: rgba(72, 229, 255, 0.2);
+  border-color: var(--cyan);
+  color: #e6fbff;
+}
+.roster-filter-btn.has-dmg {
+  border-color: rgba(255, 152, 64, 0.65);
+  color: #ffd49c;
+}
+.roster-filter-btn.has-dmg.active {
+  background: rgba(255, 120, 64, 0.28);
+  border-color: #ff9a42;
+  color: #fff2df;
+}
+#btn-jump-undefended.all-guarded {
+  border-color: rgba(72, 229, 255, 0.55);
+  color: #9cf4ff;
+}
+@media (max-width: 900px) {
+  .map-controls {
+    flex-wrap: wrap;
+    max-width: calc(100% - 16px);
+    justify-content: flex-end;
+    gap: 3px;
+  }
+  .map-controls .ac-btn.mini {
+    padding: 4px 6px;
+    font-size: 11px;
+  }
 }
 .unit-icon-canvas {
   width: 38px;

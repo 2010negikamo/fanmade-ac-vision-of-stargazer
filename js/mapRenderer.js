@@ -577,7 +577,7 @@
           ctx.fillText(abbr, node.x - 19, node.y + 9.5);
         }
 
-        // Garrison Shield Badge (Shows number of stationed defense units!)
+        // Garrison Shield Badge (Shows number of stationed defense units, or amber G0 when undefended!)
         if (node.owner === pf) {
           const garrCount = (state.roster || []).filter((u) => !u.destroyed && u.garrisonNodeId === node.id).length;
           if (garrCount > 0) {
@@ -588,6 +588,14 @@
             ctx.fillStyle = '#8ef0ff';
             ctx.font = 'bold 7px monospace';
             ctx.fillText(`G${garrCount}`, node.x + 8, node.y - 4);
+          } else {
+            ctx.fillStyle = 'rgba(26, 17, 8, 0.88)';
+            ctx.fillRect(node.x + 6, node.y - 11, 16, 9);
+            ctx.strokeStyle = '#c98838';
+            ctx.strokeRect(node.x + 6.5, node.y - 10.5, 15, 8);
+            ctx.fillStyle = '#f2b866';
+            ctx.font = 'bold 7px monospace';
+            ctx.fillText('G0', node.x + 8, node.y - 4);
           }
         } else if (node.unlocked && ACGame.FACTION_HQ_NODES && ACGame.FACTION_HQ_NODES[node.owner] === node.id) {
           // Enemy Faction HQ Badge (warns player that surviving bases send reinforcements!)

@@ -10,7 +10,7 @@
   <meta property="og:description" content="AC6非公式ファンメイド二次創作ストラテジーゲーム（非営利・無料・PC/スマホ対応）。全6勢力・9×9戦術バトル・オリジナルシンセBGM搭載。制作：葱鴨　草餅 (@Negi_kamo1020)" />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary" />
-  <title>ARMORED CORE: VISION OF STARGAZER // ver.3.4.0</title>
+  <title>ARMORED CORE: VISION OF STARGAZER // ver.3.5.0</title>
   <link rel="icon" href="assets/icon_v5.ico" sizes="any" />
   <link rel="icon" type="image/png" href="assets/icon.png?v=5" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -30,7 +30,7 @@
     </div>
     <div class="title-hud">
       <div class="title-top-bar">
-        <span id="game-version-top">ALLMIND // TACTICAL SIMULATION — ver.3.4.0</span>
+        <span id="game-version-top">ALLMIND // TACTICAL SIMULATION — ver.3.5.0</span>
         <span class="title-live-pill"><span class="live-dot"></span> RUBICON III ORBITAL UPLINK : ACTIVE</span>
       </div>
 
@@ -143,7 +143,7 @@
       </div>
 
       <div class="title-footer">
-        <span id="game-version-footer">ARMORED CORE: VISION OF STARGAZER // ver.3.4.0 // 9×9 GRID STRATEGY</span>
+        <span id="game-version-footer">ARMORED CORE: VISION OF STARGAZER // ver.3.5.0 // 9×9 GRID STRATEGY</span>
         <span>UNOFFICIAL FAN-MADE STRATEGY // CREATED BY 葱鴨　草餅 (@Negi_kamo1020)</span>
       </div>
     </div>
@@ -257,6 +257,7 @@
         </div>
         <div class="roster-quick-bar">
           <button id="btn-repair-all" class="ac-btn mini cyan-outline full" disabled title="大破エースを除く、損傷中の生存機体を一括修理します">🔧 全機一括修理 (損傷なし)</button>
+          <div id="roster-filter-bar" class="roster-filter-bar" role="tablist" aria-label="部隊絞り込み"></div>
         </div>
         <div class="panel-body scrollable" id="roster-list"></div>
         <div class="panel-footer">
@@ -284,6 +285,7 @@
         <div class="map-stage">
           <canvas id="strategy-map-canvas" width="640" height="360"></canvas>
           <div class="map-controls" title="ホイールで拡大縮小 / ドラッグで移動">
+            <button id="btn-jump-undefended" class="ac-btn mini gold-outline" title="守備隊が0機（G0）の自軍拠点へ順番にカメラ移動＆選択します">🛡 無防備 (0)</button>
             <button id="btn-map-zoom-in" class="ac-btn mini">＋</button>
             <span id="map-zoom-label" class="map-zoom-label">1.8x</span>
             <button id="btn-map-zoom-out" class="ac-btn mini">－</button>
@@ -489,9 +491,14 @@
           <button class="ac-btn cmd-btn danger" id="cmd-retreat" data-mode="retreat" disabled><span class="kbd-hint">[6]</span>撤退離脱</button>
         </div>
 
-        <button id="btn-undo-move" class="ac-btn mini gold-outline full" disabled title="攻撃・スキル使用前であれば直前の移動をやり直せます（ショートカット: Z）">
-          <span>↶ 移動をやり直す [UNDO MOVE]</span><span class="kbd-hint">[Z]</span>
-        </button>
+        <div class="cmd-sub-row">
+          <button id="btn-undo-move" class="ac-btn mini gold-outline" disabled title="攻撃・スキル使用前であれば直前の移動をやり直せます（ショートカット: Z）">
+            ↶ 移動戻す <span class="kbd-hint">[Z]</span>
+          </button>
+          <button id="btn-next-unit" class="ac-btn mini cyan-outline" title="まだ行動していない次の味方機へ切り替えます（ショートカット: Tab）">
+            ⏭ 次機体 <span class="kbd-hint">[Tab]</span>
+          </button>
+        </div>
 
         <button id="btn-end-turn" class="ac-btn primary hero-btn-side">▶ ターン終了 [E]</button>
 
@@ -529,6 +536,7 @@
             <div class="sub-title">出撃部隊を選択 (最大6機)</div>
             <div class="btn-row">
               <button id="btn-deploy-auto" class="ac-btn mini cyan-outline">精鋭自動編成</button>
+              <button id="btn-deploy-last" class="ac-btn mini gold-outline" disabled title="直前の作戦で出撃した自軍メンバーを復元します">↺ 前回の編成</button>
               <button id="btn-deploy-clear" class="ac-btn mini">選択解除</button>
             </div>
             <div id="deploy-roster-picker" class="card-list scrollable tall"></div>
@@ -1286,7 +1294,7 @@
           <div class="sub-title">アップデート確認 [UPDATE CHECKER — GitHub Releases連携]</div>
           <div class="setting-row">
             <div class="setting-info">
-              <div class="setting-label">現在のバージョン：<span id="set-current-version" class="gold">ver.3.4.0</span></div>
+              <div class="setting-label">現在のバージョン：<span id="set-current-version" class="gold">ver.3.5.0</span></div>
               <div id="set-update-status" class="setting-desc">起動時にアプリ版は自動で最新版をチェックします（オフライン時はスキップ）。</div>
             </div>
             <div class="setting-control" style="gap:6px;flex-wrap:wrap;justify-content:flex-end;">

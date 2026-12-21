@@ -864,8 +864,8 @@
 
     cycleNextReadyUnit() {
       if (this.phase !== 'player' || this.busy) return;
-      const ready = this.units.filter((u) => u.side === 'ally' && u.alive && !u.escaped && (!u.moved || !u.acted));
-      const pool = ready.length > 0 ? ready : this.units.filter((u) => u.side === 'ally' && u.alive && !u.escaped);
+      const ready = this.units.filter((u) => u.side === 'ally' && u.alive && !u.escaped && !u.staggered && (!u.moved || !u.acted));
+      const pool = ready.length > 0 ? ready : this.units.filter((u) => u.side === 'ally' && u.alive && !u.escaped && !u.staggered);
       if (pool.length === 0) return;
       const curIdx = pool.findIndex((u) => u.uid === this.selectedUnitId);
       const next = pool[(curIdx + 1) % pool.length];
@@ -2409,6 +2409,37 @@
           ctx.font = '8px monospace';
           ctx.fillText('DEF', bx + 5, by - 2);
         }
+
+        // Ally Action Readiness Micro-Badge at bottom-left (never overlaps Front Armor plate or CUD ▲!)
+        if (u.side === 'ally' && this.phase === 'player' && !this.finished) {
+          const sx = BOARD_X + u.x * TILE_SIZE + 1;
+          const sy = BOARD_Y + u.y * TILE_SIZE + TILE_SIZE - 11;
+          if (u.acted || u.staggered) {
+            ctx.fillStyle = 'rgba(11, 15, 24, 0.88)';
+            ctx.fillRect(sx, sy, 11, 10);
+            ctx.strokeStyle = '#58677d';
+            ctx.strokeRect(sx + 0.5, sy + 0.5, 10, 9);
+            ctx.fillStyle = '#8b9bb2';
+            ctx.font = 'bold 7.5px "BIZ UDPGothic", sans-serif';
+            ctx.fillText('済', sx + 1.5, sy + 8);
+          } else if (u.moved) {
+            ctx.fillStyle = 'rgba(28, 20, 6, 0.92)';
+            ctx.fillRect(sx, sy, 11, 10);
+            ctx.strokeStyle = '#f0c24b';
+            ctx.strokeRect(sx + 0.5, sy + 0.5, 10, 9);
+            ctx.fillStyle = '#ffe588';
+            ctx.font = 'bold 8px sans-serif';
+            ctx.fillText('⚔', sx + 1.5, sy + 8);
+          } else {
+            ctx.fillStyle = 'rgba(7, 26, 36, 0.92)';
+            ctx.fillRect(sx, sy, 11, 10);
+            ctx.strokeStyle = '#48e5ff';
+            ctx.strokeRect(sx + 0.5, sy + 0.5, 10, 9);
+            ctx.fillStyle = '#8ef0ff';
+            ctx.font = 'bold 7.5px sans-serif';
+            ctx.fillText('●', sx + 2, sy + 8);
+          }
+        }
       });
 
       // 3. Draw Combat Effects (Beams, Bursts, Overed Rail Cannon, Text)
@@ -2504,31 +2535,80 @@
         }
       }
 
-      // 5. On-Board Hover Damage / KILL! / STAGGER! Preview Popups
+      // 5. On-Board Damage / KILL! / STAGGER! Previews (All In-Range Enemies + Detailed Hover Popup)
       if (
         this.phase === 'player' &&
         !this.busy &&
-        this.hoverTile &&
-        (this.actionMode === 'attack' || this.actionMode === 'skill') &&
-        this.targetTiles.has(`${this.hoverTile.x},${this.hoverTile.y}`)
+        (this.actionMode === 'attack' || this.actionMode === 'skill')
       ) {
         const sel = this.getSelectedUnit();
         if (sel) {
           const isSkill = this.actionMode === 'skill';
           const isAoE = isSkill && sel.skill && (sel.skill.type === 'aoe_arc' || sel.skill.type === 'aoe_self_shield');
-          const previewTargets = [];
-          if (isAoE) {
-            this.units.forEach((e) => {
-              if (e.side === 'enemy' && e.alive && e.spotted && Math.abs(e.x - this.hoverTile.x) + Math.abs(e.y - this.hoverTile.y) <= 1) {
-                previewTargets.push(e);
+          const cbMode = !!(ACGame.settings && ACGame.settings.colorblindMode);
+          const hoveredPreviewUids = new Set();
+
+          // 5a. Detailed Hover Preview Popup (when hovering a targetable tile)
+          if (this.hoverTile && this.targetTiles.has(`${this.hoverTile.x},${this.hoverTile.y}`)) {
+            const previewTargets = [];
+            if (isAoE) {
+              this.units.forEach((e) => {
+                if (e.side === 'enemy' && e.alive && e.spotted && Math.abs(e.x - this.hoverTile.x) + Math.abs(e.y - this.hoverTile.y) <= 1) {
+                  previewTargets.push(e);
+                }
+              });
+            } else {
+              const occ = this.getUnitAt(this.hoverTile.x, this.hoverTile.y);
+              if (occ && occ.side === 'enemy' && occ.spotted) previewTargets.push(occ);
+            }
+
+            previewTargets.forEach((occ) => {
+              hoveredPreviewUids.add(occ.uid);
+              const prev = this.computeDamagePreview(sel, occ, isSkill);
+              const shieldMult = (isSkill && sel.skill && sel.skill.type === 'pierce_stun') ? 1.8 : 1.0;
+              const effShield = Math.ceil((occ.shield || 0) / shieldMult);
+              const isKill = prev.dmg >= occ.ap + effShield;
+              const acsGain = isSkill && sel.skill ? (sel.skill.acs || 55) : 28;
+              const remAfterShield = Math.max(0, prev.dmg - effShield);
+              const willStagger = !isKill && !occ.coralBarrier && !occ.staggered && remAfterShield > 0 && (occ.acs + acsGain >= occ.acsMax);
+
+              const line1 = `-${prev.dmg}${isKill ? ' KILL!' : willStagger ? ' STUN!' : ''}`;
+              const line2 = prev.notes.length > 0 ? prev.notes[0] : '';
+              ctx.font = 'bold 9px monospace';
+              const w1 = ctx.measureText(line1).width;
+              ctx.font = '8px "BIZ UDPGothic", sans-serif';
+              const w2 = line2 ? ctx.measureText(line2).width : 0;
+              const boxW = Math.max(52, Math.ceil(Math.max(w1, w2)) + 10);
+              const boxH = line2 ? 24 : 14;
+              const center = this.tileCenter(occ.x, occ.y);
+              const bx = Math.max(4, Math.min(this.W - boxW - 4, Math.round(center.cx - boxW / 2)));
+              const rawBy = Math.round(center.cy - 20 - boxH);
+              const by = rawBy < 4 ? Math.min(this.H - boxH - 4, Math.round(center.cy + 16)) : rawBy;
+
+              ctx.fillStyle = isKill ? 'rgba(42, 8, 16, 0.94)' : 'rgba(9, 14, 24, 0.94)';
+              ctx.fillRect(bx, by, boxW, boxH);
+              ctx.strokeStyle = isKill ? (cbMode ? '#ff9900' : '#ff475e') : willStagger ? '#f0c24b' : '#48e5ff';
+              ctx.lineWidth = 1.5;
+              ctx.strokeRect(bx + 0.5, by + 0.5, boxW - 1, boxH - 1);
+              ctx.lineWidth = 1;
+
+              ctx.font = 'bold 9px monospace';
+              ctx.fillStyle = isKill ? (cbMode ? '#ffc266' : '#ff6b7f') : willStagger ? '#ffe28a' : '#ffffff';
+              ctx.fillText(line1, bx + 5, by + 10);
+              if (line2) {
+                ctx.font = '8px "BIZ UDPGothic", sans-serif';
+                ctx.fillStyle = '#9fe8ff';
+                ctx.fillText(line2, bx + 5, by + 20);
               }
             });
-          } else {
-            const occ = this.getUnitAt(this.hoverTile.x, this.hoverTile.y);
-            if (occ && occ.side === 'enemy' && occ.spotted) previewTargets.push(occ);
           }
 
-          previewTargets.forEach((occ) => {
+          // 5b. Always-Visible Mini Damage / KILL! / STUN! Chips on ALL Other In-Range Enemies (Great for Mobile & Quick Scanning!)
+          this.units.forEach((occ) => {
+            if (occ.side !== 'enemy' || !occ.alive || !occ.spotted) return;
+            if (hoveredPreviewUids.has(occ.uid)) return;
+            if (!this.targetTiles.has(`${occ.x},${occ.y}`)) return;
+
             const prev = this.computeDamagePreview(sel, occ, isSkill);
             const shieldMult = (isSkill && sel.skill && sel.skill.type === 'pierce_stun') ? 1.8 : 1.0;
             const effShield = Math.ceil((occ.shield || 0) / shieldMult);
@@ -2537,34 +2617,22 @@
             const remAfterShield = Math.max(0, prev.dmg - effShield);
             const willStagger = !isKill && !occ.coralBarrier && !occ.staggered && remAfterShield > 0 && (occ.acs + acsGain >= occ.acsMax);
 
-            const line1 = `-${prev.dmg}${isKill ? ' KILL!' : willStagger ? ' STUN!' : ''}`;
-            const line2 = prev.notes.length > 0 ? prev.notes[0] : '';
-            ctx.font = 'bold 9px monospace';
-            const w1 = ctx.measureText(line1).width;
-            ctx.font = '8px "BIZ UDPGothic", sans-serif';
-            const w2 = line2 ? ctx.measureText(line2).width : 0;
-            const boxW = Math.max(52, Math.ceil(Math.max(w1, w2)) + 10);
-            const boxH = line2 ? 24 : 14;
+            const chipText = isKill ? 'KILL!' : willStagger ? 'STUN!' : `-${prev.dmg}`;
+            ctx.font = 'bold 8px monospace';
+            const cw = Math.max(30, Math.ceil(ctx.measureText(chipText).width) + 6);
+            const ch = 11;
             const center = this.tileCenter(occ.x, occ.y);
-            const bx = Math.max(4, Math.min(this.W - boxW - 4, Math.round(center.cx - boxW / 2)));
-            const rawBy = Math.round(center.cy - 20 - boxH);
-            const by = rawBy < 4 ? Math.min(this.H - boxH - 4, Math.round(center.cy + 16)) : rawBy;
+            const cx = Math.max(4, Math.min(this.W - cw - 4, Math.round(center.cx - cw / 2)));
+            const statusLift = (occ.staggered || occ.guarding) ? 6 : 0;
+            const rawCy = Math.round(center.cy - 28 - statusLift);
+            const cy = rawCy < 4 ? Math.min(this.H - ch - 4, Math.round(center.cy + 14)) : rawCy;
 
-            ctx.fillStyle = isKill ? 'rgba(42, 8, 16, 0.94)' : 'rgba(9, 14, 24, 0.94)';
-            ctx.fillRect(bx, by, boxW, boxH);
-            ctx.strokeStyle = isKill ? '#ff475e' : willStagger ? '#f0c24b' : '#48e5ff';
-            ctx.lineWidth = 1.5;
-            ctx.strokeRect(bx + 0.5, by + 0.5, boxW - 1, boxH - 1);
-            ctx.lineWidth = 1;
-
-            ctx.font = 'bold 9px monospace';
-            ctx.fillStyle = isKill ? '#ff6b7f' : willStagger ? '#ffe28a' : '#ffffff';
-            ctx.fillText(line1, bx + 5, by + 10);
-            if (line2) {
-              ctx.font = '8px "BIZ UDPGothic", sans-serif';
-              ctx.fillStyle = '#9fe8ff';
-              ctx.fillText(line2, bx + 5, by + 20);
-            }
+            ctx.fillStyle = isKill ? 'rgba(46, 8, 16, 0.9)' : 'rgba(8, 13, 22, 0.88)';
+            ctx.fillRect(cx, cy, cw, ch);
+            ctx.strokeStyle = isKill ? (cbMode ? '#ff9900' : '#ff475e') : willStagger ? '#f0c24b' : 'rgba(72, 229, 255, 0.78)';
+            ctx.strokeRect(cx + 0.5, cy + 0.5, cw - 1, ch - 1);
+            ctx.fillStyle = isKill ? (cbMode ? '#ffc266' : '#ff7b8d') : willStagger ? '#ffe28a' : '#eaf6ff';
+            ctx.fillText(chipText, cx + 3, cy + 8.5);
           });
         }
       }

@@ -1,5 +1,5 @@
 {
-  "version": "3.4.0",
+  "version": "3.5.0",
   "url": "https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases",
-  "notes": "アクセシビリティ大型アップデート（モーション軽減・色覚サポート・通信スタイル4種・移動やり直しUNDO＆誤操作確認・キーボード完全操作・視覚アラート）"
+  "notes": "視認性＆快適性アップデート（射程内全敵のKILL!/STUN!/予想ダメ常時表示・行動状態バッジ・次機体ボタン・部隊リスト絞り込み・前回編成復元・無防備拠点G0＆ジャンプ）"
 }

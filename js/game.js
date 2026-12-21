@@ -13,7 +13,7 @@
   const SETTINGS_KEY = 'ac_vos_settings_v1';
   const GALLERY_KEY = 'ac_vos_gallery_v1';
   const ACH_KEY = 'ac_vos_ach_v1';
-  const APP_VERSION = ACGame.VERSION || '3.4.0';
+  const APP_VERSION = ACGame.VERSION || '3.5.0';
   const UPDATE_RELEASES_URL = 'https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases';
   const UPDATE_GITHUB_API_URL = 'https://api.github.com/repos/2010negikamo/fanmade-ac-vision-of-stargazer/releases/latest';
   const UPDATE_VERSION_JSON_URL = 'https://2010negikamo.github.io/fanmade-ac-vision-of-stargazer/version.json';
@@ -199,6 +199,8 @@
       this.pendingMission = null; // { mode: 'attack'|'raid'|'final'|'custom', nodeId, enemies, title, terrain, raidInfo, finalRoute }
       this.customBattle = { allies: [], enemies: [], addSide: 'ally', cat: 'all' };
       this.prodRoleFilter = 'all';
+      this.rosterFilter = 'all';
+      this.undefendedJumpIdx = 0;
 
       this.initUI();
       this.startTitleLoop();
@@ -784,7 +786,10 @@
         this.saveCampaign();
       });
 
-      // Map Zoom / Reset Controls
+      // Map Zoom / Reset / Undefended Jump Controls
+      document.getElementById('btn-jump-undefended').addEventListener('click', () => {
+        this.jumpToNextUndefendedNode();
+      });
       document.getElementById('btn-map-zoom-in').addEventListener('click', () => {
         this.mapRenderer.zoomBy(1.25);
         ACGame.audio.click();
@@ -804,6 +809,7 @@
         document.getElementById('modal-deploy').classList.add('hidden');
       });
       document.getElementById('btn-deploy-auto').addEventListener('click', () => this.autoPickDeploy(true));
+      document.getElementById('btn-deploy-last').addEventListener('click', () => this.restoreLastDeploy());
       document.getElementById('btn-deploy-clear').addEventListener('click', () => {
         this.selectedDeployUids.clear();
         ACGame.audio.click();
@@ -902,6 +908,9 @@
       });
       document.getElementById('btn-undo-move').addEventListener('click', () => {
         this.combat.undoLastMove();
+      });
+      document.getElementById('btn-next-unit').addEventListener('click', () => {
+        this.combat.cycleNextReadyUnit();
       });
       document.getElementById('btn-end-turn').addEventListener('click', () => this.requestEndPlayerPhase());
       document.getElementById('btn-combat-abort').addEventListener('click', () => this.requestAbortBattle());
@@ -1723,6 +1732,7 @@
             : {},
         eliminatedFactions: {},
         sRankNodes: {},
+        lastDeployUids: [],
         hidden: { overseer: 0, rustyBond: 0, allmind: 0, ruthless: 0 },
         interceptedPlots: [],
         activeRaid: null,
@@ -1810,6 +1820,8 @@
 
     startNewCampaign(factionId = 'arquebus', opts = {}) {
       this.prodRoleFilter = 'all';
+      this.rosterFilter = 'all';
+      this.undefendedJumpIdx = 0;
       this.state = this.createInitialState(factionId, opts);
       this.applyFactionTheme(factionId);
       this.refreshMercPool(false);
@@ -1877,7 +1889,10 @@
 
     hydrateLoadedState(parsed) {
       this.prodRoleFilter = 'all';
+      this.rosterFilter = 'all';
+      this.undefendedJumpIdx = 0;
       this.state = parsed;
+      if (!Array.isArray(this.state.lastDeployUids)) this.state.lastDeployUids = [];
       if (!this.state.revealedRegions) {
         this.state.revealedRegions = { belius: true, ice: false, orbit: false };
       }
@@ -3627,6 +3642,25 @@
       return this.state.roster.filter((u) => !u.destroyed && u.garrisonNodeId === nodeId);
     }
 
+    jumpToNextUndefendedNode() {
+      if (!this.state) return;
+      const pf = this.state.playerFaction || 'arquebus';
+      const undef = this.state.nodes.filter((n) => !n.isFinalNode && n.owner === pf && this.getNodeGarrison(n.id).length === 0);
+      if (undef.length === 0) {
+        ACGame.audio.click();
+        return;
+      }
+      const idx = this.undefendedJumpIdx % undef.length;
+      this.undefendedJumpIdx = (idx + 1) % undef.length;
+      const target = undef[idx];
+      this.state.selectedNodeId = target.id;
+      if (this.mapRenderer) {
+        this.mapRenderer.focusWorld(target.x, target.y, Math.max(this.mapRenderer.zoom, 1.75));
+      }
+      ACGame.audio.click();
+      this.renderStrategyUI();
+    }
+
     openGarrisonModal(nodeId) {
       const node = this.state.nodes.find((n) => n.id === nodeId);
       const pf = this.state.playerFaction || 'arquebus';
@@ -4609,6 +4643,32 @@
       }
     }
 
+    getAvailableDeployUnits() {
+      if (!this.state || !this.pendingMission) return [];
+      const m = this.pendingMission;
+      const defects = m.defectUnitIds || [];
+      return this.state.roster.filter((u) => {
+        if (u.destroyed || defects.includes(u.templateId)) return false;
+        if (m.mode === 'raid') return !u.garrisonNodeId || u.garrisonNodeId === m.nodeId;
+        return !u.garrisonNodeId;
+      });
+    }
+
+    restoreLastDeploy() {
+      const avail = this.getAvailableDeployUnits();
+      const availSet = new Set(avail.map((u) => u.rosterUid));
+      const last = Array.isArray(this.state && this.state.lastDeployUids) ? this.state.lastDeployUids : [];
+      const valid = last.filter((id) => availSet.has(id)).slice(0, 6);
+      if (valid.length === 0) {
+        ACGame.audio.alert();
+        return;
+      }
+      this.selectedDeployUids.clear();
+      valid.forEach((id) => this.selectedDeployUids.add(id));
+      ACGame.audio.confirm();
+      this.renderDeployModal();
+    }
+
     renderDeployModal() {
       const m = this.pendingMission;
       const defects = m.defectUnitIds || [];
@@ -4637,11 +4697,14 @@
       // Ally Picker (Max 6 units on 9x9 grid; excludes units stationed at OTHER bases)
       const picker = document.getElementById('deploy-roster-picker');
       picker.innerHTML = '';
-      const avail = this.state.roster.filter((u) => {
-        if (u.destroyed || defects.includes(u.templateId)) return false;
-        if (m.mode === 'raid') return !u.garrisonNodeId || u.garrisonNodeId === m.nodeId;
-        return !u.garrisonNodeId;
-      });
+      const avail = this.getAvailableDeployUnits();
+      const lastBtn = document.getElementById('btn-deploy-last');
+      if (lastBtn) {
+        const availSet = new Set(avail.map((u) => u.rosterUid));
+        const validLast = (Array.isArray(this.state.lastDeployUids) ? this.state.lastDeployUids : []).filter((id) => availSet.has(id));
+        lastBtn.disabled = validLast.length === 0;
+        lastBtn.textContent = validLast.length > 0 ? `↺ 前回の編成 (${Math.min(6, validLast.length)}機)` : '↺ 前回の編成';
+      }
       if (avail.length === 0) {
         const garrCnt = this.state.roster.filter((u) => !u.destroyed && !!u.garrisonNodeId).length;
         const destCnt = this.state.roster.filter((u) => u.destroyed).length;
@@ -4760,6 +4823,12 @@
       const m = this.pendingMission;
       const allies = this.state.roster.filter((u) => this.selectedDeployUids.has(u.rosterUid) && !u.destroyed);
       if (allies.length === 0) return;
+
+      // Remember regular (non-1-mission-merc) sortie lineup for 1-click "前回の編成" restore!
+      const remembered = allies.filter((u) => !u.isMerc).map((u) => u.rosterUid);
+      if (remembered.length > 0) {
+        this.state.lastDeployUids = remembered.slice(0, 6);
+      }
 
       document.getElementById('modal-deploy').classList.add('hidden');
       const udet = document.getElementById('modal-unit-detail');
@@ -4885,6 +4954,14 @@
       setBtn('cmd-retreat', isPlayer && sel.x === 0, false);
       const undoBtn = document.getElementById('btn-undo-move');
       if (undoBtn) undoBtn.disabled = !c.canUndoMove();
+      const nextBtn = document.getElementById('btn-next-unit');
+      if (nextBtn) {
+        const readyCnt = aliveAllies.filter((u) => !u.acted && !u.staggered).length;
+        nextBtn.disabled = c.phase !== 'player' || c.busy || readyCnt === 0;
+        nextBtn.innerHTML = readyCnt > 0
+          ? `⏭ 次機体 (${readyCnt}) <span class="kbd-hint">[Tab]</span>`
+          : '✓ 全機行動済';
+      }
 
       // Support Skills
       const paBtn = document.getElementById('btn-skill-pa');
@@ -5541,7 +5618,7 @@
         autoDefBtn.classList.add('hidden');
       }
 
-      // Left Panel: Roster & Bulk Repair Button
+      // Left Panel: Roster & Bulk Repair Button + Roster Filter Bar (すべて / 遊撃 / 駐留 / 要修理)
       const repAllBtn = document.getElementById('btn-repair-all');
       if (repAllBtn) {
         const dmgUnits = s.roster.filter((u) => !u.destroyed && u.currentAp < u.ap);
@@ -5550,17 +5627,60 @@
           repAllBtn.textContent = `🔧 全機一括修理 (${dmgUnits.length}機 / ${totalRep.toLocaleString()} COAM)`;
           repAllBtn.disabled = s.coam < totalRep;
         } else {
-          repAllBtn.textContent = '🔧 全機一括修理 (損傷機なし)';
+          repAllBtn.textContent = '🔧 全機一括修理 (損傷なし)';
           repAllBtn.disabled = true;
         }
+      }
+
+      const rfCounts = {
+        all: s.roster.length,
+        mobile: s.roster.filter((u) => !u.garrisonNodeId).length,
+        garrison: s.roster.filter((u) => !!u.garrisonNodeId).length,
+        damaged: s.roster.filter((u) => u.destroyed || u.currentAp < u.ap).length
+      };
+      if (this.rosterFilter === 'damaged' && rfCounts.damaged === 0) {
+        this.rosterFilter = 'all';
+      }
+      const rfBar = document.getElementById('roster-filter-bar');
+      if (rfBar) {
+        const rfDefs = [
+          ['all', 'すべて'],
+          ['mobile', '遊撃'],
+          ['garrison', '駐留'],
+          ['damaged', '要修理']
+        ];
+        rfBar.innerHTML = rfDefs
+          .map(
+            ([k, lbl]) =>
+              `<button type="button" class="roster-filter-btn ${this.rosterFilter === k ? 'active' : ''} ${k === 'damaged' && rfCounts.damaged > 0 ? 'has-dmg' : ''}" data-rffilter="${k}">${lbl}<span class="rf-cnt">${rfCounts[k]}</span></button>`
+          )
+          .join('');
+        rfBar.querySelectorAll('.roster-filter-btn').forEach((b) => {
+          b.addEventListener('click', () => {
+            this.rosterFilter = b.dataset.rffilter || 'all';
+            ACGame.audio.click();
+            this.renderStrategyUI();
+          });
+        });
       }
 
       const rosterEl = document.getElementById('roster-list');
       rosterEl.innerHTML = '';
       let totalPower = 0;
       s.roster.forEach((u) => {
+        if (!u.destroyed) totalPower += ACGame.getUnitEffectiveStats(u).power;
+      });
+      const visibleRoster = s.roster.filter((u) => {
+        if (this.rosterFilter === 'mobile') return !u.garrisonNodeId;
+        if (this.rosterFilter === 'garrison') return !!u.garrisonNodeId;
+        if (this.rosterFilter === 'damaged') return u.destroyed || u.currentAp < u.ap;
+        return true;
+      });
+      if (visibleRoster.length === 0) {
+        rosterEl.innerHTML = '<div class="muted-note" style="padding:8px;">この条件に該当する機体はありません。</div>';
+      }
+      visibleRoster.forEach((u) => {
         const eff = ACGame.getUnitEffectiveStats(u);
-        if (!u.destroyed) totalPower += eff.power;
         const tc = ACGame.getUnitTacticalClass(u);
         const card = document.createElement('div');
         card.className = `unit-card role-border-${tc.key} ${u.isIrregular ? 'irregular' : ''}`;
@@ -5624,8 +5744,23 @@
       const opPct = Math.round((this.getOperatorAtkMultiplier() - 1) * 100);
       document.getElementById('staff-summary').textContent = `売却+${accPct}% / 火力+${opPct}% / 諜報${s.staff.intel || 0}`;
 
-      // Selected Node Info
+      // Selected Node Info + Undefended Base Quick-Jump Counter
       const pf = s.playerFaction || 'arquebus';
+      const undefBtn = document.getElementById('btn-jump-undefended');
+      if (undefBtn) {
+        const undefCnt = s.nodes.filter((n) => !n.isFinalNode && n.owner === pf && this.getNodeGarrison(n.id).length === 0).length;
+        if (undefCnt > 0) {
+          undefBtn.disabled = false;
+          undefBtn.textContent = `🛡 無防備 (${undefCnt})`;
+          undefBtn.classList.add('gold-outline');
+          undefBtn.classList.remove('all-guarded');
+        } else {
+          undefBtn.disabled = true;
+          undefBtn.textContent = '🛡 全拠点配備済';
+          undefBtn.classList.remove('gold-outline');
+          undefBtn.classList.add('all-guarded');
+        }
+      }
       const node = s.nodes.find((n) => n.id === s.selectedNodeId);
       const infoEl = document.getElementById('selected-node-info');
       const deployBtn = document.getElementById('btn-deploy-mission');
