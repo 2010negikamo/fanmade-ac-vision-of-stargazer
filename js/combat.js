@@ -2457,7 +2457,7 @@
               // Nine-Ball / Seraph 2nd action fires shoulder grenade AoE; Seraph 3rd action in Phase 2 fires Moonlight Slash; White Glint Reboot 3rd action fires Overed Missile Salvo!
               const isNineballGrenade = (isNineball || isSeraph) && actIdx === 1;
               const isSeraphMoonlight = isSeraph && actIdx === 2;
-              const isWhiteGlintSalvo = isWhiteGlint && (actIdx === 2 || (e.rebooted && actIdx === 1));
+              const isWhiteGlintSalvo = isWhiteGlint && actIdx === 2;
               if (isNineballGrenade || isSeraphMoonlight || isWhiteGlintSalvo || (e.isBoss && !isWhiteGlint && this.turn % 2 === 0 && e.uid !== telegraphedBossUid && (e.weaponType === 'coral' || e.weaponType === 'missile_swarm' || e.weaponType === 'plasma_burst'))) {
                 this.pushFeed(
                   isSeraphMoonlight

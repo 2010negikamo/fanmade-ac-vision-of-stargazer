@@ -7,7 +7,7 @@
 (function () {
   const ACGame = (window.ACGame = window.ACGame || {});
 
-  ACGame.VERSION = '3.8.4';
+  ACGame.VERSION = '3.8.5';
 
   ACGame.FACTION_INFO = {
     arquebus: { name: 'アーキバス', color: '#48e5ff', accent: '#f0c24b' },
@@ -1324,13 +1324,13 @@
     {
       id: 'preset_white_glint_6v1',
       name: '⑨ 【超絶】白き閃光「ホワイト・グリント」討伐（6対1）',
-      desc: '演習・敵専用の超高機動ネクスト「ホワイト・グリント」単騎へ挑む洋上6対1演習！超機動と広域スキル「アサルトアーマー」を撃ち破り実績「閃光堕とし」解除！',
+      desc: '演習・敵専用の超高機動ネクスト「ホワイト・グリント」単騎へ最強6機で挑む洋上6対1演習！超機動と広域スキル「アサルトアーマー」を撃ち破り実績「閃光堕とし」解除！',
       terrain: 'ocean',
       supportFaction: 'arquebus',
       hardMode: false,
       orcUnlocked: false,
       startStorm: false,
-      allies: ['am_p_raven_621', 'vesper_rusty', 'balam_g1_michigan', 'rad_p_walter', 'vesper_freud', 'rlf_p_ayre_echo'],
+      allies: ['am_p_raven_621', 'rlf_rusty_ortus', 'branch_p_nightfall', 'rad_p_walter', 'rlf_p_ayre_echo', 'am_p_final_unit'],
       enemies: ['boss_white_glint']
     }
   ];
