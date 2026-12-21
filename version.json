@@ -1,5 +1,5 @@
 {
-  "version": "3.6.0",
+  "version": "3.6.1",
   "url": "https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases",
-  "notes": "戦場応急処置ユニット2種（野戦応急リペアMT・重装リペア＆補給車両）実装、および非ボス戦限定で低確率出現する敵回復機（+HEAL表示＆専用AI）を追加"
+  "notes": "エンディング演出・ギャラリー集計周りの細部調整とシステム安定化"
 }

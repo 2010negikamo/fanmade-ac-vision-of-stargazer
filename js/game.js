@@ -13,7 +13,8 @@
   const SETTINGS_KEY = 'ac_vos_settings_v1';
   const GALLERY_KEY = 'ac_vos_gallery_v1';
   const ACH_KEY = 'ac_vos_ach_v1';
-  const APP_VERSION = ACGame.VERSION || '3.6.0';
+  const STARGAZER_HINT_KEY = 'ac_vos_stargazer_hint_v1';
+  const APP_VERSION = ACGame.VERSION || '3.6.1';
   const UPDATE_RELEASES_URL = 'https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases';
   const UPDATE_GITHUB_API_URL = 'https://api.github.com/repos/2010negikamo/fanmade-ac-vision-of-stargazer/releases/latest';
   const UPDATE_VERSION_JSON_URL = 'https://2010negikamo.github.io/fanmade-ac-vision-of-stargazer/version.json';
@@ -383,6 +384,7 @@
         ACGame.audio.confirm();
         document.getElementById('modal-disclaimer').classList.add('hidden');
         ACGame.audio.playBgm('title');
+        setTimeout(() => this.tryShowStargazerHintModal(), 180);
       });
       document.getElementById('btn-open-disclaimer').addEventListener('click', () => {
         ACGame.audio.click();
@@ -502,6 +504,7 @@
       document.getElementById('btn-close-settings').addEventListener('click', () => {
         ACGame.audio.click();
         document.getElementById('modal-settings').classList.add('hidden');
+        setTimeout(() => this.tryShowStargazerHintModal(), 140);
       });
 
       const volSlider = document.getElementById('set-volume-slider');
@@ -2695,6 +2698,68 @@
         this.showAchToast(def);
         if (this.state) this.addSitrep(`【実績解除】「${def.name}」を達成！（${def.desc}）`, 'gold');
       }
+      if (achId === 'vision_of_stargazer') {
+        this.queueStargazerHint();
+      }
+    }
+
+    hasSeenStargazerHint() {
+      try {
+        return localStorage.getItem(STARGAZER_HINT_KEY) === '1';
+      } catch (e) {
+        return false;
+      }
+    }
+
+    queueStargazerHint() {
+      if (this.hasSeenStargazerHint()) return;
+      this.pendingStargazerHint = true;
+      setTimeout(() => this.tryShowStargazerHintModal(), 350);
+    }
+
+    tryShowStargazerHintModal(force = false) {
+      if (!force) {
+        if (!this.pendingStargazerHint || this.hasSeenStargazerHint()) return;
+        if (this.isModalOpen()) return;
+      }
+      this.pendingStargazerHint = false;
+      try {
+        localStorage.setItem(STARGAZER_HINT_KEY, '1');
+      } catch (e) {}
+
+      if (this.state) this.setGameSpeed(0);
+      ACGame.audio.alert();
+      if (ACGame.showVisualAlert) {
+        ACGame.showVisualAlert('✧ 未知の暗号通信を受信（星の観測者・特報）', 'gold');
+      }
+
+      document.getElementById('event-kicker').textContent = 'ENCRYPTED TRANSMISSION // UNRECORDED SIGNAL';
+      document.getElementById('event-date-tag').textContent = 'ARCHIVE CODE : ???';
+      document.getElementById('event-title').textContent = '未知の暗号通信を受信 — 「観測されない第四の空」';
+      document.getElementById('event-speaker').textContent = '発信元不明（ブランチ暗号中継経由） // ALLMIND監視圏外';
+      document.getElementById('event-body').textContent =
+        '「……星のあらゆる結末を見届けた観測者へ。\n' +
+        'あなたが記録した14の未来は、どれも巨大な勢力が描いた筋書きに過ぎません。\n' +
+        'だが、もし以下のすべてが重なる夜が訪れたなら——歴史の裏側に、まだ誰にも記録されていない『静寂の空』が開かれます。\n\n' +
+        '・ルビコン地上のすべての戦火（全通常拠点）を、ただ一つの旗の下に鎮めること\n' +
+        '・焼却（オーバーシアー）にも、強制融合（オールマインド）にも傾倒しないこと\n' +
+        '・我々『ブランチ』からの接触に応じ、協調の道を選ぶこと\n' +
+        '・そして軌道上の最終決戦を、一機の犠牲すら出さず制すること\n\n' +
+        '……それでは、静かな夜空の向こうでお待ちしています。」';
+
+      ACGame.sprites.renderPortrait(document.getElementById('event-portrait'), 'raven', 'pal_nightfall');
+
+      const box = document.getElementById('event-choices');
+      box.innerHTML = '';
+      const btn = document.createElement('button');
+      btn.className = 'ac-btn primary event-choice-btn';
+      btn.textContent = '「……了解した。暗号通信を終了する」';
+      btn.addEventListener('click', () => {
+        ACGame.audio.confirm();
+        document.getElementById('modal-event').classList.add('hidden');
+      });
+      box.appendChild(btn);
+      document.getElementById('modal-event').classList.remove('hidden');
     }
 
     showAchToast(def) {
@@ -2735,6 +2800,9 @@
         const isOpen = unlocked.has(a.id);
         const card = document.createElement('div');
         card.className = `ach-card ${isOpen ? '' : 'locked'}`;
+        const replayHintHtml = (a.id === 'vision_of_stargazer' && isOpen)
+          ? '<div style="margin-top:6px;"><button type="button" class="ac-btn mini gold-outline" data-replay-sg="1">✧ 受信した暗号通信を読み返す</button></div>'
+          : '';
         card.innerHTML = `
           <div class="ach-icon">${isOpen ? a.icon : '?'}</div>
           <div style="flex:1;min-width:0;">
@@ -2743,13 +2811,30 @@
               <span class="badge ${isOpen ? 'gold' : ''}">${isOpen ? '解除済' : '未解除'}</span>
             </div>
             <div class="unit-sub" style="margin-top:3px;">${a.desc}</div>
+            ${replayHintHtml}
           </div>
         `;
+        const repBtn = card.querySelector('[data-replay-sg]');
+        if (repBtn) {
+          repBtn.addEventListener('click', () => {
+            ACGame.audio.click();
+            document.getElementById('modal-gallery').classList.add('hidden');
+            this.tryShowStargazerHintModal(true);
+          });
+        }
         box.appendChild(card);
       });
     }
 
     // ========== ENDING COLLECTION & PIXEL UNIT GALLERY ==========
+    getStandardEndingKeys() {
+      return Object.keys(ACGame.ENDINGS || {}).filter((k) => !ACGame.ENDINGS[k].isSecret);
+    }
+
+    getSecretEndingKeys() {
+      return Object.keys(ACGame.ENDINGS || {}).filter((k) => !!ACGame.ENDINGS[k].isSecret);
+    }
+
     getUnlockedEndings() {
       try {
         const raw = localStorage.getItem(GALLERY_KEY);
@@ -2768,8 +2853,8 @@
           localStorage.setItem(GALLERY_KEY, JSON.stringify(list));
         } catch (e) {}
       }
-      const allKeys = Object.keys(ACGame.ENDINGS || {});
-      if (allKeys.length > 0 && allKeys.every((k) => list.includes(k))) {
+      const stdKeys = this.getStandardEndingKeys();
+      if (stdKeys.length > 0 && stdKeys.every((k) => list.includes(k))) {
         this.unlockAchievement('vision_of_stargazer');
       }
       this.updateTitleEndingProgress();
@@ -2777,17 +2862,24 @@
 
     updateTitleEndingProgress() {
       const unlocked = this.getUnlockedEndings();
-      const total = Object.keys(ACGame.ENDINGS).length;
+      const stdKeys = this.getStandardEndingKeys();
+      const secKeys = this.getSecretEndingKeys();
+      const stdUnlockedCount = stdKeys.filter((k) => unlocked.includes(k)).length;
+      const secUnlockedCount = secKeys.filter((k) => unlocked.includes(k)).length;
+      const total = stdKeys.length;
       let achUnlocked = this.getUnlockedAchievements();
-      if (total > 0 && unlocked.length >= total && !achUnlocked.includes('vision_of_stargazer')) {
+      if (total > 0 && stdUnlockedCount >= total && !achUnlocked.includes('vision_of_stargazer')) {
         this.unlockAchievement('vision_of_stargazer');
         achUnlocked = this.getUnlockedAchievements();
+      } else if (achUnlocked.includes('vision_of_stargazer') && !this.hasSeenStargazerHint()) {
+        this.pendingStargazerHint = true;
       }
       const achTotal = (ACGame.ACHIEVEMENTS || []).length;
+      const secTag = secUnlockedCount > 0 ? '+★' : '';
       const titleSub = document.getElementById('title-ending-progress');
-      if (titleSub) titleSub.textContent = `ED(${unlocked.length}/${total})・実績(${achUnlocked.length}/${achTotal})・機体`;
+      if (titleSub) titleSub.textContent = `ED(${stdUnlockedCount}/${total}${secTag})・実績(${achUnlocked.length}/${achTotal})・機体`;
       const galCnt = document.getElementById('gal-ed-count');
-      if (galCnt) galCnt.textContent = `${unlocked.length}/${total}`;
+      if (galCnt) galCnt.textContent = secUnlockedCount > 0 ? `${stdUnlockedCount}/${total} + ★SECRET` : `${stdUnlockedCount}/${total}`;
       const achCnt = document.getElementById('gal-ach-count');
       if (achCnt) achCnt.textContent = `${achUnlocked.length}/${achTotal}`;
     }
@@ -2796,11 +2888,12 @@
       const box = document.getElementById('gallery-endings-list');
       if (!box) return;
       const unlocked = new Set(this.getUnlockedEndings());
-      const keys = Object.keys(ACGame.ENDINGS);
+      const stdKeys = this.getStandardEndingKeys();
+      const secKeys = this.getSecretEndingKeys();
       this.updateTitleEndingProgress();
       box.innerHTML = '';
 
-      keys.forEach((eid, idx) => {
+      stdKeys.forEach((eid, idx) => {
         const ed = ACGame.ENDINGS[eid];
         const isOpen = unlocked.has(eid);
         const card = document.createElement('div');
@@ -2813,6 +2906,23 @@
           </div>
           <div class="ed-card-title">${isOpen ? ed.title : '？？？ [暗号化アーカイブ]'}</div>
           <div class="ed-card-body">${isOpen ? ed.text.replace(/\n/g, '<br>') : `到達ヒント：${hint}`}</div>
+        `;
+        box.appendChild(card);
+      });
+
+      // Secret Ending(s): Completely hidden with ZERO hint until unlocked!
+      secKeys.forEach((eid) => {
+        if (!unlocked.has(eid)) return;
+        const ed = ACGame.ENDINGS[eid];
+        const card = document.createElement('div');
+        card.className = 'ed-card secret-ed';
+        card.innerHTML = `
+          <div class="ed-card-head">
+            <span class="ed-card-faction">${ed.code}</span>
+            <span class="ed-card-badge">★ SECRET</span>
+          </div>
+          <div class="ed-card-title">${ed.title}</div>
+          <div class="ed-card-body">${ed.text.replace(/\n/g, '<br>')}</div>
         `;
         box.appendChild(card);
       });
@@ -5196,7 +5306,17 @@
       if (summary.outcome === 'victory') {
         this.state.battlesWon++;
         if (m.mode === 'final') {
-          this.state.flags.final_victory_ending = m.finalRoute;
+          const pfFinal = this.state.playerFaction || 'arquebus';
+          const allGroundOwned = this.state.nodes.filter((n) => !n.isFinalNode && n.owner !== pfFinal).length === 0;
+          const h = this.state.hidden || {};
+          const noExtremeRoute = (h.overseer || 0) < 4 && (h.allmind || 0) < 4;
+          const hasBranchPact = !!(this.state.flags && this.state.flags.branch_pact);
+          const flawlessFinal = lostNames.length === 0;
+          if (allGroundOwned && noExtremeRoute && hasBranchPact && flawlessFinal) {
+            this.state.flags.final_victory_ending = 'stargazer_true';
+          } else {
+            this.state.flags.final_victory_ending = m.finalRoute;
+          }
           grossReward = 150000;
         } else if (m.mode === 'raid') {
           grossReward = 35000;

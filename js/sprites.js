@@ -2091,6 +2091,49 @@
         this.drawSprite(ctx, 'satellite', 'pca', W / 2, 54, 2);
         this.drawSprite(ctx, 'warship', 'pca', W / 2 - 110, 96, 2);
         this.drawSprite(ctx, 'enforcer', 'pca', W / 2 + 108, 108, 2, { flipX: true });
+      } else if (endingId === 'stargazer_true') {
+        // Secret Ending — The Quiet Star: Serene Starry Night over Rubicon 3 & Silent Raven
+        for (let y = 0; y < H; y++) {
+          const t = y / H;
+          ctx.fillStyle = t < 0.35 ? '#040814' : t < 0.65 ? '#0c1a36' : t < 0.84 ? '#1b3559' : '#2a4a6e';
+          ctx.fillRect(0, y, W, 1);
+        }
+        // Soft pale Coral-starlight aurora veil across the night sky
+        ctx.fillStyle = 'rgba(104, 224, 255, 0.12)';
+        ctx.fillRect(0, 34, W, 16);
+        ctx.fillStyle = 'rgba(255, 132, 164, 0.10)';
+        ctx.fillRect(0, 46, W, 12);
+        // Sparkling starfield
+        for (let i = 0; i < 120; i++) {
+          const sx = (i * 67 + 19) % W;
+          const sy = (i * 29 + 7) % (H - 42);
+          ctx.fillStyle = i % 7 === 0 ? '#ffe89c' : (i % 4 === 0 ? '#8ef0ff' : '#e6f2ff');
+          ctx.fillRect(sx, sy, i % 11 === 0 ? 2 : 1, i % 11 === 0 ? 2 : 1);
+        }
+        // Silent Vascular Plant silhouette in the peaceful distance
+        ctx.fillStyle = '#091222';
+        ctx.fillRect(W / 2 - 4, 24, 8, H - 52);
+        ctx.fillRect(W / 2 - 14, 18, 28, 8);
+        ctx.fillStyle = 'rgba(142, 240, 255, 0.45)';
+        ctx.fillRect(W / 2 - 1, 26, 2, H - 56);
+        // Calm horizon ridge
+        ctx.fillStyle = '#070d18';
+        ctx.fillRect(0, H - 28, W, 28);
+        ctx.fillStyle = 'rgba(142, 240, 255, 0.25)';
+        ctx.fillRect(0, H - 28, W, 1);
+        // Soaring Raven silhouette across the starry sky
+        ctx.fillStyle = '#050810';
+        const rx = Math.round(W * 0.64), ry = 50;
+        ctx.fillRect(rx - 14, ry + 2, 10, 3);
+        ctx.fillRect(rx - 7, ry, 7, 3);
+        ctx.fillRect(rx, ry + 2, 6, 4);
+        ctx.fillRect(rx + 5, ry, 8, 3);
+        ctx.fillRect(rx + 11, ry + 2, 9, 3);
+        ctx.fillStyle = '#9cf4ff';
+        ctx.fillRect(rx + 1, ry + 1, 2, 1);
+        // Nightfall & Observer AC standing peacefully beneath the quiet stars
+        this.drawSprite(ctx, 'ac_raven', 'pal_nightfall', W / 2 - 58, 122, 2);
+        this.drawSprite(ctx, 'ac_ortus', 'pal_ortus', W / 2 + 58, 122, 2, { flipX: true });
       } else if (endingId === 'fires_of_raven' || endingId === 'corp_defeat') {
         // Fires of Raven — Planet engulfed in Crimson Flame
         for (let y = 0; y < H; y++) {
