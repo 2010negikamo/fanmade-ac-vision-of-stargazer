@@ -156,6 +156,8 @@
       }
       clearTimeout(this.autoEndTimer);
       this.autoEndTimer = null;
+      clearTimeout(this.aiWatchTimer);
+      this.aiWatchTimer = null;
       clearTimeout(this.mercCutinTimer);
       this.mercCutinTimer = null;
       this.mission = missionConfig;
@@ -170,6 +172,10 @@
       this.actionMode = null;
       this.lastMoveUndo = null;
       this.kbCursor = null;
+      this.showThreatRange = false;
+      this.threatTiles = new Set();
+      this.threatCacheKey = '';
+      this.aiWatch = !!missionConfig.aiWatch;
       this.reachableMap.clear();
       this.targetTiles.clear();
       this.effects = [];
@@ -363,7 +369,23 @@
         this.hideMercCutin();
       }
 
-      // Auto-select first ally
+      // Auto-select first ally (or launch AI Watch CPU Ally Phase!)
+      if (this.aiWatch) {
+        this.busy = true;
+        this.showBanner(`TURN 1 // AI WATCH (CPU vs CPU)`, 1.8);
+        this.pushFeed('🤖 AI観戦モード起動：自軍・敵軍ともにCPU自動指揮で戦闘を実行します（右上の「敵ターン: 高速」で倍速観戦可能）。');
+        ACGame.audio.confirm();
+        this.loop();
+        this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
+        this.aiWatchTimer = setTimeout(() => {
+          this.aiWatchTimer = null;
+          if (this.running && !this.finished && this.aiWatch) {
+            this.runAllyWatchPhaseAsync();
+          }
+        }, 480);
+        return;
+      }
+
       const firstAlly = this.units.find((u) => u.side === 'ally' && u.alive);
       if (firstAlly) {
         this.selectedUnitId = firstAlly.uid;
@@ -418,6 +440,10 @@
         kills: data.kills || 0,
         sorties: data.sorties || 0,
         killsThisBattle: 0,
+        damageDealt: 0,
+        healingDone: 0,
+        staggersCaused: 0,
+        damageTaken: 0,
         halfQuoteFired: false,
         side,
         sprite: data.sprite || 'mt_biped',
@@ -471,6 +497,8 @@
       this.running = false;
       clearTimeout(this.autoEndTimer);
       this.autoEndTimer = null;
+      clearTimeout(this.aiWatchTimer);
+      this.aiWatchTimer = null;
       this.hideMercCutin();
       this.hideCommsToast();
       if (this.rafId) {
@@ -810,6 +838,50 @@
       });
     }
 
+    toggleThreatRange() {
+      this.showThreatRange = !this.showThreatRange;
+      this.threatCacheKey = '';
+      ACGame.audio.click();
+      this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
+      return this.showThreatRange;
+    }
+
+    getEnemyThreatTiles() {
+      if (!this.showThreatRange) return new Set();
+      const key = `${this.turn}|` + this.units
+        .filter((u) => u.alive && !u.escaped)
+        .map((u) => `${u.uid}:${u.x},${u.y}:${u.spotted ? 1 : 0}:${u.staggered ? 1 : 0}`)
+        .join(';');
+      if (key === this.threatCacheKey) return this.threatTiles;
+
+      const set = new Set();
+      const enemies = this.units.filter(
+        (e) => e.side === 'enemy' && e.alive && e.spotted && !e.isHealer && (!e.staggered || e.templateId === 'boss_nineball_seraph')
+      );
+      enemies.forEach((e) => {
+        const reach = this.computeReachable(e);
+        reach.set(`${e.x},${e.y}`, 0);
+        for (const rKey of reach.keys()) {
+          const [mx, my] = rKey.split(',').map(Number);
+          const tInfo = ACGame.TILE_INFO[this.grid[my][mx]] || {};
+          const maxRange = e.range + (tInfo.rangeBonus || 0);
+          for (let ty = Math.max(0, my - maxRange); ty <= Math.min(GRID_N - 1, my + maxRange); ty++) {
+            for (let tx = Math.max(0, mx - maxRange); tx <= Math.min(GRID_N - 1, mx + maxRange); tx++) {
+              const dist = Math.abs(tx - mx) + Math.abs(ty - my);
+              if (dist < 1 || dist > maxRange) continue;
+              if (this.grid[ty][tx] === 'W') continue;
+              if (this.hasLineOfSight(mx, my, tx, ty)) {
+                set.add(`${tx},${ty}`);
+              }
+            }
+          }
+        }
+      });
+      this.threatTiles = set;
+      this.threatCacheKey = key;
+      return set;
+    }
+
     // Dijkstra real path cost field from a target tile (allows enemies to route around walls!)
     computeDistanceField(targetX, targetY) {
       const dist = new Map();
@@ -887,7 +959,7 @@
     }
 
     moveKeyboardCursor(dx, dy) {
-      if (!this.running || this.finished || this.phase !== 'player' || this.busy) return;
+      if (!this.running || this.finished || this.phase !== 'player' || this.busy || this.aiWatch) return;
       if (!this.kbCursor) {
         const sel = this.getSelectedUnit();
         this.kbCursor = sel ? { x: sel.x, y: sel.y } : { x: 0, y: 4 };
@@ -901,7 +973,7 @@
     }
 
     confirmKeyboardCursor() {
-      if (!this.running || this.finished || this.phase !== 'player' || this.busy) return;
+      if (!this.running || this.finished || this.phase !== 'player' || this.busy || this.aiWatch) return;
       if (!this.kbCursor) {
         const sel = this.getSelectedUnit();
         if (!sel) return;
@@ -911,7 +983,7 @@
     }
 
     cycleNextReadyUnit() {
-      if (this.phase !== 'player' || this.busy) return;
+      if (this.phase !== 'player' || this.busy || this.aiWatch) return;
       const ready = this.units.filter((u) => u.side === 'ally' && u.alive && !u.escaped && !u.staggered && (!u.moved || !u.acted));
       const pool = ready.length > 0 ? ready : this.units.filter((u) => u.side === 'ally' && u.alive && !u.escaped && !u.staggered);
       if (pool.length === 0) return;
@@ -921,7 +993,7 @@
     }
 
     setActionMode(mode) {
-      if (this.phase !== 'player' || this.busy) return;
+      if (this.phase !== 'player' || this.busy || this.aiWatch) return;
       const u = this.getSelectedUnit();
 
       if (mode === 'orc') {
@@ -1001,6 +1073,7 @@
     }
 
     handleTileClick(tx, ty) {
+      if (this.aiWatch) return;
       const key = `${tx},${ty}`;
 
       // Overed Rail Cannon Strike
@@ -1203,10 +1276,14 @@
         const beforeAp = t.ap;
         t.ap = Math.min(t.maxAp, t.ap + healAmt);
         const gained = t.ap - beforeAp;
+        let paGained = 0;
         if (sk.paAdd) {
+          const beforeSh = t.shield || 0;
           t.shieldMax = Math.max(t.shieldMax || 0, sk.paAdd);
-          t.shield = Math.min(t.shieldMax, (t.shield || 0) + sk.paAdd);
+          t.shield = Math.min(t.shieldMax, beforeSh + sk.paAdd);
+          paGained = Math.max(0, t.shield - beforeSh);
         }
+        healer.healingDone = (healer.healingDone || 0) + gained + paGained;
         let clearedStun = false;
         if (sk.clearAcs) {
           if (t.staggered) clearedStun = true;
@@ -1227,7 +1304,7 @@
       this.actionMode = null;
       this.reachableMap.clear();
       this.targetTiles.clear();
-      this.autoSelectNextReady();
+      if (!this.aiWatch) this.autoSelectNextReady();
       this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
     }
 
@@ -1296,7 +1373,7 @@
       this.targetTiles.clear();
       this.recomputeVision();
       if (!this.checkBattleEnd()) {
-        if (attacker.acted) this.autoSelectNextReady();
+        if (attacker.acted && !this.aiWatch) this.autoSelectNextReady();
         else this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
       }
     }
@@ -1316,7 +1393,7 @@
       this.pushFeed(`${u.name} が周囲を索敵。${found}機の敵反応をロックオン！`);
       ACGame.audio.confirm();
       this.actionMode = null;
-      this.autoSelectNextReady();
+      if (!this.aiWatch) this.autoSelectNextReady();
     }
 
     executeScanSkill(u) {
@@ -1334,7 +1411,7 @@
       this.pushFeed(`${u.name}: 【${u.skill.name}】発動！ステルス看破＆全味方の威力+25%！`);
       ACGame.audio.pulseArmor();
       this.actionMode = null;
-      this.autoSelectNextReady();
+      if (!this.aiWatch) this.autoSelectNextReady();
     }
 
     activatePulseArmor() {
@@ -1529,20 +1606,32 @@
 
     applyDamage(unit, dmg, acsGain = 25, shieldMult = 1.0, attacker = null) {
       let rem = dmg;
+      let shieldDealt = 0;
       unit.flashTimer = 10;
 
       if (unit.shield > 0) {
         const effShieldDmg = Math.round(rem * shieldMult);
         if (effShieldDmg >= unit.shield) {
+          shieldDealt = unit.shield;
           rem = Math.max(0, rem - Math.round(unit.shield / shieldMult));
           unit.shield = 0;
           this.addFloatText(unit.x, unit.y, 'SHIELD BREAK!', '#48e5ff');
           ACGame.audio.stagger();
         } else {
+          shieldDealt = effShieldDmg;
           unit.shield -= effShieldDmg;
+          if (attacker) attacker.damageDealt = (attacker.damageDealt || 0) + shieldDealt;
+          unit.damageTaken = (unit.damageTaken || 0) + shieldDealt;
           this.addFloatText(unit.x, unit.y, `SHIELD -${effShieldDmg}`, '#48e5ff');
           return;
         }
+      }
+
+      const apDealt = rem > 0 ? Math.min(unit.ap, rem) : 0;
+      const totalDealt = shieldDealt + apDealt;
+      if (totalDealt > 0) {
+        if (attacker) attacker.damageDealt = (attacker.damageDealt || 0) + totalDealt;
+        unit.damageTaken = (unit.damageTaken || 0) + totalDealt;
       }
 
       if (rem > 0) {
@@ -1553,6 +1642,7 @@
           if (unit.acs >= unit.acsMax && !unit.staggered) {
             unit.acs = 0;
             unit.staggered = true;
+            if (attacker) attacker.staggersCaused = (attacker.staggersCaused || 0) + 1;
             this.addFloatText(unit.x, unit.y, 'ACS OVERLOAD!', '#f0c24b');
             this.pushFeed(`${unit.name} がACSオーバーロード（次ターン行動不能・被ダメ増）！`);
             if (ACGame.showVisualAlert) {
@@ -1633,6 +1723,202 @@
           }, 420);
         }
       }
+    }
+
+    // ========== AI WATCH MODE (CPU vs CPU ALLY PHASE) ==========
+    async runAllyWatchPhaseAsync() {
+      if (!this.running || this.finished || !this.aiWatch) return;
+      this.phase = 'player';
+      this.busy = true;
+      this.actionMode = null;
+      this.reachableMap.clear();
+      this.targetTiles.clear();
+      this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
+
+      try {
+        // Optional tactical support usage by Ally CPU
+        const aliveAlliesStart = this.units.filter((u) => u.side === 'ally' && u.alive && !u.escaped);
+        const spottedEnemiesStart = this.units.filter((u) => u.side === 'enemy' && u.alive && u.spotted);
+        const woundedCount = aliveAlliesStart.filter((a) => a.ap < a.maxAp * 0.78).length;
+        if (this.paCooldown === 0 && (woundedCount >= 2 || (this.turn >= 2 && spottedEnemiesStart.length >= 2))) {
+          const prevBusy = this.busy;
+          this.busy = false;
+          this.activatePulseArmor();
+          this.busy = prevBusy;
+          if (this.checkBattleEnd()) return;
+          await this.sleep(360);
+        }
+
+        const allies = this.units.filter((u) => u.side === 'ally' && u.alive && !u.escaped);
+        for (const a of allies) {
+          if (!this.running || this.finished) return;
+          if (!a.alive || a.escaped || a.staggered || a.acted) continue;
+
+          this.selectedUnitId = a.uid;
+          this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
+
+          const enemies = this.units.filter((e) => e.side === 'enemy' && e.alive);
+          if (enemies.length === 0) break;
+          const spottedEnemies = enemies.filter((e) => e.spotted);
+          const enemyTargets = spottedEnemies.length > 0 ? spottedEnemies : enemies;
+
+          const reach = this.computeReachable(a);
+          reach.set(`${a.x},${a.y}`, 0);
+
+          // 1. Ally Healer AI
+          const canHealSkill = a.isHealer && a.skill && this.isHealSkill(a.skill) && (a.skillCd || 0) === 0 && (a.skillUsesLeft === null || a.skillUsesLeft > 0);
+          if (a.isHealer) {
+            const injured = this.units
+              .filter((o) => o.side === 'ally' && o.alive && !o.escaped && (o.staggered || o.ap < o.maxAp * 0.9))
+              .sort((x, y) => (y.staggered ? 1 : 0) - (x.staggered ? 1 : 0) || (x.ap / x.maxAp) - (y.ap / y.maxAp));
+            if (canHealSkill && injured.length > 0) {
+              const patient = injured[0];
+              const hRange = a.skill.range || 2;
+              const pDist = this.computeDistanceField(patient.x, patient.y);
+              let bestM = { x: a.x, y: a.y };
+              let bestSc = -999999;
+              for (const k of reach.keys()) {
+                const [mx, my] = k.split(',').map(Number);
+                const dPat = Math.abs(mx - patient.x) + Math.abs(my - patient.y);
+                const minED = Math.min(...enemyTargets.map((e) => Math.abs(mx - e.x) + Math.abs(my - e.y)));
+                const tInfo = ACGame.TILE_INFO[this.grid[my][mx]] || {};
+                let sc = (dPat <= hRange ? 1000 + minED * 15 : -(pDist.has(k) ? pDist.get(k) : dPat + 10) * 28) + (tInfo.defBonus || 0) * 50;
+                if (tInfo.hazardDmg) sc -= 40;
+                if (sc > bestSc) { bestSc = sc; bestM = { x: mx, y: my }; }
+              }
+              if (bestM.x !== a.x || bestM.y !== a.y) {
+                a.facingLeft = bestM.x < a.x;
+                a.x = bestM.x; a.y = bestM.y; a.moved = true;
+                this.recomputeVision();
+                this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
+                await this.sleep(240);
+              }
+              if (Math.abs(a.x - patient.x) + Math.abs(a.y - patient.y) <= hRange) {
+                this.executePlayerHeal(a, patient.x, patient.y);
+                await this.sleep(360);
+              } else {
+                a.guarding = true; a.acted = true;
+              }
+              continue;
+            }
+          }
+
+          // 2. Scan buff skill if ready & useful
+          if (a.skill && a.skill.type === 'buff_scan' && a.skillCd === 0 && (a.skillUsesLeft === null || a.skillUsesLeft > 0) && this.scanBuffTurns === 0) {
+            this.executeScanSkill(a);
+            await this.sleep(300);
+            continue;
+          }
+
+          // 3. Standard Combat Ally CPU: pick priority target & best move
+          const canAtkSkill = !!(a.skill && !this.isHealSkill(a.skill) && a.skill.type !== 'buff_scan' && a.skillCd === 0 && (a.skillUsesLeft === null || a.skillUsesLeft > 0));
+          const skillIgnores = canAtkSkill && this.skillIgnoresCover(a.skill);
+          const skillRng = canAtkSkill ? (a.skill.range || a.range) : 0;
+
+          let prioEnemy = enemyTargets[0];
+          let bestEScore = Infinity;
+          for (const e of enemyTargets) {
+            const d = Math.abs(e.x - a.x) + Math.abs(e.y - a.y);
+            const sc = d + (e.ap / e.maxAp) * 1.4 - (e.isHealer ? 1.5 : 0) - (e.staggered ? 1.2 : 0);
+            if (sc < bestEScore) { bestEScore = sc; prioEnemy = e; }
+          }
+
+          const distField = this.computeDistanceField(prioEnemy.x, prioEnemy.y);
+          let bestMove = { x: a.x, y: a.y };
+          let bestMoveSc = -999999;
+
+          for (const k of reach.keys()) {
+            const [mx, my] = k.split(',').map(Number);
+            const tInfo = ACGame.TILE_INFO[this.grid[my][mx]] || {};
+            const rng = a.range + (tInfo.rangeBonus || 0);
+            const skRngEff = canAtkSkill ? skillRng + (tInfo.rangeBonus || 0) : 0;
+            let canHit = false;
+            let canHitPrio = false;
+            for (const e of enemyTargets) {
+              const md = Math.abs(mx - e.x) + Math.abs(my - e.y);
+              const basicOk = md >= 1 && md <= rng && this.hasLineOfSight(mx, my, e.x, e.y);
+              const skillOk = canAtkSkill && md >= 1 && md <= skRngEff && (skillIgnores || this.hasLineOfSight(mx, my, e.x, e.y));
+              if (basicOk || skillOk) {
+                canHit = true;
+                if (e.uid === prioEnemy.uid) canHitPrio = true;
+              }
+            }
+            const pd = distField.has(k) ? distField.get(k) : (Math.abs(mx - prioEnemy.x) + Math.abs(my - prioEnemy.y) + 10);
+            let sc = canHit ? (1000 + (canHitPrio ? 70 : 0) + (tInfo.defBonus || 0) * 75 + (tInfo.atkBonus || 0) * 65 - pd * 3) : (-pd * 30 + (tInfo.defBonus || 0) * 8);
+            // Dodge boss telegraph tiles if active!
+            if (this.activeTelegraph && this.activeTelegraph.tiles.some((pt) => pt.x === mx && pt.y === my)) sc -= 600;
+            if (tInfo.hazardDmg) sc -= 35;
+            if (sc > bestMoveSc) { bestMoveSc = sc; bestMove = { x: mx, y: my }; }
+          }
+
+          if (bestMove.x !== a.x || bestMove.y !== a.y) {
+            a.facingLeft = bestMove.x < a.x;
+            a.x = bestMove.x; a.y = bestMove.y; a.moved = true;
+            this.recomputeVision();
+            this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
+            await this.sleep(260);
+          }
+
+          // Choose best attack or skill from current position
+          const liveSpotted = this.units.filter((e) => e.side === 'enemy' && e.alive && e.spotted);
+          let acted = false;
+          if (canAtkSkill && liveSpotted.length > 0) {
+            const skTargets = this.computeAttackTargets(a, a.skill.range, skillIgnores);
+            const skPool = liveSpotted.filter((e) => skTargets.has(`${e.x},${e.y}`));
+            if (skPool.length > 0) {
+              skPool.sort((x, y) => {
+                const dx = this.computeDamagePreview(a, x, true).dmg;
+                const dy = this.computeDamagePreview(a, y, true).dmg;
+                const kx = dx >= x.ap + x.shield ? 1 : 0;
+                const ky = dy >= y.ap + y.shield ? 1 : 0;
+                if (kx !== ky) return ky - kx;
+                return dy - dx;
+              });
+              const tgt = skPool[0];
+              this.executePlayerAttack(a, tgt.x, tgt.y, true);
+              acted = true;
+              if (this.checkBattleEnd()) return;
+              await this.sleep(380);
+            }
+          }
+          if (!acted && !a.acted && liveSpotted.length > 0) {
+            const atkTargets = this.computeAttackTargets(a, null, false);
+            const atkPool = liveSpotted.filter((e) => atkTargets.has(`${e.x},${e.y}`));
+            if (atkPool.length > 0) {
+              atkPool.sort((x, y) => {
+                const dx = this.computeDamagePreview(a, x, false).dmg;
+                const dy = this.computeDamagePreview(a, y, false).dmg;
+                const kx = dx >= x.ap + x.shield ? 1 : 0;
+                const ky = dy >= y.ap + y.shield ? 1 : 0;
+                if (kx !== ky) return ky - kx;
+                return dy - dx;
+              });
+              const tgt = atkPool[0];
+              this.executePlayerAttack(a, tgt.x, tgt.y, false);
+              acted = true;
+              if (this.checkBattleEnd()) return;
+              await this.sleep(360);
+            }
+          }
+          if (!acted && !a.acted) {
+            const hasHiddenStealth = this.units.some((e) => e.side === 'enemy' && e.alive && !e.spotted && Math.abs(e.x - a.x) + Math.abs(e.y - a.y) <= 4);
+            if (hasHiddenStealth) {
+              this.executeScan(a);
+              await this.sleep(240);
+            } else {
+              a.guarding = true;
+              a.acted = true;
+              a.ap = Math.min(a.maxAp, a.ap + Math.round(a.maxAp * 0.08));
+            }
+          }
+        }
+      } catch (err) {
+        console.error('AI Watch ally phase error:', err);
+      }
+
+      if (!this.running || this.finished) return;
+      this.busy = false;
+      this.endPlayerPhase();
     }
 
     // ========== END PLAYER PHASE -> RUN ENEMY AI PHASE ==========
@@ -2239,6 +2525,22 @@
       }
 
       this.recomputeVision();
+      if (this.aiWatch) {
+        this.busy = true;
+        if (!specialBannerShown) {
+          this.showBanner(`TURN ${this.turn} // AI WATCH (ALLY CPU)`, 1.3);
+        }
+        try { ACGame.audio.confirm(); } catch (err) {}
+        this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
+        clearTimeout(this.aiWatchTimer);
+        this.aiWatchTimer = setTimeout(() => {
+          this.aiWatchTimer = null;
+          if (this.running && !this.finished && this.aiWatch) {
+            this.runAllyWatchPhaseAsync();
+          }
+        }, 360);
+        return;
+      }
       if (!specialBannerShown) {
         this.showBanner(`TURN ${this.turn} // PLAYER PHASE`, 1.4);
       }
@@ -2276,6 +2578,8 @@
       this.running = false;
       clearTimeout(this.autoEndTimer);
       this.autoEndTimer = null;
+      clearTimeout(this.aiWatchTimer);
+      this.aiWatchTimer = null;
       this.hideMercCutin();
       this.hideCommsToast();
       if (this.rafId) {
@@ -2295,11 +2599,17 @@
           return {
             rosterUid: u.rosterUid,
             name: u.name,
+            role: u.role,
+            sprite: u.sprite,
+            factionPal: u.factionPal,
             alive: u.alive,
             escaped: u.escaped,
             ap: Math.ceil(u.ap),
             maxAp: u.maxAp,
-            kills: u.killsThisBattle || 0
+            kills: u.killsThisBattle || 0,
+            damageDealt: u.damageDealt || 0,
+            healingDone: u.healingDone || 0,
+            staggersCaused: u.staggersCaused || 0
           };
         });
 
@@ -2310,6 +2620,7 @@
       const realAllies = this.units.filter((u) => u.side === 'ally' && !u.defector);
       const summary = {
         outcome,
+        aiWatch: !!this.aiWatch,
         turns: this.turn,
         ammoExpense: this.ammoExpense,
         repairExpense: repairCost,
@@ -2422,6 +2733,7 @@
       ctx.fillRect(0, 0, this.W, this.H);
 
       const pal = TERRAIN_PALETTE[this.terrainKey] || TERRAIN_PALETTE.grid;
+      const threatSet = this.showThreatRange ? this.getEnemyThreatTiles() : null;
 
       // 1. Draw 9x9 Pixel Tactical Grid & Obstacles
       for (let y = 0; y < GRID_N; y++) {
@@ -2494,9 +2806,20 @@
           ctx.strokeStyle = 'rgba(164, 194, 244, 0.14)';
           ctx.strokeRect(px + 0.5, py + 0.5, TILE_SIZE - 1, TILE_SIZE - 1);
 
-          // Highlights for Move / Attack / Skill / ORC (with CUD Colorblind patterns!)
+          // Highlights for Enemy Threat Zone / Move / Attack / Skill / ORC (with CUD Colorblind patterns!)
           const key = `${x},${y}`;
           const cbMode = !!(ACGame.settings && ACGame.settings.colorblindMode);
+          if (threatSet && threatSet.has(key)) {
+            ctx.fillStyle = cbMode ? 'rgba(214, 92, 224, 0.20)' : 'rgba(255, 52, 86, 0.16)';
+            ctx.fillRect(px + 1, py + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+            ctx.strokeStyle = cbMode ? 'rgba(232, 130, 255, 0.62)' : 'rgba(255, 76, 102, 0.50)';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(px + 2.5, py + 2.5, TILE_SIZE - 5, TILE_SIZE - 5);
+            // Tiny corner tick to distinguish threat from active attack tiles
+            ctx.fillStyle = cbMode ? '#f0a6ff' : '#ff6b81';
+            ctx.fillRect(px + 3, py + 3, 3, 2);
+            ctx.fillRect(px + TILE_SIZE - 6, py + TILE_SIZE - 5, 3, 2);
+          }
           if (this.reachableMap.has(key)) {
             ctx.fillStyle = cbMode ? 'rgba(56, 182, 255, 0.28)' : 'rgba(72, 229, 255, 0.24)';
             ctx.fillRect(px + 1, py + 1, TILE_SIZE - 2, TILE_SIZE - 2);

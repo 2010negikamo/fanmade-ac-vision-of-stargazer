@@ -1,5 +1,5 @@
 {
-  "version": "3.6.2",
+  "version": "3.7.0",
   "url": "https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases",
-  "notes": "設定画面に「セーブデータリセット(実績含む)」ボタン（2段階確認付き）を追加＆削除・リセット時の画面遷移を安定化"
+  "notes": "複数セーブスロット(AUTO+3枠)・敵危険範囲表示[T]・戦闘MVP戦績・守備隊自動配備＆駐留ジャンプ・カスタム演習AI観戦＆マイ編成・最新チュートリアル全6大機能を実装！"
 }

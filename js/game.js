@@ -10,11 +10,13 @@
 (function () {
   const ACGame = (window.ACGame = window.ACGame || {});
   const SAVE_KEY = 'ac_vos_multi_v6';
+  const SAVE_SLOTS_KEY = 'ac_vos_slots_v1';
+  const CB_PRESETS_KEY = 'ac_vos_cb_presets_v1';
   const SETTINGS_KEY = 'ac_vos_settings_v1';
   const GALLERY_KEY = 'ac_vos_gallery_v1';
   const ACH_KEY = 'ac_vos_ach_v1';
   const STARGAZER_HINT_KEY = 'ac_vos_stargazer_hint_v1';
-  const APP_VERSION = ACGame.VERSION || '3.6.2';
+  const APP_VERSION = ACGame.VERSION || '3.7.0';
   const UPDATE_RELEASES_URL = 'https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases';
   const UPDATE_GITHUB_API_URL = 'https://api.github.com/repos/2010negikamo/fanmade-ac-vision-of-stargazer/releases/latest';
   const UPDATE_VERSION_JSON_URL = 'https://2010negikamo.github.io/fanmade-ac-vision-of-stargazer/version.json';
@@ -199,7 +201,8 @@
 
       this.selectedDeployUids = new Set();
       this.pendingMission = null; // { mode: 'attack'|'raid'|'final'|'custom', nodeId, enemies, title, terrain, raidInfo, finalRoute }
-      this.customBattle = { allies: [], enemies: [], addSide: 'ally', cat: 'all' };
+      this.customBattle = { allies: [], enemies: [], addSide: 'ally', cat: 'all', role: 'all' };
+      this.saveSlotsMode = 'load';
       this.prodRoleFilter = 'all';
       this.rosterFilter = 'all';
       this.undefendedJumpIdx = 0;
@@ -234,7 +237,7 @@
       ACGame.sprites.renderPortrait(document.getElementById('lore-portrait-carla'), 'carla', 'rad');
       ACGame.sprites.renderPortrait(document.getElementById('lore-portrait-coral'), 'coral', 'institute');
 
-      document.getElementById('btn-continue').disabled = !localStorage.getItem(SAVE_KEY);
+      this.refreshContinueButton();
       this.updateTitleEndingProgress();
 
       // Ending Collection & Unit Pixel Gallery Modal
@@ -308,7 +311,7 @@
       });
       [
         'modal-unit-detail', 'modal-custom-battle', 'modal-settings', 'modal-gallery',
-        'modal-assemble', 'modal-lore', 'modal-manual', 'modal-deploy', 'modal-garrison'
+        'modal-assemble', 'modal-lore', 'modal-manual', 'modal-deploy', 'modal-garrison', 'modal-save-slots'
       ].forEach((mid) => {
         const mel = document.getElementById(mid);
         if (!mel) return;
@@ -402,8 +405,37 @@
       });
       document.getElementById('btn-continue').addEventListener('click', () => {
         ACGame.audio.confirm();
-        this.loadCampaign();
+        if (localStorage.getItem(SAVE_KEY)) {
+          this.loadCampaign();
+        } else {
+          this.openSaveSlotsModal('load');
+        }
       });
+      const btnTitleSlots = document.getElementById('btn-title-slots');
+      if (btnTitleSlots) {
+        btnTitleSlots.addEventListener('click', () => {
+          ACGame.audio.click();
+          this.openSaveSlotsModal('load');
+        });
+      }
+      const btnCloseSlots = document.getElementById('btn-close-save-slots');
+      if (btnCloseSlots) {
+        btnCloseSlots.addEventListener('click', () => {
+          ACGame.audio.click();
+          document.getElementById('modal-save-slots').classList.add('hidden');
+        });
+      }
+      const btnQuickAuto = document.getElementById('btn-quick-autosave');
+      if (btnQuickAuto) {
+        btnQuickAuto.addEventListener('click', () => {
+          if (!this.state) return;
+          this.saveCampaign();
+          ACGame.audio.confirm();
+          this.addSitrep('【司令部】現在の戦況・財務データをオートセーブ枠へ保存しました。', 'gold');
+          this.renderSaveSlotsModal('⚡ オートセーブ枠へ上書き保存しました！');
+          this.renderStrategyUI();
+        });
+      }
       const openTutorial = (tabKey) => {
         document.querySelectorAll('.tut-tab-btn').forEach((b) => {
           b.classList.toggle('active', b.dataset.tut === tabKey);
@@ -625,16 +657,17 @@
         ACGame.audio.confirm();
       });
       document.getElementById('set-reset-save').addEventListener('click', () => {
-        if (!confirm('保存済みのキャンペーンセーブデータを削除しますか？（実績・ED図鑑は残ります／この操作は取り消せません）')) return;
+        if (!confirm('保存済みのキャンペーンセーブデータ（オート枠・手動全スロット）を削除しますか？（実績・ED図鑑は残ります／この操作は取り消せません）')) return;
         try {
           localStorage.removeItem(SAVE_KEY);
+          localStorage.removeItem(SAVE_SLOTS_KEY);
         } catch (e) {}
         if (this.combat && this.combat.running) this.combat.stop();
         this.state = null;
         this.pendingMission = null;
         this.setGameSpeed(0);
         this.hideAllGameModals();
-        document.getElementById('btn-continue').disabled = true;
+        this.refreshContinueButton();
         this.showScreen('title');
         ACGame.audio.alert();
         alert('セーブデータを削除しました。');
@@ -751,10 +784,9 @@
         if (ACGame.settings.sfxEnabled) ACGame.audio.click();
       });
       document.getElementById('btn-save').addEventListener('click', () => {
-        this.saveCampaign();
-        ACGame.audio.confirm();
-        this.addSitrep('【司令部】現在の戦況・財務データを保存しました。', 'gold');
-        this.renderStrategyUI();
+        ACGame.audio.click();
+        this.setGameSpeed(0);
+        this.openSaveSlotsModal('save');
       });
       document.getElementById('btn-title-back').addEventListener('click', () => {
         ACGame.audio.click();
@@ -806,7 +838,15 @@
         this.resolveRaidByGarrison(true);
       });
 
-      // Garrison Modal Button
+      // Garrison Modal Buttons
+      const btnGarrAuto = document.getElementById('btn-garrison-auto');
+      if (btnGarrAuto) {
+        btnGarrAuto.addEventListener('click', () => this.autoAssignGarrison());
+      }
+      const btnGarrClear = document.getElementById('btn-garrison-clear');
+      if (btnGarrClear) {
+        btnGarrClear.addEventListener('click', () => this.clearNodeGarrison());
+      }
       document.getElementById('btn-garrison-done').addEventListener('click', () => {
         ACGame.audio.confirm();
         document.getElementById('modal-garrison').classList.add('hidden');
@@ -940,6 +980,14 @@
       document.getElementById('btn-next-unit').addEventListener('click', () => {
         this.combat.cycleNextReadyUnit();
       });
+      const btnThreat = document.getElementById('btn-combat-threat');
+      if (btnThreat) {
+        btnThreat.addEventListener('click', () => {
+          if (this.combat && this.combat.running && !this.combat.finished) {
+            this.combat.toggleThreatRange();
+          }
+        });
+      }
       document.getElementById('btn-end-turn').addEventListener('click', () => this.requestEndPlayerPhase());
       document.getElementById('btn-combat-abort').addEventListener('click', () => this.requestAbortBattle());
       document.getElementById('btn-combat-fast').addEventListener('click', () => {
@@ -979,7 +1027,7 @@
             this.combat.hideMercCutin();
             return;
           }
-          const closable = ['modal-unit-detail', 'modal-custom-battle', 'modal-settings', 'modal-gallery', 'modal-assemble', 'modal-lore', 'modal-manual', 'modal-deploy', 'modal-garrison'];
+          const closable = ['modal-unit-detail', 'modal-custom-battle', 'modal-save-slots', 'modal-settings', 'modal-gallery', 'modal-assemble', 'modal-lore', 'modal-manual', 'modal-deploy', 'modal-garrison'];
           for (const id of closable) {
             const el = document.getElementById(id);
             if (el && !el.classList.contains('hidden')) {
@@ -1022,8 +1070,21 @@
           this.combat &&
           this.combat.running &&
           !this.combat.finished &&
+          e.code === 'KeyT'
+        ) {
+          e.preventDefault();
+          this.combat.toggleThreatRange();
+          return;
+        }
+        if (
+          document.getElementById('screen-combat').classList.contains('active') &&
+          !this.isModalOpen() &&
+          this.combat &&
+          this.combat.running &&
+          !this.combat.finished &&
           this.combat.phase === 'player' &&
-          !this.combat.busy
+          !this.combat.busy &&
+          !this.combat.aiWatch
         ) {
           if (e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); this.combat.moveKeyboardCursor(0, -1); }
           else if (e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); this.combat.moveKeyboardCursor(0, 1); }
@@ -1071,7 +1132,7 @@
 
     hideAllGameModals() {
       [
-        'modal-confirm', 'modal-unit-detail', 'modal-custom-battle', 'modal-deploy',
+        'modal-confirm', 'modal-unit-detail', 'modal-custom-battle', 'modal-save-slots', 'modal-deploy',
         'modal-event', 'modal-result', 'modal-manual', 'modal-garrison',
         'modal-intro', 'modal-lore', 'modal-settings', 'modal-assemble', 'modal-gallery'
       ].forEach((id) => {
@@ -1085,6 +1146,7 @@
     performFullSaveReset() {
       try {
         localStorage.removeItem(SAVE_KEY);
+        localStorage.removeItem(SAVE_SLOTS_KEY);
         localStorage.removeItem(GALLERY_KEY);
         localStorage.removeItem(ACH_KEY);
         localStorage.removeItem(STARGAZER_HINT_KEY);
@@ -1103,8 +1165,7 @@
       if (ta) ta.value = '';
       this.setSaveTransferStatus('', '');
       this.hideAllGameModals();
-      const btnContinue = document.getElementById('btn-continue');
-      if (btnContinue) btnContinue.disabled = true;
+      this.refreshContinueButton();
       this.updateTitleEndingProgress();
       this.renderFactionSelect();
       this.showScreen('title');
@@ -1393,7 +1454,7 @@
     }
 
     isModalOpen() {
-      return ['modal-confirm', 'modal-unit-detail', 'modal-custom-battle', 'modal-deploy', 'modal-event', 'modal-result', 'modal-manual', 'modal-garrison', 'modal-intro', 'modal-lore', 'modal-settings', 'modal-disclaimer', 'modal-assemble', 'modal-gallery'].some(
+      return ['modal-confirm', 'modal-unit-detail', 'modal-custom-battle', 'modal-save-slots', 'modal-deploy', 'modal-event', 'modal-result', 'modal-manual', 'modal-garrison', 'modal-intro', 'modal-lore', 'modal-settings', 'modal-disclaimer', 'modal-assemble', 'modal-gallery'].some(
         (id) => {
           const el = document.getElementById(id);
           return el && !el.classList.contains('hidden');
@@ -1464,7 +1525,7 @@
       document.getElementById('screen-' + name).classList.add('active');
       if (name === 'title') {
         document.body.className = '';
-        document.getElementById('btn-continue').disabled = !localStorage.getItem(SAVE_KEY);
+        this.refreshContinueButton();
         this.updateTitleEndingProgress();
         ACGame.audio.playBgm('title');
       } else if (name === 'faction-select') {
@@ -1968,6 +2029,268 @@
       } catch (e) {}
     }
 
+    // ========== MULTI-SLOT SAVE / LOAD MANAGER (AUTO + 3 MANUAL SLOTS) ==========
+    getSaveSlotsStore() {
+      try {
+        const raw = localStorage.getItem(SAVE_SLOTS_KEY);
+        const obj = raw ? JSON.parse(raw) : {};
+        return obj && typeof obj === 'object' ? obj : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    setSaveSlotsStore(store) {
+      try {
+        localStorage.setItem(SAVE_SLOTS_KEY, JSON.stringify(store));
+        return true;
+      } catch (e) {
+        alert('ブラウザの保存容量上限によりセーブスロットへ保存できませんでした。不要なスロットを削除するか、SETTINGSからファイルへ書き出してください。');
+        return false;
+      }
+    }
+
+    buildSaveSlotMeta(stateObj) {
+      if (!stateObj) return null;
+      const pf = stateObj.playerFaction || 'arquebus';
+      const fDef = (ACGame.PLAYABLE_FACTIONS || []).find((x) => x.id === pf) || (ACGame.FACTION_INFO && ACGame.FACTION_INFO[pf]) || { name: pf };
+      const nodes = Array.isArray(stateObj.nodes) ? stateObj.nodes : [];
+      const normalNodes = nodes.filter((n) => !n.isFinalNode);
+      const ownedCount = normalNodes.filter((n) => n.owner === pf).length;
+      const totalNormal = normalNodes.length || 24;
+      const d = new Date(2002, 2, 13);
+      d.setDate(d.getDate() + (stateObj.day || 0));
+      const dateStr = `戦役${d.getFullYear() - 2000}年${d.getMonth() + 1}月${d.getDate()}日 (Day ${stateObj.day || 0})`;
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      const savedAt = `${now.getFullYear()}/${pad(now.getMonth() + 1)}/${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      return {
+        factionId: pf,
+        factionName: fDef.name || pf,
+        dateStr,
+        day: stateObj.day || 0,
+        ownedCount,
+        totalNormal,
+        coam: Math.round(stateObj.coam || 0),
+        rosterCount: Array.isArray(stateObj.roster) ? stateObj.roster.filter((u) => !u.destroyed).length : 0,
+        hardMode: !!stateObj.hardMode,
+        strictEcon: !!stateObj.strictEcon,
+        savedAt
+      };
+    }
+
+    hasAnyCampaignSave() {
+      try {
+        if (localStorage.getItem(SAVE_KEY)) return true;
+      } catch (e) {}
+      const store = this.getSaveSlotsStore();
+      return ['slot1', 'slot2', 'slot3'].some((k) => !!(store[k] && store[k].state));
+    }
+
+    refreshContinueButton() {
+      const btn = document.getElementById('btn-continue');
+      const sub = document.getElementById('btn-continue-sub');
+      const hasAny = this.hasAnyCampaignSave();
+      if (btn) btn.disabled = !hasAny;
+      if (sub) {
+        let autoRaw = null;
+        try { autoRaw = localStorage.getItem(SAVE_KEY); } catch (e) {}
+        if (autoRaw) {
+          try {
+            const parsed = JSON.parse(autoRaw);
+            const meta = this.buildSaveSlotMeta(parsed);
+            sub.textContent = meta
+              ? `最新: ${meta.factionName} / Day ${meta.day} (${meta.ownedCount}/${meta.totalNormal}拠点)`
+              : 'セーブデータから再開';
+          } catch (e) {
+            sub.textContent = 'セーブデータから再開';
+          }
+        } else if (hasAny) {
+          sub.textContent = '手動スロットから再開（スロット一覧を開く）';
+        } else {
+          sub.textContent = 'セーブデータから再開';
+        }
+      }
+    }
+
+    openSaveSlotsModal(mode = 'load') {
+      this.saveSlotsMode = mode === 'save' && this.state ? 'save' : 'load';
+      const titleEl = document.getElementById('save-slots-title');
+      if (titleEl) {
+        titleEl.textContent = this.saveSlotsMode === 'save'
+          ? 'SAVE DATA MANAGEMENT // セーブ・ロード（スロット管理）'
+          : 'LOAD CAMPAIGN // セーブスロットから再開';
+      }
+      const qbar = document.getElementById('save-slots-quickbar');
+      if (qbar) qbar.classList.toggle('hidden', this.saveSlotsMode !== 'save');
+      this.renderSaveSlotsModal('');
+      document.getElementById('modal-save-slots').classList.remove('hidden');
+    }
+
+    saveToManualSlot(slotKey) {
+      if (!this.state) return;
+      const store = this.getSaveSlotsStore();
+      const doWrite = () => {
+        const cloned = JSON.parse(JSON.stringify(this.state));
+        store[slotKey] = {
+          meta: this.buildSaveSlotMeta(cloned),
+          state: cloned
+        };
+        if (this.setSaveSlotsStore(store)) {
+          this.saveCampaign();
+          ACGame.audio.confirm();
+          const num = slotKey.replace('slot', '');
+          this.addSitrep(`【司令部】手動スロット ${num} へ現在の戦況データを保存しました。`, 'gold');
+          this.renderSaveSlotsModal(`💾 スロット ${num} へ保存しました！`);
+          this.refreshContinueButton();
+        }
+      };
+      if (store[slotKey] && store[slotKey].state) {
+        const prev = store[slotKey].meta || {};
+        this.showConfirmModal(
+          'CONFIRM // セーブスロット上書き確認',
+          `手動スロット ${slotKey.replace('slot', '')} の既存データ\n（${prev.factionName || '保存データ'} / ${prev.dateStr || ''}）\nを現在の戦況で上書き保存しますか？`,
+          doWrite,
+          '上書き保存する [Enter]',
+          'primary'
+        );
+      } else {
+        doWrite();
+      }
+    }
+
+    loadFromSlot(slotKey) {
+      let targetState = null;
+      if (slotKey === 'auto') {
+        try {
+          const raw = localStorage.getItem(SAVE_KEY);
+          if (raw) targetState = JSON.parse(raw);
+        } catch (e) {}
+      } else {
+        const store = this.getSaveSlotsStore();
+        if (store[slotKey] && store[slotKey].state) {
+          targetState = JSON.parse(JSON.stringify(store[slotKey].state));
+        }
+      }
+      if (!targetState) {
+        ACGame.audio.alert();
+        return;
+      }
+      const execLoad = () => {
+        try {
+          localStorage.setItem(SAVE_KEY, JSON.stringify(targetState));
+        } catch (e) {}
+        this.hideAllGameModals();
+        this.hydrateLoadedState(targetState);
+        this.refreshContinueButton();
+        ACGame.audio.confirm();
+      };
+      if (this.state && document.getElementById('screen-strategy').classList.contains('active')) {
+        this.showConfirmModal(
+          'CONFIRM // セーブデータの読み込み',
+          '選択したスロットのデータを読み込みますか？\n（現在プレイ中の未保存の進行は、必要に応じて先に別スロットへ保存してください）',
+          execLoad,
+          '読み込む [Enter]',
+          'primary'
+        );
+      } else {
+        execLoad();
+      }
+    }
+
+    deleteManualSlot(slotKey) {
+      const store = this.getSaveSlotsStore();
+      if (!store[slotKey]) return;
+      const num = slotKey.replace('slot', '');
+      this.showConfirmModal(
+        `WARNING // スロット ${num} 削除確認`,
+        `手動スロット ${num} のセーブデータを削除しますか？\n※この操作は取り消せません（実績・ED図鑑は残ります）。`,
+        () => {
+          delete store[slotKey];
+          this.setSaveSlotsStore(store);
+          ACGame.audio.alert();
+          this.renderSaveSlotsModal(`スロット ${num} を削除しました。`);
+          this.refreshContinueButton();
+        },
+        '削除する',
+        'danger',
+        true
+      );
+    }
+
+    renderSaveSlotsModal(feedbackMsg = '') {
+      const list = document.getElementById('save-slots-list');
+      if (!list) return;
+      const fb = document.getElementById('save-slots-feedback');
+      if (fb) fb.textContent = feedbackMsg || '';
+      list.innerHTML = '';
+
+      const canSave = this.saveSlotsMode === 'save' && !!this.state;
+      let autoState = null;
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (raw) autoState = JSON.parse(raw);
+      } catch (e) {}
+
+      const store = this.getSaveSlotsStore();
+      const rows = [
+        { key: 'auto', label: 'AUTO SAVE', isAuto: true, state: autoState, meta: autoState ? this.buildSaveSlotMeta(autoState) : null },
+        { key: 'slot1', label: 'SLOT 01', isAuto: false, state: store.slot1 && store.slot1.state, meta: store.slot1 && (store.slot1.meta || this.buildSaveSlotMeta(store.slot1.state)) },
+        { key: 'slot2', label: 'SLOT 02', isAuto: false, state: store.slot2 && store.slot2.state, meta: store.slot2 && (store.slot2.meta || this.buildSaveSlotMeta(store.slot2.state)) },
+        { key: 'slot3', label: 'SLOT 03', isAuto: false, state: store.slot3 && store.slot3.state, meta: store.slot3 && (store.slot3.meta || this.buildSaveSlotMeta(store.slot3.state)) }
+      ];
+
+      rows.forEach((row) => {
+        const hasData = !!(row.state && row.meta);
+        const card = document.createElement('div');
+        card.className = `save-slot-card ${row.isAuto ? 'auto-slot' : ''} ${hasData ? 'filled' : 'empty'}`;
+        const m = row.meta;
+        const diffBadges = hasData
+          ? `${m.hardMode ? ' <span class="badge coral">HARD</span>' : ''}${m.strictEcon ? ' <span class="badge warn">厳格収支</span>' : ''}`
+          : '';
+        card.innerHTML = `
+          <canvas class="save-slot-emblem" width="40" height="40"></canvas>
+          <div class="save-slot-info">
+            <div class="save-slot-head">
+              <span class="badge ${row.isAuto ? 'cyan' : (hasData ? 'gold' : '')}">${row.label}</span>
+              <span>${hasData ? m.factionName : '空きスロット'}</span>
+              ${diffBadges}
+            </div>
+            <div class="save-slot-meta">
+              ${hasData
+                ? `${m.dateStr} ｜ 制圧 ${m.ownedCount}/${m.totalNormal}拠点 ｜ ${m.coam.toLocaleString()} COAM ｜ 戦力 ${m.rosterCount}機${!row.isAuto && m.savedAt ? `<br>保存日時: ${m.savedAt}` : ''}`
+                : (row.isAuto ? 'まだオートセーブがありません。ゲームを開始すると自動記録されます。' : '空きスロットです。戦略画面の「SAVE」から現在の戦況を保存できます。')}
+            </div>
+          </div>
+          <div class="save-slot-actions">
+            ${!row.isAuto && canSave ? `<button class="ac-btn mini primary" data-act="save">${hasData ? '上書き保存' : 'ここへ保存'}</button>` : ''}
+            ${hasData ? `<button class="ac-btn mini cyan-outline" data-act="load">読込</button>` : ''}
+            ${!row.isAuto && hasData ? `<button class="ac-btn mini danger" data-act="del">削除</button>` : ''}
+          </div>
+        `;
+        const cvs = card.querySelector('canvas');
+        if (hasData && cvs) {
+          ACGame.sprites.renderEmblem(cvs, m.factionId || 'arquebus');
+        } else if (cvs) {
+          const ctx = cvs.getContext('2d');
+          ctx.fillStyle = '#0a0f18';
+          ctx.fillRect(0, 0, 40, 40);
+          ctx.fillStyle = '#2c3d59';
+          ctx.font = 'bold 11px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('EMPTY', 20, 20);
+        }
+        const bSave = card.querySelector('[data-act="save"]');
+        if (bSave) bSave.addEventListener('click', () => this.saveToManualSlot(row.key));
+        const bLoad = card.querySelector('[data-act="load"]');
+        if (bLoad) bLoad.addEventListener('click', () => this.loadFromSlot(row.key));
+        const bDel = card.querySelector('[data-act="del"]');
+        if (bDel) bDel.addEventListener('click', () => this.deleteManualSlot(row.key));
+        list.appendChild(card);
+      });
+    }
+
     hydrateLoadedState(parsed) {
       this.prodRoleFilter = 'all';
       this.rosterFilter = 'all';
@@ -2221,9 +2544,9 @@
         this.hydrateLoadedState(parsed);
         this.saveCampaign();
         this.updateTitleEndingProgress();
-        document.getElementById('btn-continue').disabled = false;
+        this.refreshContinueButton();
         [
-          'modal-unit-detail', 'modal-custom-battle', 'modal-settings', 'modal-disclaimer', 'modal-deploy', 'modal-garrison',
+          'modal-unit-detail', 'modal-custom-battle', 'modal-save-slots', 'modal-settings', 'modal-disclaimer', 'modal-deploy', 'modal-garrison',
           'modal-event', 'modal-result', 'modal-manual', 'modal-lore',
           'modal-intro', 'modal-assemble', 'modal-gallery'
         ].forEach((mid) => {
@@ -2251,6 +2574,100 @@
     }
 
     // ========== CUSTOM FREE BATTLE SIMULATOR ==========
+    loadCustomMyPresets() {
+      try {
+        const raw = localStorage.getItem(CB_PRESETS_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) ? arr : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    saveCustomMyPreset(idx) {
+      const cb = this.customBattle;
+      if (cb.allies.length === 0 || cb.enemies.length === 0) {
+        ACGame.audio.alert();
+        document.getElementById('cb-summary').textContent = '⚠ 自軍・敵軍ともに1機以上編成してからマイ編成へ保存してください';
+        return;
+      }
+      const list = this.loadCustomMyPresets();
+      while (list.length < 3) list.push(null);
+      const tKey = document.getElementById('cb-terrain').value || 'grid';
+      const tLabel = (ACGame.TERRAIN_LABELS && ACGame.TERRAIN_LABELS[tKey]) || tKey;
+      const leadAlly = (ACGame.UNIT_TEMPLATES[cb.allies[0]] || {}).name || '自軍';
+      const leadEnemy = (ACGame.UNIT_TEMPLATES[cb.enemies[0]] || {}).name || '敵軍';
+      list[idx] = {
+        name: `${leadAlly.slice(0, 10)} vs ${leadEnemy.slice(0, 10)}`,
+        terrain: tKey,
+        terrainLabel: tLabel,
+        supportFaction: document.getElementById('cb-support').value || 'arquebus',
+        hardMode: !!document.getElementById('cb-hard').checked,
+        orcUnlocked: !!document.getElementById('cb-orc').checked,
+        startStorm: !!document.getElementById('cb-storm').checked,
+        aiWatch: !!(document.getElementById('cb-ai-watch') && document.getElementById('cb-ai-watch').checked),
+        allies: cb.allies.slice(0, 6),
+        enemies: cb.enemies.slice(0, 6)
+      };
+      try {
+        localStorage.setItem(CB_PRESETS_KEY, JSON.stringify(list));
+        ACGame.audio.confirm();
+      } catch (e) {}
+      this.renderCustomMyPresets();
+    }
+
+    deleteCustomMyPreset(idx) {
+      const list = this.loadCustomMyPresets();
+      while (list.length < 3) list.push(null);
+      list[idx] = null;
+      try {
+        localStorage.setItem(CB_PRESETS_KEY, JSON.stringify(list));
+      } catch (e) {}
+      ACGame.audio.click();
+      this.renderCustomMyPresets();
+    }
+
+    renderCustomMyPresets() {
+      const box = document.getElementById('cb-my-presets');
+      if (!box) return;
+      const list = this.loadCustomMyPresets();
+      box.innerHTML = '';
+      for (let i = 0; i < 3; i++) {
+        const pr = list[i] || null;
+        const card = document.createElement('div');
+        card.className = `cb-my-slot ${pr ? '' : 'empty'}`;
+        if (pr) {
+          card.innerHTML = `
+            <div class="cb-my-slot-title">マイ編成 #${i + 1}：${pr.name}</div>
+            <div class="cb-my-slot-sub">自${pr.allies.length} vs 敵${pr.enemies.length} ｜ ${(pr.terrainLabel || pr.terrain).slice(0, 12)}${pr.aiWatch ? ' ｜ 🤖観戦' : ''}</div>
+            <div class="cb-my-slot-btns">
+              <button class="ac-btn mini cyan-outline" data-act="load">読込</button>
+              <button class="ac-btn mini gold-outline" data-act="save">上書き</button>
+              <button class="ac-btn mini danger" data-act="del">×</button>
+            </div>
+          `;
+          card.querySelector('[data-act="load"]').addEventListener('click', () => {
+            ACGame.audio.confirm();
+            this.applyCustomPreset(pr);
+            const wEl = document.getElementById('cb-ai-watch');
+            if (wEl) wEl.checked = !!pr.aiWatch;
+          });
+          card.querySelector('[data-act="save"]').addEventListener('click', () => this.saveCustomMyPreset(i));
+          card.querySelector('[data-act="del"]').addEventListener('click', () => this.deleteCustomMyPreset(i));
+        } else {
+          card.innerHTML = `
+            <div class="cb-my-slot-title">マイ編成 #${i + 1}（空き）</div>
+            <div class="cb-my-slot-sub">現在の対戦カードを保存可能</div>
+            <div class="cb-my-slot-btns">
+              <button class="ac-btn mini gold-outline" data-act="save">💾 現在の編成を保存</button>
+            </div>
+          `;
+          card.querySelector('[data-act="save"]').addEventListener('click', () => this.saveCustomMyPreset(i));
+        }
+        box.appendChild(card);
+      }
+    }
+
     openCustomBattleModal() {
       const tSel = document.getElementById('cb-terrain');
       if (tSel && tSel.options.length === 0) {
@@ -2280,6 +2697,7 @@
       } else {
         this.renderCustomBattleModal();
       }
+      this.renderCustomMyPresets();
       document.getElementById('modal-custom-battle').classList.remove('hidden');
     }
 
@@ -2363,11 +2781,40 @@
       });
       entries.sort((a, b) => (b.power || 0) - (a.power || 0));
 
+      // Render Custom Battle Tactical Role Filter Bar
+      const cbRoleBar = document.getElementById('cb-role-filters');
+      if (cbRoleBar) {
+        const roleOpts = [
+          { key: 'all', label: '全ロール' },
+          { key: 'assault', label: '⚔ 強襲' },
+          { key: 'support', label: '◎ 支援' },
+          { key: 'versatile', label: '◈ 万能' },
+          { key: 'defense', label: '🛡 防衛' }
+        ];
+        cbRoleBar.innerHTML = '';
+        roleOpts.forEach((ro) => {
+          const btn = document.createElement('button');
+          btn.className = `ac-btn mini role-filter-btn role-tab-${ro.key} ${(cb.role || 'all') === ro.key ? 'active' : ''}`;
+          btn.textContent = ro.label;
+          btn.addEventListener('click', () => {
+            cb.role = ro.key;
+            ACGame.audio.click();
+            this.renderCustomBattleModal();
+          });
+          cbRoleBar.appendChild(btn);
+        });
+      }
+
       const filtered = entries.filter((u) => {
         const ct = ACGame.getUnitChassisType ? ACGame.getUnitChassisType(u) : 'special';
-        if (cb.cat === 'ac') return ct === 'ac';
-        if (cb.cat === 'boss') return !!(u.isBoss || u.isFinalBoss || ct === 'special');
-        if (cb.cat === 'mt') return ct === 'mt';
+        let catOk = true;
+        if (cb.cat === 'ac') catOk = ct === 'ac';
+        else if (cb.cat === 'boss') catOk = !!(u.isBoss || u.isFinalBoss || ct === 'special');
+        else if (cb.cat === 'mt') catOk = ct === 'mt';
+        if (!catOk) return false;
+        if (cb.role && cb.role !== 'all' && ACGame.getUnitTacticalClass) {
+          return ACGame.getUnitTacticalClass(u).key === cb.role;
+        }
         return true;
       });
 
@@ -2416,6 +2863,7 @@
       const hardMode = !!document.getElementById('cb-hard').checked;
       const orcUnlocked = !!document.getElementById('cb-orc').checked;
       const startStorm = !!document.getElementById('cb-storm').checked;
+      const aiWatch = !!(document.getElementById('cb-ai-watch') && document.getElementById('cb-ai-watch').checked);
       const tLabel = (ACGame.TERRAIN_LABELS && ACGame.TERRAIN_LABELS[terrain]) || terrain;
 
       const allies = cb.allies.map((tid, i) => {
@@ -2443,11 +2891,12 @@
 
       this.pendingMission = {
         mode: 'custom',
-        title: `カスタム演習：${tLabel}`,
+        title: `${aiWatch ? '🤖AI観戦：' : 'カスタム演習：'}${tLabel}`,
         terrain,
         enemies: cb.enemies.slice(),
         supportFaction,
-        hardMode
+        hardMode,
+        aiWatch
       };
 
       const fDef = ACGame.PLAYABLE_FACTIONS.find((x) => x.id === supportFaction) || ACGame.PLAYABLE_FACTIONS[0];
@@ -2471,6 +2920,7 @@
         hardMode,
         startStorm,
         orcUnlocked,
+        aiWatch,
         playerFaction: supportFaction,
         gimmickNotice: bossTpl ? bossTpl.gimmickHint : null,
         operatorAtkMult: 1.0,
@@ -3918,9 +4368,21 @@
         `ここに配備した守備隊は、敵の襲撃時に<strong>拠点防衛ボーナス(+25%)</strong>を得て自動迎撃または手動防衛戦へ即座に参戦します。<br><span class="cyan">🛡 防衛特化ユニット</span>は駐留戦力がさらに<strong>1.55〜1.80倍</strong>になり、手動防衛戦でも開幕PA+200＆防御+10を獲得します！`;
 
       const assigned = this.getNodeGarrison(node.id);
-      const available = this.state.roster.filter(
-        (u) => !u.destroyed && !u.isMerc && !u.garrisonNodeId
-      );
+      const available = this.state.roster
+        .filter((u) => !u.destroyed && !u.isMerc && !u.garrisonNodeId)
+        .sort((a, b) => {
+          const spDiff = (b.garrisonSpecialist ? 1 : 0) - (a.garrisonSpecialist ? 1 : 0);
+          if (spDiff !== 0) return spDiff;
+          return this.getUnitGarrisonPower(b) - this.getUnitGarrisonPower(a);
+        });
+
+      const btnClear = document.getElementById('btn-garrison-clear');
+      if (btnClear) btnClear.disabled = assigned.length === 0;
+      const btnAuto = document.getElementById('btn-garrison-auto');
+      if (btnAuto) {
+        const autoCandidates = available.filter((u) => u.garrisonSpecialist || !u.isAce);
+        btnAuto.disabled = assigned.length >= 6 || autoCandidates.length === 0;
+      }
 
       const assEl = document.getElementById('garrison-assigned-list');
       assEl.innerHTML = '';
@@ -3992,6 +4454,46 @@
       const gPower = assigned.reduce((sum, u) => sum + Math.round(this.getUnitGarrisonPower(u) * (u.currentAp / u.ap)), 0);
       document.getElementById('garrison-power-summary').textContent =
         `駐留守備隊: ${assigned.length} / 6機（防衛補正+${Math.round((gMult - 1) * 100)}%込み推定戦力: ${Math.round(gPower * gMult)}）`;
+    }
+
+    autoAssignGarrison() {
+      const node = this.state && this.state.nodes.find((n) => n.id === this.garrisonEditNodeId);
+      if (!node) return;
+      const assigned = this.getNodeGarrison(node.id);
+      let slotsLeft = Math.max(0, 6 - assigned.length);
+      if (slotsLeft === 0) {
+        ACGame.audio.alert();
+        return;
+      }
+      // Prioritize Garrison Specialists first, then non-Ace mass-production units (keeps named Aces free for assault!)
+      const candidates = this.state.roster
+        .filter((u) => !u.destroyed && !u.isMerc && !u.garrisonNodeId && (u.garrisonSpecialist || !u.isAce))
+        .sort((a, b) => {
+          const spDiff = (b.garrisonSpecialist ? 1 : 0) - (a.garrisonSpecialist ? 1 : 0);
+          if (spDiff !== 0) return spDiff;
+          return this.getUnitGarrisonPower(b) - this.getUnitGarrisonPower(a);
+        });
+      if (candidates.length === 0) {
+        ACGame.audio.alert();
+        return;
+      }
+      candidates.slice(0, slotsLeft).forEach((u) => {
+        u.garrisonNodeId = node.id;
+      });
+      ACGame.audio.confirm();
+      this.renderGarrisonModal();
+    }
+
+    clearNodeGarrison() {
+      const node = this.state && this.state.nodes.find((n) => n.id === this.garrisonEditNodeId);
+      if (!node) return;
+      const assigned = this.getNodeGarrison(node.id);
+      if (assigned.length === 0) return;
+      assigned.forEach((u) => {
+        u.garrisonNodeId = null;
+      });
+      ACGame.audio.click();
+      this.renderGarrisonModal();
     }
 
     resolveRaidByGarrison(manualTrigger) {
@@ -5172,14 +5674,25 @@
       const enemies = c.units.filter((u) => u.side === 'enemy' && u.alive);
 
       const phaseBadge = document.getElementById('combat-phase-badge');
-      phaseBadge.textContent = c.phase === 'player' ? 'PLAYER PHASE' : 'ENEMY PHASE';
-      phaseBadge.className = `badge ${c.phase === 'player' ? 'cyan' : 'coral'}`;
+      if (c.aiWatch) {
+        phaseBadge.textContent = c.phase === 'player' ? 'AI WATCH // ALLY CPU' : 'AI WATCH // ENEMY CPU';
+        phaseBadge.className = `badge ${c.phase === 'player' ? 'gold' : 'coral'}`;
+      } else {
+        phaseBadge.textContent = c.phase === 'player' ? 'PLAYER PHASE' : 'ENEMY PHASE';
+        phaseBadge.className = `badge ${c.phase === 'player' ? 'cyan' : 'coral'}`;
+      }
+
+      const threatBtn = document.getElementById('btn-combat-threat');
+      if (threatBtn) {
+        threatBtn.classList.toggle('threat-on', !!c.showThreatRange);
+        threatBtn.textContent = c.showThreatRange ? '⚠ 危険範囲: ON [T]' : '⚠ 危険範囲 [T]';
+      }
 
       document.getElementById('combat-turn').textContent = c.turn;
       document.getElementById('combat-ally-count').textContent = aliveAllies.length;
       document.getElementById('combat-enemy-count').textContent = enemies.length;
       document.getElementById('combat-expense').textContent = `${c.ammoExpense.toLocaleString()} COAM`;
-      document.getElementById('btn-end-turn').disabled = c.phase !== 'player' || c.busy;
+      document.getElementById('btn-end-turn').disabled = c.phase !== 'player' || c.busy || c.aiWatch;
 
       const sel = c.getSelectedUnit();
       const selLabel = document.getElementById('selected-unit-label');
@@ -5204,7 +5717,7 @@
       }
 
       // Command Buttons State
-      const isPlayer = c.phase === 'player' && !c.busy && sel && sel.side === 'ally';
+      const isPlayer = c.phase === 'player' && !c.busy && !c.aiWatch && sel && sel.side === 'ally';
       const setBtn = (id, enabled, active) => {
         const el = document.getElementById(id);
         el.disabled = !enabled;
@@ -5228,7 +5741,7 @@
       const nextBtn = document.getElementById('btn-next-unit');
       if (nextBtn) {
         const readyCnt = aliveAllies.filter((u) => !u.acted && !u.staggered).length;
-        nextBtn.disabled = c.phase !== 'player' || c.busy || readyCnt === 0;
+        nextBtn.disabled = c.phase !== 'player' || c.busy || c.aiWatch || readyCnt === 0;
         nextBtn.innerHTML = readyCnt > 0
           ? `⏭ 次機体 (${readyCnt}) <span class="kbd-hint">[Tab]</span>`
           : '✓ 全機行動済';
@@ -5236,12 +5749,12 @@
 
       // Support Skills
       const paBtn = document.getElementById('btn-skill-pa');
-      paBtn.disabled = c.phase !== 'player' || c.busy || c.paCooldown > 0;
+      paBtn.disabled = c.phase !== 'player' || c.busy || c.aiWatch || c.paCooldown > 0;
       document.getElementById('cd-pa').textContent = c.paCooldown > 0 ? `CD ${c.paCooldown}T` : 'READY';
 
       const orcBtn = document.getElementById('btn-skill-orc');
       const orcUsable = c.orcUnlocked && c.isIceWormBattle;
-      orcBtn.disabled = c.phase !== 'player' || c.busy || !orcUsable || c.orcCooldown > 0;
+      orcBtn.disabled = c.phase !== 'player' || c.busy || c.aiWatch || !orcUsable || c.orcCooldown > 0;
       orcBtn.classList.toggle('active', c.actionMode === 'orc');
       document.getElementById('cd-orc').textContent = !c.isIceWormBattle
         ? 'アイスワーム戦限定'
@@ -5317,34 +5830,40 @@
           else if (score >= 48) missionRank = 'B';
           else if (score >= 30) missionRank = 'C';
           else missionRank = 'D';
-          this.unlockAchievement('custom_commander');
-          if (summary.nineballSlain) this.unlockAchievement('nine_breaker');
-          if (summary.seraphSlain) this.unlockAchievement('irregular');
+          if (!summary.aiWatch) {
+            this.unlockAchievement('custom_commander');
+            if (summary.nineballSlain) this.unlockAchievement('nine_breaker');
+            if (summary.seraphSlain) this.unlockAchievement('irregular');
+          }
         }
         const titleEl = document.getElementById('result-title');
         titleEl.textContent =
-          summary.outcome === 'victory' ? 'SIMULATION CLEARED'
+          summary.outcome === 'victory' ? (summary.aiWatch ? 'AI WATCH // ALLY VICTORY' : 'SIMULATION CLEARED')
             : summary.outcome === 'retreat' ? 'SIMULATION ABORTED'
-              : 'SIMULATION FAILED';
+              : (summary.aiWatch ? 'AI WATCH // ENEMY VICTORY' : 'SIMULATION FAILED');
         titleEl.className = `result-title ${summary.outcome === 'victory' ? 'gold' : 'coral'}`;
         const rankHtml = missionRank
-          ? `<div class="rank-stamp-row"><div><div class="sub-title" style="margin-bottom:2px;">ALLMIND SIMULATOR EVALUATION</div><div class="unit-sub">カスタム演習 総合評価</div></div><div class="rank-stamp rank-${missionRank}">RANK ${missionRank}</div></div>`
+          ? `<div class="rank-stamp-row"><div><div class="sub-title" style="margin-bottom:2px;">ALLMIND SIMULATOR EVALUATION</div><div class="unit-sub">${summary.aiWatch ? 'AI観戦モード 総合評価（参考値）' : 'カスタム演習 総合評価'}</div></div><div class="rank-stamp rank-${missionRank}">RANK ${missionRank}</div></div>`
           : '';
-        const nineHtml =
-          (summary.outcome === 'victory' && summary.nineballSlain
+        const nineHtml = !summary.aiWatch
+          ? (summary.outcome === 'victory' && summary.nineballSlain
             ? '<div class="gold" style="margin-top:6px;font-weight:700;">★ 伝説の赤いAC「ナインボール」撃破！ 実績【ナインブレイカー】達成！</div>'
             : '') +
           (summary.outcome === 'victory' && summary.seraphSlain
             ? '<div class="coral" style="margin-top:6px;font-weight:700;">★ 最終修正プログラム「ナインボール＝セラフ」撃破！ 実績【イレギュラー】達成！</div>'
-            : '');
+            : '')
+          : '';
+        const mvpHtml = this.renderBattleMvpHtml(summary.allies);
         document.getElementById('result-details').innerHTML = `
           ${rankHtml}
           <div>演習: <strong>${m.title}</strong>${m.hardMode ? ' <span class="coral">[HARD]</span>' : ''}</div>
           <div>経過ターン: <strong class="gold">${summary.turns}ターン</strong> / 敵撃破: <strong class="cyan">${summary.enemiesDestroyed}/${summary.enemiesTotal}</strong></div>
           ${nineHtml}
           ${lostNames.length > 0 ? `<div class="coral" style="margin-top:6px;">味方大破: ${lostNames.join('、')}</div>` : '<div class="green" style="margin-top:6px;">味方大破なし！</div>'}
-          <div class="muted-note" style="margin-top:8px;">※カスタム演習の結果はキャンペーンのセーブデータには影響しません。</div>
+          ${mvpHtml}
+          <div class="muted-note" style="margin-top:8px;">※カスタム演習の結果はキャンペーンのセーブデータには影響しません。${summary.aiWatch ? '（AI観戦モードは実績解除対象外です）' : ''}</div>
         `;
+        this.hydrateResultMvpIcons(summary.allies);
         document.getElementById('btn-result-ok').textContent = '演習室へ戻る';
         document.getElementById('modal-result').classList.remove('hidden');
         return;
@@ -5541,6 +6060,7 @@
           </div>`
         : '';
 
+      const mvpHtml = this.renderBattleMvpHtml(summary.allies);
       document.getElementById('result-details').innerHTML = `
         ${rankHtml}
         <div>作戦: <strong>${m.title}</strong>（${summary.turns}ターン / 敵撃破 ${summary.enemiesDestroyed}/${summary.enemiesTotal}）</div>
@@ -5552,13 +6072,60 @@
           <div class="balance-row"><span>機体損傷修理費</span><span class="coral">-${repairCost.toLocaleString()} COAM</span></div>
           <div class="balance-row total"><span>純収支 (NET BALANCE)</span><span class="${netProfit >= 0 ? 'cyan' : 'coral'}">${netProfit >= 0 ? '+' : ''}${netProfit.toLocaleString()} COAM</span></div>
         </div>
+        ${mvpHtml}
         ${promoNotes.length > 0 ? `<div class="gold" style="margin-top:6px;">★ 熟練昇格: ${promoNotes.join(' / ')}</div>` : ''}
         ${unlockMsg ? `<div class="cyan" style="margin-top:8px;">★ 新領域解放: ${unlockMsg}</div>` : ''}
         ${expiredMercs.length > 0 ? `<div class="muted-note" style="margin-top:6px;">契約満了(1作戦限定解散): ${expiredMercs.join('、')}</div>` : ''}
         ${lostNames.length > 0 ? `<div class="coral">大破・損耗: ${lostNames.join('、')}</div>` : '<div class="green">味方大破なし</div>'}
       `;
+      this.hydrateResultMvpIcons(summary.allies);
 
       document.getElementById('modal-result').classList.remove('hidden');
+    }
+
+    renderBattleMvpHtml(allies) {
+      if (!Array.isArray(allies) || allies.length === 0) return '';
+      const scored = allies.map((a, idx) => {
+        const score = (a.kills || 0) * 500 + (a.damageDealt || 0) + Math.round((a.healingDone || 0) * 1.4) + (a.staggersCaused || 0) * 220;
+        return Object.assign({ _idx: idx, _score: score }, a);
+      });
+      scored.sort((a, b) => b._score - a._score);
+      const topScore = scored[0]._score;
+      const rowsHtml = scored.map((a, rank) => {
+        const isMvp = rank === 0 && topScore > 0;
+        const stBadge = !a.alive
+          ? '<span class="coral">大破</span>'
+          : a.escaped
+            ? '<span class="warn">離脱</span>'
+            : '<span class="green">生存</span>';
+        const dmgStr = `与ダメ:<strong class="gold">${(a.damageDealt || 0).toLocaleString()}</strong>`;
+        const healStr = (a.healingDone || 0) > 0 ? ` 回復:<strong class="green">${(a.healingDone || 0).toLocaleString()}</strong>` : '';
+        const killStr = ` 撃破:<strong class="cyan">${a.kills || 0}</strong>`;
+        return `
+          <div class="result-mvp-row ${isMvp ? 'is-mvp' : ''} ${!a.alive ? 'is-lost' : ''}">
+            <canvas class="result-mvp-icon" data-mvp-idx="${a._idx}" width="24" height="24"></canvas>
+            <div class="result-mvp-name">${isMvp ? '<span class="badge gold">👑 MVP</span> ' : ''}${a.name}</div>
+            <div class="result-mvp-stats">${dmgStr}${healStr}${killStr} ${stBadge}</div>
+          </div>
+        `;
+      }).join('');
+      return `
+        <div class="result-mvp-section">
+          <div class="sub-title" style="margin:0;">出撃部隊 戦績サマリー [UNIT PERFORMANCE &amp; MVP]</div>
+          <div class="result-mvp-list">${rowsHtml}</div>
+        </div>
+      `;
+    }
+
+    hydrateResultMvpIcons(allies) {
+      if (!Array.isArray(allies)) return;
+      document.querySelectorAll('#result-details canvas[data-mvp-idx]').forEach((cvs) => {
+        const idx = Number(cvs.dataset.mvpIdx);
+        const a = allies[idx];
+        if (a && a.sprite) {
+          ACGame.sprites.renderUnitIcon(cvs, a.sprite, a.factionPal || 'arquebus');
+        }
+      });
     }
 
     unlockNextLandmarks(conqueredId) {
@@ -5998,6 +6565,7 @@
             <div class="bar-track"><div class="bar-fill ${pct < 40 ? 'coral' : ''}" style="width:${pct}%"></div></div>
             <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:5px;align-items:center;">
               ${modBtnHtml}
+              ${gNode ? `<button class="ac-btn mini cyan-outline" data-act="jump-garrison" title="${gNode.name} をマップで選択してフォーカス">📍 ${gNode.name.slice(0, 6)}へ</button><button class="ac-btn mini danger" data-act="unassign-garrison" title="駐留を解除して遊撃部隊へ戻します">駐留解除</button>` : ''}
               ${u.isMerc && !u.destroyed ? `<button class="ac-btn mini ${u.expendable ? 'danger' : ''}" data-act="bait">${u.expendable ? '囮指定中' : '使い捨て囮'}</button>` : ''}
               ${u.destroyed ? `<button class="ac-btn mini gold-outline" data-act="repair">修復(${repCost.toLocaleString()})</button>` : ''}
               ${!u.destroyed && u.currentAp < u.ap ? `<button class="ac-btn mini" data-act="repair">修理(${repCost.toLocaleString()})</button>` : ''}
@@ -6009,6 +6577,31 @@
         const asmBtn = card.querySelector('[data-act="assemble"]');
         if (asmBtn) {
           asmBtn.addEventListener('click', () => this.openAssembleModal(u.rosterUid));
+        }
+        const jumpGarrBtn = card.querySelector('[data-act="jump-garrison"]');
+        if (jumpGarrBtn && gNode) {
+          jumpGarrBtn.addEventListener('click', () => {
+            s.selectedNodeId = gNode.id;
+            if (this.mapRenderer && this.mapRenderer.focusWorld) {
+              this.mapRenderer.focusWorld(gNode.x, gNode.y, Math.max(this.mapRenderer.zoom || 1, 1.55));
+            }
+            const grid = document.getElementById('strategy-grid');
+            if (grid && window.innerWidth <= 900) {
+              grid.dataset.mobileView = 'map';
+              document.querySelectorAll('.mobile-nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.mpanel === 'map'));
+            }
+            ACGame.audio.click();
+            this.renderStrategyUI();
+          });
+        }
+        const unGarrBtn = card.querySelector('[data-act="unassign-garrison"]');
+        if (unGarrBtn) {
+          unGarrBtn.addEventListener('click', () => {
+            u.garrisonNodeId = null;
+            ACGame.audio.click();
+            this.saveCampaign();
+            this.renderStrategyUI();
+          });
         }
         const baitBtn = card.querySelector('[data-act="bait"]');
         if (baitBtn) {

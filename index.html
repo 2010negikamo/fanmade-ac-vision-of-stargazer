@@ -10,7 +10,7 @@
   <meta property="og:description" content="AC6非公式ファンメイド二次創作ストラテジーゲーム（非営利・無料・PC/スマホ対応）。全6勢力・9×9戦術バトル・オリジナルシンセBGM搭載。制作：葱鴨　草餅 (@Negi_kamo1020)" />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary" />
-  <title>ARMORED CORE: VISION OF STARGAZER // ver.3.6.2</title>
+  <title>ARMORED CORE: VISION OF STARGAZER // ver.3.7.0</title>
   <link rel="icon" href="assets/icon_v5.ico" sizes="any" />
   <link rel="icon" type="image/png" href="assets/icon.png?v=5" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -30,7 +30,7 @@
     </div>
     <div class="title-hud">
       <div class="title-top-bar">
-        <span id="game-version-top">ALLMIND // TACTICAL SIMULATION — ver.3.6.2</span>
+        <span id="game-version-top">ALLMIND // TACTICAL SIMULATION — ver.3.7.0</span>
         <span class="title-live-pill"><span class="live-dot"></span> RUBICON III ORBITAL UPLINK : ACTIVE</span>
       </div>
 
@@ -79,11 +79,17 @@
               <span class="title-btn-main">PLAY</span>
               <span class="title-btn-sub">シミュレーション開始 — 勢力選択へ</span>
             </button>
-            <button id="btn-continue" class="ac-btn title-sec-btn" disabled>
-              <span class="btn-tag">02</span>
-              <span class="title-btn-main">RESUME COMMAND</span>
-              <span class="title-btn-sub">セーブデータから再開</span>
-            </button>
+            <div class="title-continue-row">
+              <button id="btn-continue" class="ac-btn title-sec-btn" disabled>
+                <span class="btn-tag">02</span>
+                <span class="title-btn-main">RESUME COMMAND</span>
+                <span class="title-btn-sub" id="btn-continue-sub">セーブデータから再開</span>
+              </button>
+              <button id="btn-title-slots" class="ac-btn gold-outline title-slots-btn" title="複数セーブスロット（オート1枠＋手動3枠）から再開・管理します">
+                <span class="title-slots-icon">💾</span>
+                <span class="title-slots-lbl">SLOTS</span>
+              </button>
+            </div>
             <button id="btn-custom-battle" class="ac-btn cyan-outline title-sec-btn">
               <span class="btn-tag">03</span>
               <span class="title-btn-main">FREE BATTLE</span>
@@ -143,7 +149,7 @@
       </div>
 
       <div class="title-footer">
-        <span id="game-version-footer">ARMORED CORE: VISION OF STARGAZER // ver.3.6.2 // 9×9 GRID STRATEGY</span>
+        <span id="game-version-footer">ARMORED CORE: VISION OF STARGAZER // ver.3.7.0 // 9×9 GRID STRATEGY</span>
         <span>UNOFFICIAL FAN-MADE STRATEGY // CREATED BY 葱鴨　草餅 (@Negi_kamo1020)</span>
       </div>
     </div>
@@ -422,6 +428,7 @@
         <span>推定補給費: <strong id="combat-expense" class="warn">0</strong></span>
       </div>
       <div class="combat-speed-controls">
+        <button id="btn-combat-threat" class="ac-btn mini" title="敵が次ターンに移動＋攻撃できる危険範囲を赤枠で表示します（ショートカット: T）">⚠ 危険範囲 [T]</button>
         <button id="btn-combat-fast" class="ac-btn mini" title="敵フェーズの移動・攻撃演出を高速化します">敵ターン: 通常</button>
         <button id="btn-combat-settings" class="ac-btn mini" title="音量・フルスクリーン設定">SETTINGS</button>
         <button id="btn-combat-tutorial" class="ac-btn mini cyan-outline" title="戦闘コマンド・地形ガイド">GUIDE</button>
@@ -467,6 +474,7 @@
           <span>[1-6] 行動</span>
           <span>[Z] 移動戻す</span>
           <span>[Tab] 次機体</span>
+          <span>[T] 敵危険範囲</span>
           <span>[E] ターン終了</span>
           <span>[Esc] 解除</span>
         </div>
@@ -565,11 +573,17 @@
         <div id="garrison-briefing" class="briefing-box"></div>
         <div class="deploy-columns">
           <div>
-            <div class="sub-title">この拠点の守備隊 (駐留中)</div>
+            <div class="sub-title-row">
+              <div class="sub-title" style="margin:0;">この拠点の守備隊 (駐留中)</div>
+              <button id="btn-garrison-clear" class="ac-btn mini danger" title="この拠点の守備隊をすべて待機部隊へ戻します">全解除</button>
+            </div>
             <div id="garrison-assigned-list" class="card-list scrollable tall"></div>
           </div>
           <div>
-            <div class="sub-title">配備可能な予備・量産戦力</div>
+            <div class="sub-title-row">
+              <div class="sub-title" style="margin:0;">配備可能な予備・量産戦力</div>
+              <button id="btn-garrison-auto" class="ac-btn mini cyan-outline" title="防衛特化機・量産機を優先して最大6機まで自動配備します（エース機は温存）">🛡 防衛特化を自動配備</button>
+            </div>
             <div id="garrison-available-list" class="card-list scrollable tall"></div>
           </div>
         </div>
@@ -634,16 +648,39 @@
 
   <!-- ========== BATTLE RESULT MODAL ========== -->
   <div id="modal-result" class="modal-backdrop hidden">
-    <div class="ac-modal">
+    <div class="ac-modal result-modal">
       <div class="modal-header">
         <span id="result-header">MISSION DEBRIEFING &amp; BALANCE SHEET</span>
       </div>
-      <div class="modal-body">
+      <div class="modal-body scrollable">
         <h3 id="result-title" class="result-title">MISSION ACCOMPLISHED</h3>
         <div id="result-details" class="result-details"></div>
       </div>
       <div class="modal-footer">
         <button id="btn-result-ok" class="ac-btn primary">司令室へ帰還</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== MULTI-SLOT SAVE / LOAD MODAL ========== -->
+  <div id="modal-save-slots" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="save-slots-title">
+    <div class="ac-modal save-slots-modal">
+      <div class="modal-header">
+        <span id="save-slots-title">SAVE DATA MANAGEMENT // セーブスロット管理</span>
+        <button id="btn-close-save-slots" class="ac-btn mini">閉じる</button>
+      </div>
+      <div class="modal-body scrollable">
+        <div id="save-slots-lead" class="setting-desc" style="margin-bottom:10px;">
+          オートセーブ1枠＋手動スロット3枠を管理できます。別勢力の攻略データや高難度データを並行して保存可能です。
+        </div>
+        <div id="save-slots-quickbar" class="save-slots-quickbar hidden">
+          <button id="btn-quick-autosave" class="ac-btn mini cyan-outline">⚡ 今すぐオートセーブ（AUTO枠へ上書き）</button>
+          <span id="save-slots-feedback" class="muted-note" style="margin:0;"></span>
+        </div>
+        <div id="save-slots-list" class="save-slots-list"></div>
+      </div>
+      <div class="modal-footer">
+        <span class="muted-note">※別端末への移行は「SETTINGS → セーブデータ共有」から行えます。</span>
       </div>
     </div>
   </div>
@@ -671,18 +708,18 @@
             <p>タイトルの <strong>PLAY</strong> からシミュレーションする勢力（<strong>アーキバス / ベイラム / ルビコン解放戦線 / 惑星封鎖機構 / オールマインド / RaD・オーバーシアー</strong>の全6勢力）を選び、戦役2年3月13日〜戦役3年3月13日の1年間でルビコン3の覇権・解放・完全封鎖・コーラルリリース・焼却完遂を目指します。また他勢力同士も自律的に領土を奪い合い、戦況がダイナミックに変化します！</p>
           </div>
           <div class="manual-section">
-            <h4>■ 戦域の段階的開示（全19拠点）</h4>
+            <h4>■ 戦域の段階的開示（全25拠点）</h4>
             <div class="guide-grid">
-              <div class="guide-item"><span class="badge cyan">STAGE 1</span><strong>ベリウス地方</strong><br>最初はベリウス地方のみ表示されます。周辺拠点を制圧し、<strong>グリッド086</strong>の攻略を目指しましょう。</div>
+              <div class="guide-item"><span class="badge cyan">STAGE 1</span><strong>ベリウス地方＋グリッド012</strong><br>最初はベリウス地方のみ表示されます。弱小勢力（ジャンカー・コヨーテスや灰燼ドーザー連合等）を含む周辺拠点を制圧し、<strong>グリッド086</strong>攻略を目指しましょう。</div>
               <div class="guide-item"><span class="badge gold">STAGE 2</span><strong>勢力別の海越え → 中央氷原</strong><br>カーゴランチャー（グリッド086制圧）以外にも勢力固有の海越え手段があります！<br>・<strong>封鎖機構 / RaD</strong>：開始時から開通済<br>・<strong>ベイラム</strong>：WPデルタで封鎖機構を殲滅し強行揚陸<br>・<strong>アーキバス</strong>：レイヴンへ大洋突破依頼<br>・<strong>解放戦線</strong>：RaDとの友好協定／WPデルタ制圧<br>・<strong>ALLMIND</strong>：衛星ハッキング＆無人輸送</div>
               <div class="guide-item"><span class="badge coral">STAGE 3</span><strong>軌道空間 → 真のラスボス戦</strong><br><strong>ウォッチポイント・アルファ</strong>制圧後、洋上都市ザイレムと<strong>上空・軌道空間（バスキュラープラント）</strong>が開示され最終決戦へ突入します。</div>
             </div>
           </div>
           <div class="manual-section">
-            <h4>■ 敗北条件・隠し分岐・図鑑＆セーブ共有</h4>
+            <h4>■ 敗北条件・隠し分岐・複数スロット＆セーブ共有</h4>
             <p>・<strong>本拠地（司令部 / 駐屯基地 / 「壁」 / ウォッチポイント・デルタ / BAWS第2工廠 / グリッド086）の陥落</strong>、<strong>本国評価（民衆支持 / システム承認度 / 計画進捗率 / 計画信頼度）が0</strong>、または<strong>戦役3年3月13日までに決着がつかない</strong>と敗北エンディングになります。<br>
             ・史実イベントの選択肢には結果が表示されません。あなたの決断の積み重ねによって、最終決戦の相手と全14種のエンディングが静かに分岐します。<br>
-            ・到達したエンディングはタイトルの <strong>05 GALLERY（図鑑＆機体ドット絵ギャラリー）</strong> に自動記録され、<strong>06 SETTINGS</strong> のセーブコード（<code>ACVOS1:...</code>）や <code>.txt</code> 書き出しでアプリ版⇔Web版・スマホ版へ丸ごと引き継げます。</p>
+            ・<strong>複数セーブスロット（オート1枠＋手動3枠）</strong>で別勢力・高難度データを並行管理可能！さらに到達エンディングや実績は <strong>06 GALLERY</strong> に記録され、<strong>07 SETTINGS</strong> のセーブコード（<code>ACVOS1:...</code>）や <code>.txt</code> 書き出しでアプリ版⇔Web版・スマホ版へ丸ごと引き継げます。</p>
           </div>
         </div>
 
@@ -698,17 +735,17 @@
               <div class="guide-row"><span class="guide-key">本国評価 / 民衆支持</span><span>0になると失脚・壊滅でゲームオーバー。作戦勝利や渉外担当で維持できます。</span></div>
               <div class="guide-row"><span class="guide-key warn">解放戦線警戒 / 企業包囲圧</span><span>高いほど敵からの拠点襲撃が起きやすくなります。強徴で急上昇し、宣撫工作員で下がります。</span></div>
               <div class="guide-row"><span class="guide-key">GUIDE / LORE / BGM / SFX / SETTINGS</span><span>操作ガイド / AC6世界観アーカイブ / BGM・効果音ON・OFF / 設定＆セーブ共有（コード・ファイル書き出し/読込）。</span></div>
-              <div class="guide-row"><span class="guide-key">SAVE / TITLE</span><span>現在の戦況を手動セーブ / タイトル画面へ戻る。</span></div>
+              <div class="guide-row"><span class="guide-key">SAVE / TITLE</span><span><strong>複数セーブスロット（オート1枠＋手動3枠）</strong>への保存・読込 / タイトル画面へ戻る。</span></div>
               <div class="guide-row"><span class="guide-key gold">SITREP バー</span><span>画面上部の速報欄。他陣営が「何をして、どんな結果になったか」がリアルタイムに流れます。</span></div>
             </div>
           </div>
           <div class="manual-section">
             <h4>■ 戦域マップの操作と下部アクションボタン</h4>
             <div class="guide-table">
-              <div class="guide-row"><span class="guide-key cyan">ホイール / 左ドラッグ（スマホは指操作）</span><span>地図の<strong>ズームイン・ズームアウト（1.0x〜3.0x）</strong>と<strong>自由移動（パン）</strong>ができます（スマホは1本指ドラッグ移動・2本指ピンチ拡縮）。右上の <code>＋ / － / 全体・視点</code> ボタンでも操作可能です。</span></div>
-              <div class="guide-row"><span class="guide-key">マップ記号</span><span>自軍拠点の右上 <span class="badge cyan">G2</span> は駐留守備隊の機数、左上 <span class="badge gold">★</span> はSランク制圧済み、敵本拠点の右上 <span class="badge coral">HQ</span> は本拠点増援あり、赤点滅の <strong class="coral">RAID!</strong> は敵襲撃中、黄点滅枠は侵攻可能な敵拠点を示します。</span></div>
-              <div class="guide-row"><span class="guide-key gold">▶ 作戦開始 [DEPLOY] / 🌊 海越え作戦</span><span>隣接する敵拠点へ9×9戦術バトルを仕掛けます。敵の<strong>本拠点</strong>は他の敵拠点が残っていると増援が押し寄せるため、周辺拠点を先に落として孤立させると有利！特定勢力の全拠点を制圧すると<strong>勢力壊滅</strong>となり以後の襲撃が止まります。また、勢力固有の<strong>「🌊 海越え作戦」</strong>でグリッド086以外の方法でも中央氷原へ進出できます。</span></div>
-              <div class="guide-row"><span class="guide-key cyan">🛡 守備隊配備 [GARRISON]</span><span>自軍支配拠点を選択時に出現。予備・量産機を最大6機まで駐留させ、敵の襲撃に備えます（駐留中は通常侵攻へ出撃不可）。<strong class="cyan">「防衛特化」ユニット</strong>（バンカー砲台・ミサイル砲台・各勢力専用防衛機）を配備すると<strong>駐留守備戦力1.55〜1.80倍＆手動防衛戦で開幕PA+200・防御+10</strong>の強力ボーナスを得られます。</span></div>
+              <div class="guide-row"><span class="guide-key cyan">ホイール / 左ドラッグ（スマホは指操作）</span><span>地図の<strong>ズームイン・ズームアウト（1.0x〜3.0x）</strong>と<strong>自由移動（パン）</strong>ができます（スマホは1本指ドラッグ移動・2本指ピンチ拡縮）。右上の <code>＋ / － / 全体・視点</code> ボタンや、無防備拠点を順番に巡回する <strong class="gold">🛡 無防備 (N)</strong> ジャンプボタンも活用してください。</span></div>
+              <div class="guide-row"><span class="guide-key">マップ記号</span><span>自軍拠点の右上 <span class="badge cyan">G2</span> は駐留守備隊の機数（守備0機は琥珀色の <span class="badge gold">G0</span> ）、左上 <span class="badge gold">★</span> はSランク制圧済み、敵本拠点の右上 <span class="badge coral">HQ</span> は本拠点増援あり、赤点滅の <strong class="coral">RAID!</strong> は敵襲撃中、黄点滅枠は侵攻可能な敵拠点を示します。</span></div>
+              <div class="guide-row"><span class="guide-key gold">▶ 作戦開始 [DEPLOY] / 🌊 海越え作戦</span><span>隣接する敵拠点へ9×9戦術バトルを仕掛けます。出撃モーダルでは<strong>「↺ 前回の編成」</strong>で直前メンバーをワンクリック復元可能。敵の<strong>本拠点</strong>は他の敵拠点が残っていると増援が押し寄せるため、周辺拠点を先に落として孤立させると有利！特定勢力の全拠点を制圧すると<strong>勢力壊滅</strong>となり以後の襲撃が止まります。また、勢力固有の<strong>「🌊 海越え作戦」</strong>でグリッド086以外の方法でも中央氷原へ進出できます。</span></div>
+              <div class="guide-row"><span class="guide-key cyan">🛡 守備隊配備 [GARRISON]</span><span>自軍支配拠点を選択時に出現。予備・量産機を最大6機まで駐留させ、敵の襲撃に備えます（駐留中は通常侵攻へ出撃不可）。<strong>「🛡 防衛特化を自動配備」</strong>で防衛特化機・量産機を自動配置でき、<strong class="cyan">「防衛特化」ユニット</strong>（バンカー砲台・ミサイル砲台・各勢力専用防衛機）を配備すると<strong>駐留守備戦力1.55〜1.80倍＆手動防衛戦で開幕PA+200・防御+10</strong>の強力ボーナスを得られます。</span></div>
               <div class="guide-row"><span class="guide-key coral">⚠ 緊急防衛出撃 / 🛡 自動迎撃</span><span>敵襲撃発生時に出現。期限内に手動防衛戦（現地守備隊＋主力共闘）で撃退するか、守備隊のみで自動迎撃させます。放置すると拠点が奪われます。</span></div>
             </div>
           </div>
@@ -724,7 +761,8 @@
               <div class="guide-row"><span class="guide-key cyan">右クリックで機体詳細表示</span><span>戦略画面の部隊リスト・生産・傭兵・出撃編成・守備隊、さらに9×9戦闘中の盤面ユニットや右リストを<strong>右クリック</strong>すると、見切れたフルネームや全ステータス・搭載パーツ・固有スキル詳細をいつでも確認できます。</span></div>
               <div class="guide-row"><span class="guide-key">修理 / 全機一括修理ボタン</span><span>損傷機体を即時全回復します。左パネル上部の<strong>「全機一括修理」</strong>で生存中の軽傷機をまとめて修理可能（高額な大破エース修復は誤爆防止のため個別操作）。量産機や傭兵は大破すると完全ロストします。</span></div>
               <div class="guide-row"><span class="guide-key warn">使い捨て囮ボタン</span><span>契約した傭兵のみ指定可能。戦闘中に敵の攻撃を最優先で引きつける「肉壁・囮」として運用できます。</span></div>
-              <div class="guide-row"><span class="guide-key cyan">🛡拠点名バッジ</span><span>その拠点に守備隊として駐留中であることを示します。</span></div>
+              <div class="guide-row"><span class="guide-key cyan">部隊絞り込みタブ ＆ 駐留クイック操作</span><span>左パネルの <code>すべて / 遊撃 / 駐留 / 要修理</code> タブで自軍機体を瞬時に抽出できます。駐留中機体のカードから<strong>「📍 拠点へ」</strong>で駐留拠点へ移動、<strong>「駐留解除」</strong>で1クリック解除も可能です。</span></div>
+              <div class="guide-row"><span class="guide-key gold">4戦術ロール区分 ＆ 戦場リペア機</span><span>全ユニットは <strong>⚔強襲 / ◎支援 / ◈万能 / 🛡防衛</strong> の4ロールで色分けされ、生産タブ・カスタム演習で絞り込み可能！さらに全勢力共通の<strong>戦場応急リペア機2種</strong>（<code>野戦応急リペアMT</code> / <code>重装リペア＆補給車両</code>）を生産すれば、戦闘中に味方のAP回復＆ACSスタッガー即解除・PA補強を行えます。</span></div>
             </div>
           </div>
           <div class="manual-section">
@@ -743,16 +781,16 @@
         <div id="tut-pane-combat" class="tut-pane">
           <div class="manual-section">
             <h4>■ 9×9グリッド戦術バトルの操作手順</h4>
-            <p>ターン制のコマンドバトルです。1ターン中に各味方機は<strong>「移動 1回」＋「攻撃 / スキル / 索敵 / 防御のうち 1回」</strong>を実行できます。右クリックでキャンセル／機体詳細表示。キーボード操作：<strong><code>1〜6</code></strong> コマンド選択、<strong><code>Tab</code></strong> 次の機体へ切替、<strong><code>Q</code></strong> 戦術支援、<strong><code>R</code></strong> オーバードレールキャノン、<strong><code>E</code></strong> ターン終了。右上の<strong>「敵ターン: 高速」</strong>で敵フェーズ演出を高速化できます。</p>
+            <p>ターン制のコマンドバトルです。1ターン中に各味方機は<strong>「移動 1回」＋「攻撃 / スキル / 索敵 / 防御のうち 1回」</strong>を実行できます。右クリックでキャンセル／機体詳細表示。キーボード完全対応：<strong><code>矢印 / WASD</code></strong> カーソル移動、<strong><code>Enter / Space</code></strong> 決定、<strong><code>1〜6</code></strong> コマンド選択、<strong><code>Z</code></strong> 移動やり直し、<strong><code>Tab</code></strong> 次の未行動機、<strong><code>T</code></strong> 敵危険範囲表示、<strong><code>Q / R</code></strong> 戦術支援、<strong><code>E</code></strong> ターン終了、<strong><code>Esc</code></strong> 解除。右上の<strong>「敵ターン: 高速」</strong>で敵フェーズを高速化できます。</p>
             <div class="guide-table">
-              <div class="guide-row"><span class="guide-key cyan">移動 [MOVE]</span><span>青枠の到達可能マスをクリックして移動します（障害物は通行不可、遮蔽・高台・氷は移動コスト2）。</span></div>
-              <div class="guide-row"><span class="guide-key coral">攻撃 [ATTACK]</span><span>赤枠の射程内かつ射線（LoS）が通る敵をクリックして攻撃。カーソルを合わせると<strong>敵の頭上と画面下に予測ダメージ・KILL!(撃破確定)・STUN!(スタッガー確定)</strong>が表示されます。</span></div>
-              <div class="guide-row"><span class="guide-key gold">固有スキル</span><span>機体ごとの強力な必殺技（曲射・装甲貫通・高ACS衝撃・再行動・シールド再生・スキャン等）。使用後はクールダウンが発生します。</span></div>
-              <div class="guide-row"><span class="guide-key cyan">索敵 [SCAN]</span><span>半径4マスのステルス機（ゴースト等）を完全に炙り出してロックオン状態にします。</span></div>
+              <div class="guide-row"><span class="guide-key cyan">移動 [MOVE] / ↶ 移動戻す [Z]</span><span>青枠の到達可能マスへ移動します。攻撃やスキル使用前であれば<strong>「↶ 移動戻す [Z]」</strong>で直前の移動を無償でやり直せます！</span></div>
+              <div class="guide-row"><span class="guide-key coral">攻撃 [ATTACK] ＆ 常時ダメージ予測</span><span>赤枠の射程内かつ射線（LoS）が通る敵へ攻撃。照準中はホバー不要で射程内の<strong>全敵頭上に予想ダメージ・KILL!・STUN!</strong>が常時ミニ表示されます。味方機の足元にも <code>●(未移動) / ⚔(攻撃可) / 済</code> バッジが表示されます。</span></div>
+              <div class="guide-row"><span class="guide-key gold">固有スキル（ミサイル遮蔽無視＆戦場リペア）</span><span>機体ごとの必殺技や支援スキル。<strong>ミサイル・ロケット系スキルは壁＆遮蔽防御（-30%）を完全無視</strong>して攻撃可能！また回復機の<strong>応急リペアスキル</strong>は味方AP回復＋スタッガー即解除を行えます（1作戦の使用回数制限あり）。</span></div>
+              <div class="guide-row"><span class="guide-key coral">⚠ 敵危険範囲 [T]</span><span>盤面上に<strong>敵が次ターンに移動＋攻撃できる全マスを赤枠で可視化</strong>します。リペア機を安全圏へ退避させたり、前衛の配置を決める際に非常に有効です。</span></div>
+              <div class="guide-row"><span class="guide-key cyan">索敵 [SCAN] / ⏭ 次機体 [Tab]</span><span>索敵は半径4マスのステルス機を炙り出します。<strong>「⏭ 次機体 [Tab]」</strong>でまだ行動可能な味方機へワンタップ切替できます。</span></div>
               <div class="guide-row"><span class="guide-key">防御待機</span><span>その場で行動を終え、次ターンまで被ダメージ-35%＆APを8%回復します。</span></div>
               <div class="guide-row"><span class="guide-key warn">撤退離脱</span><span>左端列（青い <code>COL A / EXTRACT</code> 列）にいる味方機を戦場から安全離脱させ、大破ロストを防ぎます。</span></div>
-              <div class="guide-row"><span class="guide-key gold">▶ ターン終了</span><span>敵フェーズ（ENEMY PHASE）へ移行します。なお、味方全機が行動完了すると自動で敵フェーズへ進みます。</span></div>
-              <div class="guide-row"><span class="guide-key coral">作戦中止(撤退)</span><span>生存中の全味方を撤退させて作戦を中断します（拠点制圧は失敗扱い）。</span></div>
+              <div class="guide-row"><span class="guide-key gold">▶ ターン終了 [E] / 作戦中止</span><span>敵フェーズへ移行（全味方行動完了で自動進行）。誤操作防止のため、未行動機が残るターン終了や作戦中止前には確認モーダルが表示されます（設定でON/OFF可）。戦闘終了時は<strong>機体別戦績＆👑MVP</strong>も表示されます！</span></div>
             </div>
           </div>
           <div class="manual-section">
@@ -768,7 +806,7 @@
               <div class="guide-row"><span class="guide-key coral">ボス必殺予告 (WARN マス)</span><span>偶数ターンにボスが強力な広域砲撃／掃射をチャージし、着弾予定マスが赤く点滅します。<strong>範囲外へ回避</strong>するか、敵フェーズ前にボスを<strong>スタッガー（ACS過負荷）／撃破すると発射を阻止</strong>できます！</span></div>
               <div class="guide-row"><span class="guide-key coral">コーラル嵐 (RED STORM)</span><span>コーラル・氷原系戦場の3ターン目に2ターン間発生。深紅の粒子が舞い、<strong>全機の攻撃力が+15%上昇</strong>する代わりに遠距離視界が低下します。</span></div>
               <div class="guide-row"><span class="guide-key warn">敵勢力雇用の独立傭兵 ＆ 第三勢力ブランチ乱入</span><span>他勢力も拠点防衛や襲撃部隊へ<strong>独立傭兵（ランクD〜S／ネームド）</strong>を雇用して投入してきます。さらに戦役中盤以降は伝説の独立傭兵集団<strong>「ブランチ（真のレイヴン・キング・シャルトルーズ）」</strong>が戦場へ突如乱入（または傭兵タブで3機一括特別契約）することがあります！撃破すれば高額報奨金＆実績対象になります。</span></div>
-              <div class="guide-row"><span class="guide-key warn">敵軍増援ドロップ</span><span>ボス戦の3ターン目に敵勢力が戦場東端から増援部隊を降下投入します。孤立しないよう陣形を意識しましょう。</span></div>
+              <div class="guide-row"><span class="guide-key warn">敵軍増援ドロップ ＆ 敵回復機 (+HEAL)</span><span>ボス戦の3ターン目に敵勢力が戦場東端から増援部隊を降下投入します。また通常戦（非ボス戦）では低確率で<strong>敵回復機（緑十字・頭上<code>+HEAL</code>表示）</strong>が出現し傷ついた敵を修理するため、見かけたら優先撃破がおすすめです。</span></div>
             </div>
           </div>
         </div>
@@ -778,19 +816,21 @@
           <div class="manual-section">
             <h4>■ 9×9戦場の地形・障害物効果</h4>
             <div class="guide-table">
-              <div class="guide-row"><span class="guide-key">構造壁 / 巨柱 (WALL)</span><span>通行不可＆<strong>通常射撃の射線（LoS）を完全遮断</strong>。敵ボスの砲火から身を隠したり、曲射スキルで壁越しに一方的に攻撃できます。</span></div>
-              <div class="guide-row"><span class="guide-key cyan">遮蔽物 / 廃墟 (COVER)</span><span>移動コスト2。乗っている間は<strong>被ダメージ-30%</strong>（曲射やパイルバンカーは遮蔽無視）。</span></div>
+              <div class="guide-row"><span class="guide-key">構造壁 / 巨柱 (WALL)</span><span>通行不可＆<strong>通常射撃の射線（LoS）を完全遮断</strong>。敵ボスの砲火から身を隠したり、ミサイル・曲射スキルで壁越しに一方的に攻撃できます。</span></div>
+              <div class="guide-row"><span class="guide-key cyan">遮蔽物 / 廃墟 (COVER)</span><span>移動コスト2。乗っている間は<strong>被ダメージ-30%</strong>（<strong>ミサイル系スキル</strong>・曲射・パイルバンカーは壁＆遮蔽防御を完全無視）。</span></div>
               <div class="guide-row"><span class="guide-key gold">高台 (HIGH GROUND)</span><span>移動コスト2。<strong>射程+1・攻撃力+15%・防御+10%</strong>の強力な要衝。</span></div>
               <div class="guide-row"><span class="guide-key">凍結面 / 浅水域</span><span>移動コスト2・わずかに被ダメ増。高機動機の足止めになりやすい地形です。</span></div>
               <div class="guide-row"><span class="guide-key coral">コーラル噴出孔</span><span>毎ターン開始時に85ダメージを受けますが、<strong>攻撃力+20%</strong>のハイリスク高火力マス。</span></div>
             </div>
           </div>
           <div class="manual-section">
-            <h4>■ 強敵・ボス攻略＆経営のコツ</h4>
-            <p>・<strong>ACSオーバーロード（スタッガー）</strong>：攻撃を当ててボスの黄色ゲージを溜め切ると行動不能＆<strong>被ダメージ1.85倍</strong>！そこに高火力スキルを叩き込みましょう。<br>
+            <h4>■ 強敵・ボス攻略＆経営・快適設定のコツ</h4>
+            <p>・<strong>前衛カバー＆射線遮断（<code>COVER!</code>）</strong>：敵は最も近い味方を優先攻撃し、目標との間に別の味方がいると手前の味方へ射線が遮断されます！傷ついた機体やリペア機を下げて重装機・盾機を前に置けば安全に庇えます。<br>
+            ・<strong>ACSオーバーロード（スタッガー）</strong>：攻撃を当ててボスの黄色ゲージを溜め切ると行動不能＆<strong>被ダメージ1.85倍</strong>！そこに高火力スキルを叩き込みましょう。<br>
             ・<strong>ジャガーノート</strong>：正面（敵は西側）からの攻撃を<strong>70%カット</strong>します。高速機で側面・背面へ回り込むかパイルバンカーで撃破してください。<br>
             ・<strong>ゴースト（ステルス）</strong>：近づくまで視認できません。シュナイダー軽量ACのハイパースキャンや「索敵」コマンドが特効です。<br>
-            ・<strong>赤字対策（AC6収支決算）</strong>：出撃すると弾薬・EN費と被弾修理費が引かれます。<strong>専属AC整備士</strong>で経費を削り、<strong>会計係・バイヤー</strong>と物資高騰時の売却で資金繰りを安定させましょう。</p>
+            ・<strong>赤字対策（AC6収支決算）</strong>：出撃すると弾薬・EN費と被弾修理費が引かれます。<strong>専属AC整備士</strong>で経費を削り、<strong>会計係・バイヤー</strong>と物資高騰時の売却で資金繰りを安定させましょう。<br>
+            ・<strong>アクセシビリティ＆カスタム演習</strong>：<strong>SETTINGS</strong>から視覚負荷軽減・色覚サポート（CUD配色＆マーク）・通信スタイル4種（弾幕/ゆっくり/固定字幕/OFF）・無音向け視覚アラート・全データリセットを利用できます。また<strong>FREE BATTLE</strong>では<strong>🤖 AI観戦モード（CPU vs CPU）</strong>や<strong>マイ編成保存</strong>も楽しめます。</p>
           </div>
         </div>
 
@@ -956,6 +996,9 @@
         <div class="sub-title">① 夢の対戦カード プリセット（ワンクリック編成）</div>
         <div id="cb-preset-bar" class="cb-presets"></div>
 
+        <div class="sub-title" style="margin-top:8px;">② マイ編成プリセット（最大3枠・ブラウザ保存）</div>
+        <div id="cb-my-presets" class="cb-my-presets"></div>
+
         <div class="cb-config-grid">
           <div class="cb-config-item">
             <label for="cb-terrain" class="sub-title" style="margin-bottom:3px;display:block;">戦場マップ（全14種）</label>
@@ -976,6 +1019,7 @@
             <label class="ngplus-toggle"><input type="checkbox" id="cb-hard" /> <span>敵強化(HARD)</span></label>
             <label class="ngplus-toggle"><input type="checkbox" id="cb-orc" checked /> <span>ORC可(ワーム時)</span></label>
             <label class="ngplus-toggle"><input type="checkbox" id="cb-storm" /> <span>コーラル嵐発生</span></label>
+            <label class="ngplus-toggle"><input type="checkbox" id="cb-ai-watch" /> <span class="cyan">🤖 AI観戦(CPU vs CPU)</span></label>
           </div>
         </div>
 
@@ -1010,6 +1054,7 @@
             <button class="ac-btn mini cb-cat-btn" data-cbcat="mt">MT・量産</button>
           </div>
         </div>
+        <div id="cb-role-filters" class="cb-role-filters" role="tablist" aria-label="戦術ロール絞り込み"></div>
         <div class="muted-note" style="margin-bottom:6px;">※下の機体をクリックで追加、<strong>右クリックで詳細スペック表示</strong>。キャンペーンのセーブデータには一切影響しません。</div>
         <div id="cb-catalog" class="cb-catalog-grid"></div>
       </div>
@@ -1294,7 +1339,7 @@
           <div class="sub-title">アップデート確認 [UPDATE CHECKER — GitHub Releases連携]</div>
           <div class="setting-row">
             <div class="setting-info">
-              <div class="setting-label">現在のバージョン：<span id="set-current-version" class="gold">ver.3.6.2</span></div>
+              <div class="setting-label">現在のバージョン：<span id="set-current-version" class="gold">ver.3.7.0</span></div>
               <div id="set-update-status" class="setting-desc">起動時にアプリ版は自動で最新版をチェックします（オフライン時はスキップ）。</div>
             </div>
             <div class="setting-control" style="gap:6px;flex-wrap:wrap;justify-content:flex-end;">
