@@ -18,7 +18,8 @@
   const GALLERY_KEY = 'ac_vos_gallery_v1';
   const ACH_KEY = 'ac_vos_ach_v1';
   const STARGAZER_HINT_KEY = 'ac_vos_stargazer_hint_v1';
-  const APP_VERSION = ACGame.VERSION || '3.8.9';
+  const UPDATE_SKIP_KEY = 'ac_vos_skip_update_ver_v1';
+  const APP_VERSION = ACGame.VERSION || '3.9.0';
   const UPDATE_RELEASES_URL = 'https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases';
   const UPDATE_GITHUB_API_URL = 'https://api.github.com/repos/2010negikamo/fanmade-ac-vision-of-stargazer/releases/latest';
   const UPDATE_VERSION_JSON_URL = 'https://2010negikamo.github.io/fanmade-ac-vision-of-stargazer/version.json';
@@ -442,7 +443,11 @@
         ACGame.audio.confirm();
         document.getElementById('modal-disclaimer').classList.add('hidden');
         ACGame.audio.playBgm('title');
-        setTimeout(() => this.tryShowStargazerHintModal(), 180);
+        setTimeout(() => {
+          if (!this.tryShowPendingUpdateModal()) {
+            this.tryShowStargazerHintModal();
+          }
+        }, 180);
       });
       document.getElementById('btn-open-disclaimer').addEventListener('click', () => {
         ACGame.audio.click();
@@ -832,11 +837,52 @@
       // Update Checker (GitHub Releases + GitHub Pages version.json)
       this.latestReleaseUrl = UPDATE_RELEASES_URL;
       this.updateCheckState = { status: 'idle', latestVersion: null, notes: '' };
+      this.pendingUpdatePopup = null;
+      const closeUpdateModal = () => {
+        ACGame.audio.click();
+        const um = document.getElementById('modal-update');
+        if (um) um.classList.add('hidden');
+        setTimeout(() => this.tryShowStargazerHintModal(), 150);
+      };
       const btnUpdDl = document.getElementById('btn-update-download');
       if (btnUpdDl) {
         btnUpdDl.addEventListener('click', () => {
           ACGame.audio.confirm();
           window.open(this.latestReleaseUrl || UPDATE_RELEASES_URL, '_blank', 'noopener,noreferrer');
+        });
+      }
+      const btnUpdModalDl = document.getElementById('btn-update-modal-download');
+      if (btnUpdModalDl) {
+        btnUpdModalDl.addEventListener('click', () => {
+          ACGame.audio.confirm();
+          window.open(this.latestReleaseUrl || UPDATE_RELEASES_URL, '_blank', 'noopener,noreferrer');
+        });
+      }
+      const btnUpdReload = document.getElementById('btn-update-reload');
+      if (btnUpdReload) {
+        btnUpdReload.addEventListener('click', () => {
+          ACGame.audio.confirm();
+          try {
+            const url = new URL(window.location.href);
+            url.searchParams.set('v', (this.updateCheckState && this.updateCheckState.latestVersion) || String(Date.now()));
+            window.location.replace(url.toString());
+          } catch (e) {
+            window.location.reload();
+          }
+        });
+      }
+      const btnUpdClose = document.getElementById('btn-close-update-modal');
+      if (btnUpdClose) btnUpdClose.addEventListener('click', closeUpdateModal);
+      const btnUpdLater = document.getElementById('btn-update-later');
+      if (btnUpdLater) btnUpdLater.addEventListener('click', closeUpdateModal);
+      const btnUpdSkip = document.getElementById('btn-update-skip-ver');
+      if (btnUpdSkip) {
+        btnUpdSkip.addEventListener('click', () => {
+          const lv = this.updateCheckState && this.updateCheckState.latestVersion;
+          if (lv) {
+            try { localStorage.setItem(UPDATE_SKIP_KEY, lv); } catch (e) {}
+          }
+          closeUpdateModal();
         });
       }
       const btnUpdDismiss = document.getElementById('btn-update-dismiss');
@@ -861,12 +907,7 @@
           window.open(this.latestReleaseUrl || UPDATE_RELEASES_URL, '_blank', 'noopener,noreferrer');
         });
       }
-      if (isLocalAppMode()) {
-        setTimeout(() => this.checkForUpdates(false), 600);
-      } else {
-        this.updateCheckState = { status: 'web', latestVersion: APP_VERSION, notes: '' };
-        this.renderUpdateStatus();
-      }
+      setTimeout(() => this.checkForUpdates(false), 500);
 
       // Clock Speed Controls
       document.querySelectorAll('.speed-btn').forEach((btn) => {
@@ -1242,7 +1283,7 @@
             this.combat.hideMercCutin();
             return;
           }
-          const closable = ['modal-unit-detail', 'modal-custom-battle', 'modal-save-slots', 'modal-settings', 'modal-gallery', 'modal-changelog', 'modal-assemble', 'modal-lore', 'modal-manual', 'modal-deploy', 'modal-garrison', 'modal-facility'];
+          const closable = ['modal-update', 'modal-unit-detail', 'modal-custom-battle', 'modal-save-slots', 'modal-settings', 'modal-gallery', 'modal-changelog', 'modal-assemble', 'modal-lore', 'modal-manual', 'modal-deploy', 'modal-garrison', 'modal-facility'];
           for (const id of closable) {
             const el = document.getElementById(id);
             if (el && !el.classList.contains('hidden')) {
@@ -1358,7 +1399,7 @@
 
     hideAllGameModals() {
       [
-        'modal-confirm', 'modal-unit-detail', 'modal-custom-battle', 'modal-save-slots', 'modal-deploy',
+        'modal-confirm', 'modal-update', 'modal-unit-detail', 'modal-custom-battle', 'modal-save-slots', 'modal-deploy',
         'modal-event', 'modal-result', 'modal-manual', 'modal-garrison', 'modal-facility',
         'modal-intro', 'modal-lore', 'modal-settings', 'modal-assemble', 'modal-gallery', 'modal-changelog'
       ].forEach((id) => {
@@ -1660,8 +1701,20 @@
         if (notesEl) {
           notesEl.textContent = best.notes ? `更新内容：${best.notes}` : 'GitHub Releases から最新のWindowsアプリ版をダウンロードできます。';
         }
-        if (banner && (isLocalAppMode() || manual)) {
+        if (banner) {
           banner.classList.remove('hidden');
+        }
+        let skippedVer = '';
+        try { skippedVer = localStorage.getItem(UPDATE_SKIP_KEY) || ''; } catch (e) {}
+        if (manual || skippedVer !== best.version) {
+          const disc = document.getElementById('modal-disclaimer');
+          const discOpen = disc && !disc.classList.contains('hidden');
+          const onTitle = document.getElementById('screen-title') && document.getElementById('screen-title').classList.contains('active');
+          if (discOpen && !manual) {
+            this.pendingUpdatePopup = best;
+          } else if (manual || onTitle) {
+            this.openUpdatePopupModal(best);
+          }
         }
         if (manual) ACGame.audio.confirm();
       } else {
@@ -1671,6 +1724,49 @@
         if (banner) banner.classList.add('hidden');
         if (manual) ACGame.audio.confirm();
       }
+    }
+
+    openUpdatePopupModal(info) {
+      if (!info || !info.version) return;
+      const modal = document.getElementById('modal-update');
+      if (!modal) return;
+      const curEl = document.getElementById('update-modal-cur-ver');
+      const newEl = document.getElementById('update-modal-new-ver');
+      const notesEl = document.getElementById('update-modal-notes');
+      const guideEl = document.getElementById('update-modal-guide');
+      const reloadBtn = document.getElementById('btn-update-reload');
+      const dlBtn = document.getElementById('btn-update-modal-download');
+      const isApp = isLocalAppMode();
+      if (curEl) curEl.textContent = `ver.${APP_VERSION}`;
+      if (newEl) newEl.textContent = `ver.${info.version}`;
+      if (notesEl) {
+        notesEl.innerHTML = '';
+        const head = document.createElement('strong');
+        head.className = 'gold';
+        head.textContent = info.notes ? '★ 主な更新内容' : '★ 最新版が公開されています';
+        notesEl.appendChild(head);
+        notesEl.appendChild(document.createElement('br'));
+        const bodyTxt = document.createElement('span');
+        bodyTxt.textContent = info.notes || '最新の改善・新機能・バグ修正が含まれています。';
+        notesEl.appendChild(bodyTxt);
+      }
+      if (guideEl) {
+        guideEl.textContent = isApp
+          ? 'GitHub Releases から最新の win.zip をダウンロードし、展開してご利用ください。（セーブデータは設定画面のセーブ移行コードで引き継げます）'
+          : 'ブラウザに旧版のキャッシュが残っています。「🔄 再読み込みで更新」を押すか、ページを再読み込みすると最新版が反映されます。';
+      }
+      if (reloadBtn) reloadBtn.classList.toggle('hidden', isApp);
+      if (dlBtn) dlBtn.textContent = isApp ? '▶ ダウンロードページを開く ↗' : 'GitHub Releases を見る ↗';
+      modal.classList.remove('hidden');
+      ACGame.audio.confirm();
+    }
+
+    tryShowPendingUpdateModal() {
+      if (!this.pendingUpdatePopup) return false;
+      const info = this.pendingUpdatePopup;
+      this.pendingUpdatePopup = null;
+      this.openUpdatePopupModal(info);
+      return true;
     }
 
     toggleFullscreen() {
@@ -1687,7 +1783,7 @@
     }
 
     isModalOpen() {
-      return ['modal-confirm', 'modal-unit-detail', 'modal-custom-battle', 'modal-save-slots', 'modal-deploy', 'modal-event', 'modal-result', 'modal-manual', 'modal-garrison', 'modal-facility', 'modal-intro', 'modal-lore', 'modal-settings', 'modal-disclaimer', 'modal-assemble', 'modal-gallery', 'modal-changelog'].some(
+      return ['modal-confirm', 'modal-update', 'modal-unit-detail', 'modal-custom-battle', 'modal-save-slots', 'modal-deploy', 'modal-event', 'modal-result', 'modal-manual', 'modal-garrison', 'modal-facility', 'modal-intro', 'modal-lore', 'modal-settings', 'modal-disclaimer', 'modal-assemble', 'modal-gallery', 'modal-changelog'].some(
         (id) => {
           const el = document.getElementById(id);
           return el && !el.classList.contains('hidden');
@@ -2861,7 +2957,7 @@
         this.updateTitleEndingProgress();
         this.refreshContinueButton();
         [
-          'modal-unit-detail', 'modal-custom-battle', 'modal-save-slots', 'modal-settings', 'modal-disclaimer', 'modal-deploy', 'modal-garrison', 'modal-facility',
+          'modal-update', 'modal-unit-detail', 'modal-custom-battle', 'modal-save-slots', 'modal-settings', 'modal-disclaimer', 'modal-deploy', 'modal-garrison', 'modal-facility',
           'modal-event', 'modal-result', 'modal-manual', 'modal-lore',
           'modal-intro', 'modal-assemble', 'modal-gallery', 'modal-changelog'
         ].forEach((mid) => {
