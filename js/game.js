@@ -19,7 +19,7 @@
   const ACH_KEY = 'ac_vos_ach_v1';
   const STARGAZER_HINT_KEY = 'ac_vos_stargazer_hint_v1';
   const UPDATE_SKIP_KEY = 'ac_vos_skip_update_ver_v1';
-  const APP_VERSION = ACGame.VERSION || '3.9.1';
+  const APP_VERSION = ACGame.VERSION || '3.9.2';
   const UPDATE_RELEASES_URL = 'https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases';
   const UPDATE_GITHUB_API_URL = 'https://api.github.com/repos/2010negikamo/fanmade-ac-vision-of-stargazer/releases/latest';
   const UPDATE_VERSION_JSON_URL = 'https://2010negikamo.github.io/fanmade-ac-vision-of-stargazer/version.json';
@@ -2823,7 +2823,9 @@
           addedNewNodes++;
           if (cloned.id === 'east_ice_tower') addedEastTower = true;
         } else {
-          // Merge any newly introduced neighbor connections without overwriting ownership/progress
+          // Sync latest non-overlapping coordinates & merge newly introduced neighbor links
+          cur.x = tplNode.x;
+          cur.y = tplNode.y;
           const nbSet = new Set(Array.isArray(cur.neighbors) ? cur.neighbors : []);
           (tplNode.neighbors || []).forEach((nb) => nbSet.add(nb));
           cur.neighbors = Array.from(nbSet);
@@ -6965,8 +6967,9 @@
         const skTxt = sel.skill
           ? `<div class="unit-skill-line">固有: ${sel.skill.name} ${sel.skillCd > 0 ? `(CD:${sel.skillCd}${usesTag})` : `(READY${usesTag})`}${isHealSk ? ' <span class="badge heal">✚応急処置</span>' : isCoverIgnore ? ' <span class="badge gold">壁・遮蔽無視</span>' : ''} — ${sel.skill.desc}</div>`
           : '';
+        const guestTag = sel.isGuestReinforcement ? ' <span class="badge cyan">★確定援軍</span>' : '';
         detailBox.innerHTML = `
-          <strong>${sel.name}</strong><br>
+          <strong>${sel.name}</strong>${guestTag}<br>
           AP: <span class="cyan">${sel.ap}/${sel.maxAp}</span>${sel.shield > 0 ? ` | PA: <span class="gold">${sel.shield}</span>` : ''} | 攻:${sel.atk} 防:${sel.def} 移:${sel.move} 射:${sel.range}
           ${skTxt}
         `;

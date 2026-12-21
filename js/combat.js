@@ -3038,7 +3038,7 @@
         .filter((u) => u.side === 'ally' && !u.defector)
         .map((u) => {
           const dmgTaken = u.maxAp - u.ap;
-          repairCost += Math.round(dmgTaken * 10);
+          if (!u.isGuestReinforcement) repairCost += Math.round(dmgTaken * 10);
           return {
             rosterUid: u.rosterUid,
             name: u.name,
@@ -3465,14 +3465,20 @@
         }
 
         // AP bar (+ Colorblind CUD high-contrast colors & shape markers!)
+        // Always keep ally units (including C4-621 / Guest Reinforcements / Irregulars) in distinct ally cyan!
         const cbMode = !!(ACGame.settings && ACGame.settings.colorblindMode);
+        const isSpecialAlly = u.side === 'ally' && (u.isGuestReinforcement || u.isIrregular);
         const bw = 28;
         const bx = Math.round(u.drawX - bw / 2);
         const by = Math.round(u.drawY - 16);
-        ctx.fillStyle = '#090c14';
+        ctx.fillStyle = isSpecialAlly ? '#f0c24b' : '#090c14';
         ctx.fillRect(bx - 1, by - 1, bw + 2, 4);
+        if (isSpecialAlly) {
+          ctx.fillStyle = '#090c14';
+          ctx.fillRect(bx, by, bw, 2);
+        }
         ctx.fillStyle = u.side === 'ally'
-          ? (cbMode ? '#42d4ff' : (u.isIrregular ? '#ff5c70' : '#48e5ff'))
+          ? (cbMode ? '#42d4ff' : '#48e5ff')
           : (cbMode ? '#ff9900' : '#ff475e');
         ctx.fillRect(bx, by, Math.max(1, Math.round((u.ap / u.maxAp) * bw)), 2);
 

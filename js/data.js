@@ -7,7 +7,7 @@
 (function () {
   const ACGame = (window.ACGame = window.ACGame || {});
 
-  ACGame.VERSION = '3.9.1';
+  ACGame.VERSION = '3.9.2';
 
   ACGame.FACTION_INFO = {
     arquebus: { name: 'アーキバス', color: '#48e5ff', accent: '#f0c24b' },
@@ -3317,7 +3317,7 @@
     },
     {
       id: 'belius_depot', name: '南岸鉱山補給デポ', en: 'SOUTH COAST MINING DEPOT',
-      x: 228, y: 336, iconType: 'dot', region: 'belius',
+      x: 228, y: 329, iconType: 'dot', region: 'belius',
       owner: 'rubicon_guild', unlocked: true, terrain: 'mine',
       incomeCoam: 15000, incomeSup: 18, coralGain: 2,
       neighbors: ['polluted_city', 'gallia_dam', 'dafeng_depot'],
@@ -3344,7 +3344,7 @@
     },
     {
       id: 'gallia_dam', name: 'ガリア多重ダム', en: 'GALLIA DAM',
-      x: 270, y: 302, iconType: 'dam', region: 'belius',
+      x: 268, y: 294, iconType: 'dam', region: 'belius',
       owner: 'rlf', unlocked: true, terrain: 'dam',
       incomeCoam: 24000, incomeSup: 20, coralGain: 6,
       neighbors: ['polluted_city', 'belius_depot', 'the_wall', 'geothermal_plant', 'balam_hq', 'dafeng_depot'],
@@ -3353,7 +3353,7 @@
     },
     {
       id: 'dafeng_depot', name: '大豊ベリウス補給廠', en: 'DAFENG BELIUS SUPPLY PLANT',
-      x: 294, y: 344, iconType: 'dot', region: 'belius',
+      x: 296, y: 329, iconType: 'dot', region: 'belius',
       owner: 'balam', unlocked: true, terrain: 'fuel',
       incomeCoam: 21000, incomeSup: 22, coralGain: 4,
       neighbors: ['balam_hq', 'gallia_dam', 'belius_depot'],
@@ -3362,7 +3362,7 @@
     },
     {
       id: 'geothermal_plant', name: 'ガリア地熱発電区', en: 'GALLIA GEOTHERMAL SECTOR',
-      x: 244, y: 256, iconType: 'diamond', region: 'belius',
+      x: 244, y: 250, iconType: 'diamond', region: 'belius',
       owner: 'rubicon_guild', unlocked: true, terrain: 'fuel',
       incomeCoam: 21000, incomeSup: 20, coralGain: 4,
       neighbors: ['the_wall', 'gallia_dam', 'balam_hq', 'wp_delta'],
@@ -3371,7 +3371,7 @@
     },
     {
       id: 'balam_hq', name: 'ベイラム前線駐屯基地', en: 'BALAM BELIUS GARRISON',
-      x: 318, y: 316, iconType: 'hq', region: 'belius',
+      x: 326, y: 304, iconType: 'hq', region: 'belius',
       owner: 'balam', unlocked: true, terrain: 'grid',
       incomeCoam: 21000, incomeSup: 18, coralGain: 5,
       neighbors: ['gallia_dam', 'dafeng_depot', 'the_wall', 'geothermal_plant'],
@@ -3418,7 +3418,7 @@
     // === CENTRAL ICE FIELD (North-East, reached via Cargo Launcher!) ===
     {
       id: 'bertram_port', name: 'バートラム旧宇宙港', en: 'BERTRAM SPACEPORT',
-      x: 376, y: 114, iconType: 'radar', region: 'ice',
+      x: 370, y: 114, iconType: 'radar', region: 'ice',
       owner: 'pca', unlocked: false, unlockHint: 'グリッド086制圧（カーゴランチャー大洋越え）で解放',
       terrain: 'ice', incomeCoam: 34000, incomeSup: 24, coralGain: 12,
       neighbors: ['grid086', 'arctic_radar', 'hjalmar_mine', 'engebret_tunnel', 'jorgen_fuel'],
@@ -3427,7 +3427,7 @@
     },
     {
       id: 'arctic_radar', name: '旧氷原レーダー基地', en: 'OLD ICE FIELD RADAR',
-      x: 354, y: 76, iconType: 'radar', region: 'ice',
+      x: 350, y: 74, iconType: 'radar', region: 'ice',
       owner: 'ice_mercs', unlocked: false, unlockHint: 'バートラム旧宇宙港の制圧で解放',
       terrain: 'ice', incomeCoam: 26000, incomeSup: 22, coralGain: 6,
       neighbors: ['bertram_port', 'hjalmar_mine'],
@@ -3445,7 +3445,7 @@
     },
     {
       id: 'engebret_tunnel', name: 'エンゲブレト坑道', en: 'ENGEBRET TUNNEL',
-      x: 418, y: 138, iconType: 'diamond', region: 'ice',
+      x: 418, y: 140, iconType: 'diamond', region: 'ice',
       owner: 'institute', unlocked: false, unlockHint: 'バートラム旧宇宙港の制圧で解放',
       terrain: 'underground', incomeCoam: 32000, incomeSup: 24, coralGain: 14,
       neighbors: ['bertram_port', 'hjalmar_mine', 'jorgen_fuel', 'grid012', 'wp_alpha'],
@@ -3454,7 +3454,7 @@
     },
     {
       id: 'jorgen_fuel', name: 'ヨルゲン燃料基地', en: 'JORGEN REFUELING BASE',
-      x: 428, y: 178, iconType: 'dot', region: 'ice',
+      x: 426, y: 184, iconType: 'dot', region: 'ice',
       owner: 'rlf', unlocked: false, unlockHint: 'バートラム旧宇宙港の制圧で解放',
       terrain: 'fuel', incomeCoam: 36000, incomeSup: 34, coralGain: 10,
       neighbors: ['bertram_port', 'engebret_tunnel', 'grid012', 'wp_alpha'],
@@ -3463,7 +3463,7 @@
     },
     {
       id: 'grid012', name: 'グリッド012', en: 'GRID 012 [COYOTES]',
-      x: 476, y: 140, iconType: 'grid', region: 'ice',
+      x: 478, y: 136, iconType: 'grid', region: 'ice',
       owner: 'coyotes', unlocked: false, unlockHint: 'エンゲブレト坑道またはヨルゲン燃料基地の制圧で解放',
       terrain: 'grid', incomeCoam: 35000, incomeSup: 30, coralGain: 10,
       neighbors: ['engebret_tunnel', 'jorgen_fuel', 'east_ice_tower', 'wp_alpha'],
@@ -3472,7 +3472,7 @@
     },
     {
       id: 'east_ice_tower', name: '東氷原・衛星管制塔', en: 'EAST ICE RELAY TOWER',
-      x: 472, y: 102, iconType: 'diamond', region: 'ice',
+      x: 468, y: 98, iconType: 'diamond', region: 'ice',
       owner: 'ice_mercs', unlocked: false, unlockHint: 'ヒアルマー採掘場またはグリッド012の制圧で解放',
       terrain: 'ice', incomeCoam: 40000, incomeSup: 28, coralGain: 12,
       neighbors: ['hjalmar_mine', 'grid012', 'wp_alpha'],
@@ -3481,7 +3481,7 @@
     },
     {
       id: 'wp_alpha', name: 'ウォッチポイント・アルファ', en: 'WATCHPOINT ALPHA [INSTITUTE CITY]',
-      x: 468, y: 168, iconType: 'alpha', region: 'ice',
+      x: 472, y: 176, iconType: 'alpha', region: 'ice',
       owner: 'institute', unlocked: false, unlockHint: '中央氷原の拠点を2ヶ所以上制圧で解放',
       terrain: 'coral_city', incomeCoam: 52000, incomeSup: 32, coralGain: 30,
       neighbors: ['engebret_tunnel', 'jorgen_fuel', 'grid012', 'east_ice_tower', 'xylem_city', 'loc_station31'],
@@ -3501,7 +3501,7 @@
     },
     {
       id: 'loc_station31', name: 'LOCステーション31', en: 'LOC STATION 31',
-      x: 586, y: 68, iconType: 'orbit', region: 'orbit',
+      x: 586, y: 72, iconType: 'orbit', region: 'orbit',
       owner: 'pca', unlocked: false, unlockHint: 'ウォッチポイント・アルファ制圧後に軌道解放',
       terrain: 'orbit', incomeCoam: 46000, incomeSup: 26, coralGain: 15,
       neighbors: ['wp_alpha', 'vascular_plant'],
@@ -3510,7 +3510,7 @@
     },
     {
       id: 'vascular_plant', name: 'バスキュラープラント', en: 'VASCULAR PLANT [FINAL]',
-      x: 540, y: 46, iconType: 'orbit', region: 'orbit',
+      x: 534, y: 62, iconType: 'orbit', region: 'orbit',
       owner: 'institute', unlocked: false, unlockHint: '「洋上都市ザイレム」または「LOCステーション31」制圧で解放',
       terrain: 'final_plant', incomeCoam: 0, incomeSup: 0, coralGain: 0,
       neighbors: ['xylem_city', 'loc_station31'],

@@ -240,7 +240,8 @@
       bCtx.beginPath();
       bCtx.moveTo(52, 326); bCtx.lineTo(112, 298); bCtx.lineTo(180, 318);
       bCtx.moveTo(64, 260); bCtx.lineTo(114, 232); bCtx.lineTo(180, 170);
-      bCtx.moveTo(114, 232); bCtx.lineTo(194, 246); bCtx.lineTo(270, 302); bCtx.lineTo(318, 316);
+      bCtx.moveTo(114, 232); bCtx.lineTo(194, 246); bCtx.lineTo(268, 294); bCtx.lineTo(326, 304);
+      bCtx.moveTo(228, 329); bCtx.lineTo(296, 329); bCtx.lineTo(326, 304);
       bCtx.stroke();
 
       // Polluted City Hatched Zone
@@ -704,8 +705,22 @@
           ctx.fillRect(node.x + b - 4, node.y + b, 5, 1);
           ctx.fillRect(node.x + b, node.y + b - 4, 1, 5);
         }
+      });
 
-        this.drawNodeLabel(ctx, node, isSelected, pf);
+      // 6b. Second Pass: Draw Node Labels ABOVE all symbols & badges (Selected/Hovered on top!)
+      const topLabels = [];
+      state.nodes.forEach((node) => {
+        if (!this.isNodeVisible(state, node)) return;
+        const isSelected = state.selectedNodeId === node.id;
+        const isHover = this.hoveredNodeId === node.id;
+        if (isSelected || isHover) {
+          topLabels.push({ node, isSelected, isHover });
+        } else {
+          this.drawNodeLabel(ctx, node, false, pf, false);
+        }
+      });
+      topLabels.forEach(({ node, isSelected, isHover }) => {
+        this.drawNodeLabel(ctx, node, isSelected, pf, isHover);
       });
 
       ctx.restore();
@@ -875,44 +890,51 @@
       ctx.restore();
     }
 
-    drawNodeLabel(ctx, node, isSelected, pf = 'arquebus') {
+    drawNodeLabel(ctx, node, isSelected, pf = 'arquebus', isHover = false) {
+      // Zero-overlap offsets verified against all 26 nodes, ATK/G/HQ/★/Facility badges & HUD plates
       const offsets = {
-        arq_hq: [22, 16],
-        balam_hq: [18, -11],
-        dafeng_depot: [10, 14],
-        bona_dea: [-4, 15],
-        scrap_yard_086: [-8, -10],
-        grid135: [-14, -10],
-        old_foundry: [4, -10],
-        polluted_city: [-14, 18],
-        belius_depot: [8, 13],
-        gallia_dam: [6, -11],
-        geothermal_plant: [24, 15],
-        grid086: [-10, 15],
-        the_wall: [16, 2],
-        baws_2: [0, -11],
-        wp_delta: [-16, 16],
-        xylem_city: [6, 20],
-        bertram_port: [-26, 15],
-        arctic_radar: [-24, -10],
-        hjalmar_mine: [14, -11],
-        engebret_tunnel: [26, -8],
-        jorgen_fuel: [-28, 14],
-        grid012: [24, 3],
-        east_ice_tower: [0, -11],
-        wp_alpha: [28, 18],
-        loc_station31: [-4, 15],
-        vascular_plant: [26, -8]
+        arq_hq: [28, 21],
+        grid135: [-10, 21],
+        old_foundry: [26, 21],
+        polluted_city: [-16, 21],
+        belius_depot: [0, 22],
+        bona_dea: [0, 21],
+        scrap_yard_086: [0, -22],
+        gallia_dam: [-2, -22],
+        dafeng_depot: [32, 22],
+        geothermal_plant: [26, -22],
+        balam_hq: [42, -22],
+        the_wall: [0, -22],
+        baws_2: [-8, -22],
+        wp_delta: [-14, 21],
+        grid086: [-8, 21],
+        xylem_city: [-4, 22],
+        bertram_port: [-24, 21],
+        arctic_radar: [-32, -22],
+        hjalmar_mine: [8, -22],
+        engebret_tunnel: [-38, 21],
+        jorgen_fuel: [-22, 21],
+        grid012: [52, 11],
+        east_ice_tower: [64, 13],
+        wp_alpha: [34, 21],
+        loc_station31: [-6, 21],
+        vascular_plant: [32, -22]
       };
-      const [ox, oy] = offsets[node.id] || [0, 14];
+      const [ox, oy] = offsets[node.id] || [0, 21];
       const text = node.name;
       ctx.font = 'bold 8.5px "BIZ UDPGothic", sans-serif';
       const tw = ctx.measureText(text).width;
       const tx = Math.max(8, Math.min(this.W - tw - 8, node.x + ox - tw / 2));
       const ty = Math.max(18, Math.min(this.H - 8, node.y + oy));
 
-      ctx.fillStyle = 'rgba(8, 13, 21, 0.84)';
+      ctx.fillStyle = isSelected ? 'rgba(18, 22, 34, 0.94)' : 'rgba(8, 13, 21, 0.88)';
       ctx.fillRect(tx - 2, ty - 8, tw + 4, 10);
+      if (isSelected || isHover) {
+        ctx.strokeStyle = isSelected ? 'rgba(240, 194, 75, 0.8)' : 'rgba(72, 229, 255, 0.65)';
+        ctx.lineWidth = 0.8;
+        ctx.strokeRect(tx - 2.5, ty - 8.5, tw + 5, 11);
+        ctx.lineWidth = 1;
+      }
       ctx.fillStyle = isSelected
         ? '#f0c24b'
         : !node.unlocked
