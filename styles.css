@@ -4436,6 +4436,51 @@ body.reduced-motion .bgm-toast {
   gap: 10px;
   flex-wrap: wrap;
 }
+.facility-node-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+  max-height: 112px;
+  overflow-y: auto;
+  padding: 4px;
+  background: rgba(7, 12, 22, 0.72);
+  border: 1px solid var(--border-subtle);
+}
+.facility-node-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  color: var(--text-ice);
+  background: rgba(16, 26, 44, 0.9);
+  border: 1px solid var(--border-subtle);
+  cursor: pointer;
+  transition: border-color 0.12s, background 0.12s;
+}
+.facility-node-chip:hover {
+  border-color: var(--cyan);
+}
+.facility-node-chip.active {
+  border-color: var(--gold);
+  background: rgba(240, 194, 75, 0.18);
+  color: #ffffff;
+  font-weight: 700;
+}
+.fac-chip-tag {
+  font-family: var(--font-en);
+  font-size: 10px;
+  padding: 1px 4px;
+  border: 1px solid rgba(148, 184, 214, 0.35);
+  color: var(--text-muted);
+}
+.map-controls {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: calc(100% - 16px);
+}
 .facility-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

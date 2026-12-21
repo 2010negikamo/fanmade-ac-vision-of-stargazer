@@ -1,5 +1,5 @@
 {
-  "version": "3.8.0",
+  "version": "3.8.1",
   "url": "https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases",
-  "notes": "戦略タブ未確認通知ドット、BGM曲名トースト（♪ NOW PLAYING）、全14種の戦場環境効果、占拠拠点の簡易施設建設（1拠点1枠・4種）を実装"
+  "notes": "拠点施設建設へのアクセスを大幅改善（マップ右上に常設『🏗 施設管理』ボタン、補給タブのショートカット、施設画面内の自軍拠点1クリック切替を追加＆ガイド更新）"
 }

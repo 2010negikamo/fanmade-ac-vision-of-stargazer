@@ -16,7 +16,7 @@
   const GALLERY_KEY = 'ac_vos_gallery_v1';
   const ACH_KEY = 'ac_vos_ach_v1';
   const STARGAZER_HINT_KEY = 'ac_vos_stargazer_hint_v1';
-  const APP_VERSION = ACGame.VERSION || '3.8.0';
+  const APP_VERSION = ACGame.VERSION || '3.8.1';
   const UPDATE_RELEASES_URL = 'https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases';
   const UPDATE_GITHUB_API_URL = 'https://api.github.com/repos/2010negikamo/fanmade-ac-vision-of-stargazer/releases/latest';
   const UPDATE_VERSION_JSON_URL = 'https://2010negikamo.github.io/fanmade-ac-vision-of-stargazer/version.json';
@@ -916,7 +916,11 @@
         this.saveCampaign();
       });
 
-      // Map Zoom / Reset / Undefended Jump Controls
+      // Map Zoom / Reset / Undefended Jump / Facility Manager Controls
+      const btnOpenFacs = document.getElementById('btn-open-facilities');
+      if (btnOpenFacs) btnOpenFacs.addEventListener('click', () => this.openFacilityManager());
+      const btnLogFacs = document.getElementById('btn-logistics-facilities');
+      if (btnLogFacs) btnLogFacs.addEventListener('click', () => this.openFacilityManager());
       document.getElementById('btn-jump-undefended').addEventListener('click', () => {
         this.jumpToNextUndefendedNode();
       });
@@ -4806,6 +4810,21 @@
       return buffs;
     }
 
+    openFacilityManager() {
+      if (!this.state) return;
+      const pf = this.state.playerFaction || 'arquebus';
+      const owned = (this.state.nodes || []).filter((n) => !n.isFinalNode && n.owner === pf);
+      if (owned.length === 0) {
+        ACGame.audio.alert();
+        return;
+      }
+      const curSel = owned.find((n) => n.id === this.state.selectedNodeId);
+      const firstEmpty = owned.find((n) => !this.getNodeFacility(n.id));
+      const target = curSel || firstEmpty || owned[0];
+      this.state.selectedNodeId = target.id;
+      this.openFacilityModal(target.id);
+    }
+
     openFacilityModal(nodeId) {
       if (!this.state) return;
       const pf = this.state.playerFaction || 'arquebus';
@@ -4825,8 +4844,34 @@
       const s = this.state;
       if (!s || !this.facilityNodeId) return;
       const pf = s.playerFaction || 'arquebus';
-      const node = (s.nodes || []).find((n) => n.id === this.facilityNodeId);
-      if (!node || node.owner !== pf) return;
+      const ownedNodes = (s.nodes || []).filter((n) => !n.isFinalNode && n.owner === pf);
+      let node = ownedNodes.find((n) => n.id === this.facilityNodeId);
+      if (!node && ownedNodes.length > 0) {
+        node = ownedNodes[0];
+        this.facilityNodeId = node.id;
+      }
+      if (!node) return;
+
+      // Render Owned Base Switcher Chips inside Facility Modal
+      const tabsEl = document.getElementById('facility-node-tabs');
+      if (tabsEl) {
+        tabsEl.innerHTML = '';
+        ownedNodes.forEach((n) => {
+          const nf = this.getNodeFacility(n.id);
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = `facility-node-chip ${n.id === node.id ? 'active' : ''} ${nf ? 'has-fac' : ''}`;
+          chip.innerHTML = `<span class="fac-chip-name">${n.name}</span><span class="fac-chip-tag" style="${nf ? `color:${nf.color};border-color:${nf.color};` : ''}">${nf ? `${nf.icon}${nf.code}` : '未設'}</span>`;
+          chip.addEventListener('click', () => {
+            this.facilityNodeId = n.id;
+            s.selectedNodeId = n.id;
+            ACGame.audio.click();
+            this.renderFacilityModal();
+            this.renderStrategyUI();
+          });
+          tabsEl.appendChild(chip);
+        });
+      }
 
       const curFac = this.getNodeFacility(node.id);
       const env = ACGame.getBattleEnvironment ? ACGame.getBattleEnvironment(node.terrain) : null;
@@ -7015,8 +7060,20 @@
       const opPct = Math.round((this.getOperatorAtkMultiplier() - 1) * 100);
       document.getElementById('staff-summary').textContent = `売却+${accPct}% / 火力+${opPct}% / 諜報${s.staff.intel || 0}`;
 
-      // Selected Node Info + Undefended Base Quick-Jump Counter
+      // Selected Node Info + Facility Manager & Undefended Base Quick-Jump Counters
       const pf = s.playerFaction || 'arquebus';
+      const ownedBaseNodes = s.nodes.filter((n) => !n.isFinalNode && n.owner === pf);
+      const builtFacCnt = ownedBaseNodes.filter((n) => !!this.getNodeFacility(n.id)).length;
+      const openFacBtn = document.getElementById('btn-open-facilities');
+      if (openFacBtn) {
+        openFacBtn.disabled = ownedBaseNodes.length === 0;
+        openFacBtn.textContent = `🏗 施設管理 (${builtFacCnt}/${ownedBaseNodes.length})`;
+      }
+      const logFacBtn = document.getElementById('btn-logistics-facilities');
+      if (logFacBtn) {
+        logFacBtn.disabled = ownedBaseNodes.length === 0;
+        logFacBtn.textContent = `🏗 拠点施設を建設・管理 (${builtFacCnt}/${ownedBaseNodes.length} 稼働)`;
+      }
       const undefBtn = document.getElementById('btn-jump-undefended');
       if (undefBtn) {
         const undefCnt = s.nodes.filter((n) => !n.isFinalNode && n.owner === pf && this.getNodeGarrison(n.id).length === 0).length;

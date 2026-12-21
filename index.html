@@ -10,7 +10,7 @@
   <meta property="og:description" content="AC6非公式ファンメイド二次創作ストラテジーゲーム（非営利・無料・PC/スマホ対応）。全6勢力・9×9戦術バトル・オリジナルシンセBGM搭載。制作：葱鴨　草餅 (@Negi_kamo1020)" />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary" />
-  <title>ARMORED CORE: VISION OF STARGAZER // ver.3.8.0</title>
+  <title>ARMORED CORE: VISION OF STARGAZER // ver.3.8.1</title>
   <link rel="icon" href="assets/icon_v5.ico" sizes="any" />
   <link rel="icon" type="image/png" href="assets/icon.png?v=5" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -30,7 +30,7 @@
     </div>
     <div class="title-hud">
       <div class="title-top-bar">
-        <span id="game-version-top">ALLMIND // TACTICAL SIMULATION — ver.3.8.0</span>
+        <span id="game-version-top">ALLMIND // TACTICAL SIMULATION — ver.3.8.1</span>
         <span class="title-live-pill"><span class="live-dot"></span> RUBICON III ORBITAL UPLINK : ACTIVE</span>
       </div>
 
@@ -150,7 +150,7 @@
       </div>
 
       <div class="title-footer">
-        <span id="game-version-footer">ARMORED CORE: VISION OF STARGAZER // ver.3.8.0 // 9×9 GRID STRATEGY</span>
+        <span id="game-version-footer">ARMORED CORE: VISION OF STARGAZER // ver.3.8.1 // 9×9 GRID STRATEGY</span>
         <span>UNOFFICIAL FAN-MADE STRATEGY // CREATED BY 葱鴨　草餅 (@Negi_kamo1020)</span>
       </div>
     </div>
@@ -292,6 +292,7 @@
         <div class="map-stage">
           <canvas id="strategy-map-canvas" width="640" height="360"></canvas>
           <div class="map-controls" title="ホイールで拡大縮小 / ドラッグで移動">
+            <button id="btn-open-facilities" class="ac-btn mini gold-outline" title="占拠した自軍拠点の施設建設・管理画面を開きます（どの拠点を選択中でも開けます）">🏗 施設管理 (0/0)</button>
             <button id="btn-jump-undefended" class="ac-btn mini gold-outline" title="守備隊が0機（G0）の自軍拠点へ順番にカメラ移動＆選択します">🛡 無防備 (0)</button>
             <button id="btn-map-zoom-in" class="ac-btn mini">＋</button>
             <span id="map-zoom-label" class="map-zoom-label">1.8x</span>
@@ -339,6 +340,7 @@
               <button id="btn-sell-30" class="ac-btn mini">物資30売却</button>
               <button id="btn-plunder" class="ac-btn mini danger">支配地から強徴</button>
             </div>
+            <button id="btn-logistics-facilities" class="ac-btn mini gold-outline full" style="margin-top:7px;" title="占拠した自軍拠点に整備ドック・監視レーダー・防空砲台・補給中継所を建設・管理します">🏗 拠点施設を建設・管理 (0/0 稼働)</button>
           </div>
 
           <div class="sub-block">
@@ -606,6 +608,8 @@
         <button id="btn-close-facility" class="ac-btn mini">閉じる</button>
       </div>
       <div class="modal-body scrollable">
+        <div class="sub-title" style="margin-bottom:5px;">対象拠点を選択（自軍占拠拠点）</div>
+        <div id="facility-node-tabs" class="facility-node-tabs"></div>
         <div id="facility-briefing" class="briefing-box"></div>
         <div id="facility-current-box" class="facility-current-box"></div>
         <div class="sub-title" style="margin-top:10px;">建設可能な戦略施設（1拠点につき1枠）</div>
@@ -765,11 +769,11 @@
           <div class="manual-section">
             <h4>■ 戦域マップの操作と下部アクションボタン</h4>
             <div class="guide-table">
-              <div class="guide-row"><span class="guide-key cyan">ホイール / 左ドラッグ（スマホは指操作）</span><span>地図の<strong>ズームイン・ズームアウト（1.0x〜3.0x）</strong>と<strong>自由移動（パン）</strong>ができます（スマホは1本指ドラッグ移動・2本指ピンチ拡縮）。右上の <code>＋ / － / 全体・視点</code> ボタンや、無防備拠点を順番に巡回する <strong class="gold">🛡 無防備 (N)</strong> ジャンプボタンも活用してください。</span></div>
+              <div class="guide-row"><span class="guide-key cyan">ホイール / 左ドラッグ（スマホは指操作）</span><span>地図の<strong>ズームイン・ズームアウト（1.0x〜3.0x）</strong>と<strong>自由移動（パン）</strong>ができます（スマホは1本指ドラッグ移動・2本指ピンチ拡縮）。右上の <code>＋ / － / 全体・視点</code> ボタン、施設建設をすぐ開ける <strong class="gold">🏗 施設管理</strong>、無防備拠点を順番に巡回する <strong class="gold">🛡 無防備 (N)</strong> ジャンプボタンも活用してください。</span></div>
               <div class="guide-row"><span class="guide-key">マップ記号</span><span>自軍拠点の右上 <span class="badge cyan">G2</span> は駐留守備隊の機数（守備0機は琥珀色の <span class="badge gold">G0</span> ）、左下 <span class="badge gold">D/R/T/S</span> は建設済み施設、左上 <span class="badge gold">★</span> はSランク制圧済み、敵本拠点の右上 <span class="badge coral">HQ</span> は本拠点増援あり、赤点滅の <strong class="coral">RAID!</strong> は敵襲撃中、黄点滅枠は侵攻可能な敵拠点を示します。</span></div>
               <div class="guide-row"><span class="guide-key gold">▶ 作戦開始 [DEPLOY] / 🌊 海越え作戦</span><span>隣接する敵拠点へ9×9戦術バトルを仕掛けます。出撃モーダルでは<strong>「↺ 前回の編成」</strong>で直前メンバーをワンクリック復元可能。敵の<strong>本拠点</strong>は他の敵拠点が残っていると増援が押し寄せるため、周辺拠点を先に落として孤立させると有利！特定勢力の全拠点を制圧すると<strong>勢力壊滅</strong>となり以後の襲撃が止まります。また、勢力固有の<strong>「🌊 海越え作戦」</strong>でグリッド086以外の方法でも中央氷原へ進出できます。</span></div>
               <div class="guide-row"><span class="guide-key cyan">🛡 守備隊配備 [GARRISON]</span><span>自軍支配拠点を選択時に出現。予備・量産機を最大6機まで駐留させ、敵の襲撃に備えます（駐留中は通常侵攻へ出撃不可）。<strong>「🛡 防衛特化を自動配備」</strong>で防衛特化機・量産機を自動配置でき、<strong class="cyan">「防衛特化」ユニット</strong>（バンカー砲台・ミサイル砲台・各勢力専用防衛機）を配備すると<strong>駐留守備戦力1.55〜1.80倍＆手動防衛戦で開幕PA+200・防御+10</strong>の強力ボーナスを得られます。</span></div>
-              <div class="guide-row"><span class="guide-key gold">🏗 施設建設 [FACILITY]</span><span>占拠した自軍拠点に<strong>1拠点1枠</strong>で戦略施設を建設できます！<br>・<strong>🔧 前方整備ドック [D]</strong>：現地・隣接拠点での出撃補給費-25%＆開幕PA+120<br>・<strong>📡 監視レーダー網 [R]</strong>：隣接敵拠点の編成・傭兵を完全開示＆侵攻時味方火力+6%<br>・<strong>🛡 自動防空砲台 [T]</strong>：駐留防衛力+22%＆緊急防衛戦開幕に敵全体へ先制砲撃<br>・<strong>📦 採掘・補給中継所 [S]</strong>：その拠点の週次COAM収入+25%＆物資生産+3<br>（※解体時は建設費の40%COAM返還／拠点を奪還されると施設は破壊されます）</span></div>
+              <div class="guide-row"><span class="guide-key gold">🏗 施設建設・管理 [FACILITY]</span><span>占拠した自軍拠点に<strong>1拠点1枠</strong>で戦略施設を建設できます！<br><strong>【開き方（3通り）】</strong><br>① 戦域マップ右上の常設ボタン <strong>「🏗 施設管理 (稼働/自軍)」</strong> をクリック<br>② マップ上で自軍拠点をクリック → 右下の <strong>「🏗 施設建設」</strong> をクリック<br>③ 右パネル「補給・生産」タブ内の <strong>「🏗 拠点施設を建設・管理」</strong> をクリック<br>（※画面上部の拠点一覧から全自軍拠点を1クリックで切替管理できます！）<br><strong>【建設できる4施設】</strong><br>・<strong>🔧 前方整備ドック [D]</strong>：現地・隣接拠点での出撃補給費-25%＆開幕PA+120<br>・<strong>📡 監視レーダー網 [R]</strong>：隣接敵拠点の編成・傭兵を完全開示＆侵攻時味方火力+6%<br>・<strong>🛡 自動防空砲台 [T]</strong>：駐留防衛力+22%＆緊急防衛戦開幕に敵全体へ先制砲撃<br>・<strong>📦 採掘・補給中継所 [S]</strong>：その拠点の週次COAM収入+25%＆物資生産+3<br>（※解体時は建設費の40%COAM返還／拠点を奪還されると施設は破壊されます）</span></div>
               <div class="guide-row"><span class="guide-key coral">⚠ 緊急防衛出撃 / 🛡 自動迎撃</span><span>敵襲撃発生時に出現。期限内に手動防衛戦（現地守備隊＋主力共闘）で撃退するか、守備隊のみで自動迎撃させます。放置すると拠点が奪われます。</span></div>
             </div>
           </div>
@@ -792,7 +796,7 @@
           <div class="manual-section">
             <h4>■ 右パネル：5つの司令部タブ</h4>
             <div class="guide-table">
-              <div class="guide-row"><span class="guide-key gold">① 補給・生産</span><span>・<strong>物資10/30売却</strong>：変動相場と会計係補正でCOAMへ換金（高騰時が狙い目）。<br>・<strong>支配地から強徴</strong>：即時COAM＆物資を獲得しますが、警戒度上昇＆評価低下。<br>・<strong>機体生産</strong>：勢力固有の量産機・エース機・終盤解放の決戦兵器に加え、現地調達（BAWS / ファーロン）も生産可能。</span></div>
+              <div class="guide-row"><span class="guide-key gold">① 補給・生産</span><span>・<strong>物資10/30売却</strong>：変動相場と会計係補正でCOAMへ換金（高騰時が狙い目）。<br>・<strong>支配地から強徴</strong>：即時COAM＆物資を獲得しますが、警戒度上昇＆評価低下。<br>・<strong>🏗 拠点施設を建設・管理</strong>：占拠した自軍拠点への施設建設・切替画面をワンクリックで開けます。<br>・<strong>機体生産</strong>：勢力固有の量産機・エース機・終盤解放の決戦兵器に加え、現地調達（BAWS / ファーロン）も生産可能。</span></div>
               <div class="guide-row"><span class="guide-key cyan">② 人材・諜報</span><span>全12種の共通スタッフ・幹部に加え、<strong>各勢力専用の固有スタッフ各2種</strong>（再教育センター所長、レッドガン鬼教官、コーラルの語り部、封鎖システム統括官、傭兵戦闘データ解析ノード等）を採用できます。下部には<strong>諜報員が事前傍受した敵の襲撃計画</strong>が表示されます。</span></div>
               <div class="guide-row"><span class="guide-key">③ 傭兵・工作</span><span>・<strong>1作戦契約</strong>：独立傭兵（ランクD〜S / ネームド / イレギュラー C4-621）を<strong>1ミッション限り</strong>で雇用します（作戦終了後に解散）。<br>・<strong>リスト更新</strong>：新しい野良・ネームド傭兵を再抽選します。<br>・<strong>選択拠点で寝返り工作</strong>：資金を投じて敵守備隊を買収し、次の戦闘開始時に味方へ寝返らせます（諜報員で成功率UP）。</span></div>
               <div class="guide-row"><span class="guide-key green">④ 外交・停戦</span><span>AC6の世界観に沿った初期関係（企業⇔封鎖機構・解放戦線は強硬敵対、解放戦線⇔RaDは比較的友好、ALLMINDは表向き中立など）から始まり、外交交渉を行えます。<br>・<strong>21日停戦（18,000 COAM）</strong>：期間中は対象勢力からの<strong>拠点襲撃が完全停止</strong>します。<br>・<strong>親善・交易（12,000 COAM）</strong>：関係値上昇＆警戒低下。関係値+35以上の友好状態なら<strong>物資+12</strong>の交易ボーナス！<br>・<strong>停戦破棄・奇襲</strong>：評価と関係が大きく下がる代わり、次の同勢力拠点攻略戦で<strong>敵戦力を15%弱体化</strong>できます。</span></div>
@@ -1374,7 +1378,7 @@
           <div class="sub-title">アップデート確認 [UPDATE CHECKER — GitHub Releases連携]</div>
           <div class="setting-row">
             <div class="setting-info">
-              <div class="setting-label">現在のバージョン：<span id="set-current-version" class="gold">ver.3.8.0</span></div>
+              <div class="setting-label">現在のバージョン：<span id="set-current-version" class="gold">ver.3.8.1</span></div>
               <div id="set-update-status" class="setting-desc">起動時にアプリ版は自動で最新版をチェックします（オフライン時はスキップ）。</div>
             </div>
             <div class="setting-control" style="gap:6px;flex-wrap:wrap;justify-content:flex-end;">
