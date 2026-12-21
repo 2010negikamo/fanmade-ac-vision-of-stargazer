@@ -13,7 +13,7 @@
   const SETTINGS_KEY = 'ac_vos_settings_v1';
   const GALLERY_KEY = 'ac_vos_gallery_v1';
   const ACH_KEY = 'ac_vos_ach_v1';
-  const APP_VERSION = ACGame.VERSION || '3.3.0';
+  const APP_VERSION = ACGame.VERSION || '3.3.1';
   const UPDATE_RELEASES_URL = 'https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases';
   const UPDATE_GITHUB_API_URL = 'https://api.github.com/repos/2010negikamo/fanmade-ac-vision-of-stargazer/releases/latest';
   const UPDATE_VERSION_JSON_URL = 'https://2010negikamo.github.io/fanmade-ac-vision-of-stargazer/version.json';
@@ -166,6 +166,7 @@
       this.selectedDeployUids = new Set();
       this.pendingMission = null; // { mode: 'attack'|'raid'|'final'|'custom', nodeId, enemies, title, terrain, raidInfo, finalRoute }
       this.customBattle = { allies: [], enemies: [], addSide: 'ally', cat: 'all' };
+      this.prodRoleFilter = 'all';
 
       this.initUI();
       this.startTitleLoop();
@@ -2051,7 +2052,7 @@
         tile.innerHTML = `
           <canvas width="32" height="32"></canvas>
           <div class="cb-unit-tile-info">
-            <div class="cb-unit-tile-name">${u.name}${enemyOnlyTag}</div>
+            <div class="cb-unit-tile-name">${this.renderRoleBadge(u)} ${u.name}${enemyOnlyTag}</div>
             <div class="cb-unit-tile-sub">戦力:${u.power || 0} / AP:${u.ap} / 攻:${u.atk}</div>
           </div>
         `;
@@ -2192,6 +2193,12 @@
       });
     }
 
+    renderRoleBadge(u) {
+      const tc = ACGame.getUnitTacticalClass ? ACGame.getUnitTacticalClass(u) : null;
+      if (!tc) return '';
+      return `<span class="role-badge ${tc.cls}" title="${tc.label}：${tc.desc}">${tc.short}</span>`;
+    }
+
     openUnitDetailModal(u, contextLabel = '') {
       if (!u) return;
       const isCombatUnit = u.maxAp !== undefined && u.x !== undefined;
@@ -2221,6 +2228,8 @@
       document.getElementById('udetail-name').textContent = u.name || 'UNKNOWN UNIT';
 
       const badges = [];
+      const tc = ACGame.getUnitTacticalClass ? ACGame.getUnitTacticalClass(u) : null;
+      if (tc) badges.push(this.renderRoleBadge(u));
       if (u.role || u.archetypeLabel) badges.push(`<span class="badge cyan">${u.role || u.archetypeLabel}</span>`);
       badges.push(`<span class="badge">${ctLabel}</span>`);
       if (u.isBoss || u.isFinalBoss) badges.push('<span class="badge coral">BOSS</span>');
@@ -2245,6 +2254,7 @@
           ? `出撃 ${u.sortieCost.toLocaleString()} / 週給 ${(u.upkeep || 0).toLocaleString()}`
           : (u.costCoam ? `生産 ${u.costCoam.toLocaleString()} / 物資${u.costSup || 0}` : '—');
       const statsCells = [
+        ['戦術ロール', tc ? `${tc.icon} ${tc.label}（${tc.desc}）` : '—'],
         ['戦力評価', `${power}`],
         ['AP (耐久)', `${curAp} / ${maxAp}`],
         ['パルスアーマー(PA)', shieldMax > 0 ? `${shieldCur} / ${shieldMax}` : 'なし'],
@@ -2618,7 +2628,7 @@
           <canvas width="52" height="52"></canvas>
           <div class="gal-unit-info">
             <div class="gal-unit-top">
-              <div class="gal-unit-name">${u.name}${u.isBoss ? ' <span class="badge coral">BOSS</span>' : ''}</div>
+              <div class="gal-unit-name">${this.renderRoleBadge(u)} ${u.name}${u.isBoss ? ' <span class="badge coral">BOSS</span>' : ''}</div>
               <div class="gal-unit-power">POWER ${u.power || 0}</div>
             </div>
             <div class="gal-unit-stats">AP:${u.ap} / 攻:${u.atk} / 防:${u.def || 0} / 移:${u.move || 3} / 射:${u.range || 2}</div>
@@ -3403,13 +3413,14 @@
         const eff = ACGame.getUnitEffectiveStats(u);
         const gPow = this.getUnitGarrisonPower(u);
         const effCurAp = Math.round(eff.ap * (u.currentAp / Math.max(1, u.ap)));
+        const tc = ACGame.getUnitTacticalClass(u);
         const card = document.createElement('div');
-        card.className = 'unit-card selected';
+        card.className = `unit-card selected role-border-${tc.key}`;
         card.style.cursor = 'pointer';
         card.innerHTML = `
           <canvas class="unit-icon-canvas" width="36" height="36"></canvas>
           <div class="unit-meta">
-            <div class="unit-name">${u.name}${u.garrisonSpecialist ? ` <span class="badge cyan">🛡×${(u.garrisonMult || 1.55).toFixed(2)}</span>` : ''}</div>
+            <div class="unit-name unit-name-row">${this.renderRoleBadge(u)}<span class="unit-name-text">${u.name}</span>${u.garrisonSpecialist ? ` <span class="badge cyan">🛡×${(u.garrisonMult || 1.55).toFixed(2)}</span>` : ''}</div>
             <div class="unit-sub">守備戦力:${gPow}${u.garrisonSpecialist ? ` (素:${eff.power})` : ''} / AP:${effCurAp}/${eff.ap}</div>
           </div>
           <button class="ac-btn mini danger">解除</button>
@@ -3433,13 +3444,14 @@
         const eff = ACGame.getUnitEffectiveStats(u);
         const gPow = this.getUnitGarrisonPower(u);
         const effCurAp = Math.round(eff.ap * (u.currentAp / Math.max(1, u.ap)));
+        const tc = ACGame.getUnitTacticalClass(u);
         const card = document.createElement('div');
-        card.className = 'unit-card';
+        card.className = `unit-card role-border-${tc.key}`;
         card.style.cursor = 'pointer';
         card.innerHTML = `
           <canvas class="unit-icon-canvas" width="36" height="36"></canvas>
           <div class="unit-meta">
-            <div class="unit-name">${u.name}${u.garrisonSpecialist ? ` <span class="badge cyan">🛡防衛特化×${(u.garrisonMult || 1.55).toFixed(2)}</span>` : ''}</div>
+            <div class="unit-name unit-name-row">${this.renderRoleBadge(u)}<span class="unit-name-text">${u.name}</span>${u.garrisonSpecialist ? ` <span class="badge cyan">🛡×${(u.garrisonMult || 1.55).toFixed(2)}</span>` : ''}</div>
             <div class="unit-sub">守備戦力:${gPow}${u.garrisonSpecialist ? ` (素:${eff.power})` : ''} / AP:${effCurAp}/${eff.ap}</div>
           </div>
           <button class="ac-btn mini cyan-outline">配備</button>
@@ -4401,13 +4413,14 @@
         const eff = ACGame.getUnitEffectiveStats(u);
         const effCurAp = Math.round(eff.ap * (u.currentAp / Math.max(1, u.ap)));
         const modCnt = Array.isArray(u.mods) ? u.mods.length : 0;
+        const tc = ACGame.getUnitTacticalClass(u);
         const card = document.createElement('div');
-        card.className = `unit-card ${selected ? 'selected' : ''} ${u.isIrregular ? 'irregular' : ''}`;
+        card.className = `unit-card role-border-${tc.key} ${selected ? 'selected' : ''} ${u.isIrregular ? 'irregular' : ''}`;
         card.style.cursor = 'pointer';
         card.innerHTML = `
           <canvas class="unit-icon-canvas" width="38" height="38"></canvas>
           <div class="unit-meta">
-            <div class="unit-name">${u.name}${isLocalGarr ? ' <span class="badge cyan">現地守備隊</span>' : ''}${modCnt > 0 ? ` <span class="badge gold">🔧×${modCnt}</span>` : ''}</div>
+            <div class="unit-name unit-name-row">${this.renderRoleBadge(u)}<span class="unit-name-text">${u.name}</span>${isLocalGarr ? ' <span class="badge cyan">現地守備</span>' : ''}${modCnt > 0 ? ` <span class="badge gold">🔧×${modCnt}</span>` : ''}</div>
             <div class="unit-sub">AP:${effCurAp}/${eff.ap} 移:${eff.move} 射:${eff.range} 出撃費:${u.sortieCost.toLocaleString()}</div>
             ${u.skill ? `<div class="unit-skill-line">固有: ${u.skill.name}</div>` : ''}
           </div>
@@ -4437,10 +4450,12 @@
         const card = document.createElement('div');
         card.className = 'unit-card';
         if (revealed) {
+          const eTc = ACGame.getUnitTacticalClass(tpl);
+          card.className = `unit-card role-border-${eTc.key}`;
           card.innerHTML = `
             <canvas class="unit-icon-canvas" width="38" height="38"></canvas>
             <div class="unit-meta">
-              <div class="unit-name">${tpl.name}${tpl.isBoss ? ' <span class="badge coral">BOSS</span>' : ''}</div>
+              <div class="unit-name unit-name-row">${this.renderRoleBadge(tpl)}<span class="unit-name-text">${tpl.name}</span>${tpl.isBoss ? ' <span class="badge coral">BOSS</span>' : ''}</div>
               <div class="unit-sub">AP:${tpl.ap} 攻:${tpl.atk} 防:${tpl.def}${tpl.frontArmor ? ' / 正面鉄壁' : ''}${tpl.stealth ? ' / ステルス' : ''}${tpl.coralBarrier ? ' / コーラル防壁' : ''}</div>
               ${tpl.gimmickHint ? `<div class="unit-skill-line">${tpl.gimmickHint}</div>` : ''}
             </div>
@@ -5296,8 +5311,9 @@
       s.roster.forEach((u) => {
         const eff = ACGame.getUnitEffectiveStats(u);
         if (!u.destroyed) totalPower += eff.power;
+        const tc = ACGame.getUnitTacticalClass(u);
         const card = document.createElement('div');
-        card.className = `unit-card ${u.isIrregular ? 'irregular' : ''}`;
+        card.className = `unit-card role-border-${tc.key} ${u.isIrregular ? 'irregular' : ''}`;
         const pct = Math.round((u.currentAp / u.ap) * 100);
         const effCurAp = Math.round(eff.ap * (u.currentAp / Math.max(1, u.ap)));
         const ct = ACGame.getUnitChassisType(u);
@@ -5318,7 +5334,7 @@
         card.innerHTML = `
           <canvas class="unit-icon-canvas" width="38" height="38"></canvas>
           <div class="unit-meta">
-            <div class="unit-name">${u.name}${vetBadge}${u.garrisonSpecialist ? ` <span class="badge cyan">🛡防衛特化</span>` : ''}${gNode ? ` <span class="badge cyan">🛡${gNode.name.slice(0, 6)}</span>` : ''}${modCnt > 0 ? ` <span class="badge gold">🔧×${modCnt}</span>` : ''}</div>
+            <div class="unit-name unit-name-row">${this.renderRoleBadge(u)}<span class="unit-name-text">${u.name}</span>${vetBadge}${gNode ? ` <span class="badge cyan">🛡${gNode.name.slice(0, 6)}</span>` : ''}${modCnt > 0 ? ` <span class="badge gold">🔧×${modCnt}</span>` : ''}</div>
             <div class="unit-sub">${u.role} | AP:${effCurAp}/${eff.ap}${u.destroyed ? ' <span class="coral">[大破]</span>' : ''}</div>
             ${u.skill ? `<div class="unit-skill-line">固有: ${u.skill.name}</div>` : ''}
             <div class="bar-track"><div class="bar-fill ${pct < 40 ? 'coral' : ''}" style="width:${pct}%"></div></div>
@@ -5418,7 +5434,7 @@
       const prodEl = document.getElementById('production-list');
       prodEl.innerHTML = '';
       const prodDisc = this.getProductionDiscount();
-      const prodTemplates = Object.values(ACGame.UNIT_TEMPLATES)
+      const allProdTemplates = Object.values(ACGame.UNIT_TEMPLATES)
         .filter((tpl) => tpl.producible && (!tpl.ownerFaction || tpl.ownerFaction === pf || tpl.ownerFaction === 'all'))
         .sort((a, b) => {
           const aLock = a.requiresFlag && !s.flags[a.requiresFlag] ? 1 : 0;
@@ -5427,6 +5443,57 @@
           return a.power - b.power;
         });
 
+      // Render Tactical Role Filter Bar (すべて / ⚔強襲 / ◎支援 / ◈万能 / 🛡防衛)
+      const roleCounts = { all: allProdTemplates.length, assault: 0, support: 0, versatile: 0, defense: 0 };
+      allProdTemplates.forEach((tpl) => {
+        const k = ACGame.getUnitTacticalClass(tpl).key;
+        if (roleCounts[k] !== undefined) roleCounts[k]++;
+      });
+      const filterEl = document.getElementById('prod-role-filter');
+      if (filterEl) {
+        const roleBtns = [
+          ['all', 'すべて', ''],
+          ['assault', '⚔強襲', 'rf-assault'],
+          ['support', '◎支援', 'rf-support'],
+          ['versatile', '◈万能', 'rf-versatile'],
+          ['defense', '🛡防衛', 'rf-defense']
+        ];
+        filterEl.innerHTML = roleBtns
+          .map(
+            ([k, lbl, cls]) =>
+              `<button type="button" class="prod-role-btn ${cls} ${this.prodRoleFilter === k ? 'active' : ''}" data-rfilter="${k}">${lbl}<span class="rf-cnt">${roleCounts[k]}機</span></button>`
+          )
+          .join('');
+        filterEl.querySelectorAll('.prod-role-btn').forEach((b) => {
+          b.addEventListener('click', () => {
+            this.prodRoleFilter = b.dataset.rfilter || 'all';
+            ACGame.audio.click();
+            this.renderStrategyUI();
+          });
+        });
+      }
+      const guideEl = document.getElementById('prod-role-guide');
+      if (guideEl) {
+        if (this.prodRoleFilter === 'all') {
+          guideEl.className = 'prod-role-guide';
+          guideEl.innerHTML =
+            '<span class="role-badge role-assault">⚔強襲</span> 突破・奇襲　<span class="role-badge role-support">◎支援</span> 遠距離・索敵　<span class="role-badge role-versatile">◈万能</span> 前線汎用　<span class="role-badge role-defense">🛡防衛</span> 駐留・重装甲';
+        } else {
+          const tcInfo = ACGame.TACTICAL_CLASSES[this.prodRoleFilter];
+          guideEl.className = `prod-role-guide ${tcInfo.cls}`;
+          guideEl.textContent = `${tcInfo.icon} ${tcInfo.label}：${tcInfo.desc}`;
+        }
+      }
+
+      const prodTemplates =
+        this.prodRoleFilter === 'all'
+          ? allProdTemplates
+          : allProdTemplates.filter((tpl) => ACGame.getUnitTacticalClass(tpl).key === this.prodRoleFilter);
+
+      if (prodTemplates.length === 0) {
+        prodEl.innerHTML = '<div class="muted-note">この戦術ロールに該当する生産機体はありません。</div>';
+      }
+
       prodTemplates.forEach((tpl) => {
         const isLocked = !!(tpl.requiresFlag && !s.flags[tpl.requiresFlag]);
         const ownedUniqueList = tpl.uniqueMax ? s.roster.filter((u) => u.templateId === tpl.id) : [];
@@ -5434,21 +5501,24 @@
         const destroyedUnique = activeUnique && ownedUniqueList.every((u) => u.destroyed);
         const costCoam = Math.round(tpl.costCoam * (1 - prodDisc));
         const canBuy = !isLocked && !activeUnique && s.coam >= costCoam && s.supplies >= tpl.costSup;
+        const tc = ACGame.getUnitTacticalClass(tpl);
         const card = document.createElement('div');
-        card.className = `unit-card ${isLocked ? 'locked-prod' : tpl.requiresFlag ? 'selected' : ''}`;
+        card.className = `unit-card role-border-${tc.key} ${isLocked ? 'locked-prod' : tpl.requiresFlag ? 'selected' : ''}`;
         card.innerHTML = `
           <canvas class="unit-icon-canvas" width="38" height="38"></canvas>
           <div class="unit-meta">
-            <div class="unit-name">
-              ${tpl.name}
-              ${tpl.garrisonSpecialist ? `<span class="badge cyan">🛡防衛特化×${(tpl.garrisonMult || 1.55).toFixed(2)}</span>` : ''}
-              ${isLocked ? '<span class="badge warn">🔒 終盤解放</span>' : tpl.uniqueMax ? '<span class="badge gold">固有1機</span>' : ''}
+            <div class="unit-name unit-name-row">
+              ${this.renderRoleBadge(tpl)}
+              <span class="unit-name-text">${tpl.name}</span>
+              ${tpl.garrisonSpecialist ? `<span class="badge cyan">駐留×${(tpl.garrisonMult || 1.55).toFixed(2)}</span>` : ''}
+              ${isLocked ? '<span class="badge warn">🔒終盤</span>' : tpl.uniqueMax ? '<span class="badge gold">固有1機</span>' : ''}
             </div>
             ${
               isLocked
                 ? `<div class="unit-sub warn">解放条件: ${tpl.unlockHint || '作戦進行で解放'}</div>
-                   <div class="unit-sub">戦力:${tpl.power} / AP:${tpl.ap} / 攻:${tpl.atk} | 開発費:${costCoam.toLocaleString()}</div>`
+                   <div class="unit-sub">戦力:${tpl.power} / AP:${tpl.ap} 攻:${tpl.atk} 防:${tpl.def || 20} | 開発費:${costCoam.toLocaleString()}</div>`
                 : `<div class="unit-sub">${costCoam.toLocaleString()} COAM / 物資${tpl.costSup} / 週維持:${tpl.upkeep.toLocaleString()}</div>
+                   <div class="unit-sub">戦力:${tpl.power} / AP:${tpl.ap} 攻:${tpl.atk} 防:${tpl.def || 20} 移:${tpl.move || 3} 射:${tpl.range || 2}</div>
                    ${tpl.skill ? `<div class="unit-skill-line">固有: ${tpl.skill.name}</div>` : ''}`
             }
           </div>

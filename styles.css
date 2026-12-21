@@ -387,6 +387,114 @@ canvas {
 .badge.cyan { border-color: var(--cyan); background: var(--cyan-dim); color: #9cf4ff; }
 .badge.coral { border-color: var(--coral); background: var(--coral-dim); color: #ff99a6; }
 
+/* Tactical Role Badges (強襲 / 支援 / 万能 / 防衛) */
+.role-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 2px 5px;
+  border-radius: 2px;
+  border: 1px solid transparent;
+  letter-spacing: 0.03em;
+  vertical-align: middle;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.role-badge.role-assault {
+  color: #ffb0a3;
+  background: rgba(255, 86, 64, 0.24);
+  border-color: #ff6e59;
+}
+.role-badge.role-support {
+  color: #9cf4ff;
+  background: rgba(56, 224, 255, 0.2);
+  border-color: #48e5ff;
+}
+.role-badge.role-versatile {
+  color: #ffe596;
+  background: rgba(240, 194, 75, 0.22);
+  border-color: #f0c24b;
+}
+.role-badge.role-defense {
+  color: #9effc8;
+  background: rgba(66, 214, 132, 0.22);
+  border-color: #5ee89e;
+}
+
+/* Production Tab Role Filter Bar */
+.prod-role-filter {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  margin: 6px 0 6px;
+}
+.prod-role-btn {
+  appearance: none;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 3px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(11, 18, 30, 0.85);
+  color: var(--text-ice);
+  cursor: pointer;
+  text-align: center;
+  line-height: 1.15;
+  transition: border-color 0.12s, background 0.12s, color 0.12s;
+}
+.prod-role-btn:hover {
+  border-color: var(--border-bright);
+  color: #fff;
+}
+.prod-role-btn .rf-cnt {
+  display: block;
+  font-size: 9.5px;
+  font-weight: 400;
+  opacity: 0.8;
+  margin-top: 1px;
+}
+.prod-role-btn.active {
+  background: rgba(240, 194, 75, 0.18);
+  border-color: var(--gold);
+  color: #fff;
+}
+.prod-role-btn.rf-assault.active {
+  background: rgba(255, 86, 64, 0.28);
+  border-color: #ff6e59;
+  color: #ffd0c8;
+}
+.prod-role-btn.rf-support.active {
+  background: rgba(56, 224, 255, 0.24);
+  border-color: #48e5ff;
+  color: #c2f8ff;
+}
+.prod-role-btn.rf-versatile.active {
+  background: rgba(240, 194, 75, 0.25);
+  border-color: #f0c24b;
+  color: #ffefb8;
+}
+.prod-role-btn.rf-defense.active {
+  background: rgba(66, 214, 132, 0.25);
+  border-color: #5ee89e;
+  color: #c4ffe0;
+}
+.prod-role-guide {
+  font-size: 11px;
+  padding: 4px 7px;
+  margin-bottom: 7px;
+  background: rgba(10, 16, 26, 0.78);
+  border-left: 3px solid var(--border-subtle);
+  color: var(--text-ice);
+  line-height: 1.35;
+}
+.prod-role-guide.role-assault { border-left-color: #ff6e59; color: #ffc7be; }
+.prod-role-guide.role-support { border-left-color: #48e5ff; color: #b8f5ff; }
+.prod-role-guide.role-versatile { border-left-color: #f0c24b; color: #ffebb0; }
+.prod-role-guide.role-defense { border-left-color: #5ee89e; color: #beffe0; }
+
 /* Buttons */
 .ac-btn {
   font-family: var(--font-ui);
@@ -1192,6 +1300,22 @@ canvas {
   border-style: dashed;
   border-color: var(--border-subtle);
   background: rgba(10, 14, 24, 0.72);
+}
+.unit-card.role-border-assault { border-left: 3px solid #ff6e59; }
+.unit-card.role-border-support { border-left: 3px solid #48e5ff; }
+.unit-card.role-border-versatile { border-left: 3px solid #f0c24b; }
+.unit-card.role-border-defense { border-left: 3px solid #5ee89e; }
+.unit-name-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.unit-name-row .unit-name-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
 }
 .unit-icon-canvas {
   width: 38px;

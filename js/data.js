@@ -7,7 +7,7 @@
 (function () {
   const ACGame = (window.ACGame = window.ACGame || {});
 
-  ACGame.VERSION = '3.3.0';
+  ACGame.VERSION = '3.3.1';
 
   ACGame.FACTION_INFO = {
     arquebus: { name: 'アーキバス', color: '#48e5ff', accent: '#f0c24b' },
@@ -631,6 +631,196 @@
     if (ct === 'ac') return ACGame.AC_PARTS;
     if (ct === 'mt') return ACGame.MT_PARTS;
     return [];
+  };
+
+  // Tactical Role / Class Distinction (強襲 / 支援 / 万能 / 防衛)
+  ACGame.TACTICAL_CLASSES = {
+    assault: {
+      key: 'assault',
+      label: '強襲',
+      icon: '⚔',
+      short: '⚔強襲',
+      cls: 'role-assault',
+      desc: '高機動・近接突破・奇襲に特化した前衛アタッカー'
+    },
+    support: {
+      key: 'support',
+      label: '支援',
+      icon: '◎',
+      short: '◎支援',
+      cls: 'role-support',
+      desc: '長射程砲撃・壁越しミサイル・広域索敵に特化した後衛支援機'
+    },
+    versatile: {
+      key: 'versatile',
+      label: '万能',
+      icon: '◈',
+      short: '◈万能',
+      cls: 'role-versatile',
+      desc: '攻防・機動のバランスが良く、前線維持から遊撃まで自在な汎用機'
+    },
+    defense: {
+      key: 'defense',
+      label: '防衛',
+      icon: '🛡',
+      short: '🛡防衛',
+      cls: 'role-defense',
+      desc: '拠点駐留ボーナス・重装甲・盾・正面鉄壁で戦線と拠点を死守する要塞機'
+    }
+  };
+
+  ACGame.TACTICAL_CLASS_OVERRIDES = {
+    // Defense (防衛)
+    arq_shield_mt: 'defense',
+    vesper_swinburne: 'defense',
+    enemy_swinburne: 'defense',
+    pca_p_hc: 'defense',
+    pca_hc: 'defense',
+    pca_p_iceworm: 'defense',
+    iceworm: 'defense',
+    am_p_denoiser: 'defense',
+    branch_p_king: 'defense',
+    branch_king: 'defense',
+    // Assault (強襲)
+    schneider_ac: 'assault',
+    vesper_rusty: 'assault',
+    vesper_pater: 'assault',
+    vesper_freud: 'assault',
+    arq_p_walter: 'assault',
+    enemy_rusty: 'assault',
+    enemy_pater: 'assault',
+    boss_freud_enemy: 'assault',
+    balam_g1_michigan: 'assault',
+    redgun_michigan: 'assault',
+    balam_g5_iguazu: 'assault',
+    redgun_iguazu: 'assault',
+    balam_p_621: 'assault',
+    rlf_elcano_ac: 'assault',
+    rlf_dunham: 'assault',
+    index_dunham: 'assault',
+    rlf_rokumonsen: 'assault',
+    rlf_flatwell: 'assault',
+    flatwell: 'assault',
+    rlf_rusty_ortus: 'assault',
+    boss_rusty_ortus: 'assault',
+    rlf_p_ayre_echo: 'assault',
+    ayre_sol: 'assault',
+    pca_p_ekdromoi: 'assault',
+    ekdromoi: 'assault',
+    am_p_ghost: 'assault',
+    ghost_unit: 'assault',
+    am_p_kate: 'assault',
+    am_p_raven_621: 'assault',
+    am_p_final_unit: 'assault',
+    boss_allmind_final: 'assault',
+    rad_p_rummy: 'assault',
+    rummy: 'assault',
+    rad_p_brute: 'assault',
+    brute: 'assault',
+    rad_p_621: 'assault',
+    raven_621: 'assault',
+    boss_621_enemy: 'assault',
+    branch_p_nightfall: 'assault',
+    nightfall: 'assault',
+    helianthus: 'assault',
+    cel240: 'assault',
+    coyote_ac_slow: 'assault',
+    ash_ac_hyena: 'assault',
+    boss_nineball: 'assault',
+    boss_nineball_seraph: 'assault',
+    // Support (支援)
+    arq_drone: 'support',
+    arq_quad: 'support',
+    vesper_maeterlinck: 'support',
+    vesper_hawkins: 'support',
+    vesper_okeeffe: 'support',
+    arq_p_warship: 'support',
+    enemy_arq_quad: 'support',
+    enemy_maeterlinck: 'support',
+    enemy_hawkins: 'support',
+    enemy_okeeffe: 'support',
+    dafeng_heli: 'support',
+    balam_gatling_mt: 'support',
+    dafeng_quad: 'support',
+    balam_dafeng_quad: 'support',
+    rlf_baws_quad: 'support',
+    baws_quad: 'support',
+    rlf_ziyi: 'support',
+    little_ziyi: 'support',
+    rlf_freddie: 'support',
+    rlf_p_strider: 'support',
+    strider: 'support',
+    pca_p_drone: 'support',
+    pca_p_heli: 'support',
+    pca_p_warship: 'support',
+    pca_warship: 'support',
+    pca_p_seaspider: 'support',
+    seaspider: 'support',
+    closure_satellite: 'support',
+    am_p_drone: 'support',
+    am_p_mind_beta: 'support',
+    am_p_seaspider_am: 'support',
+    rad_p_drone: 'support',
+    rad_p_chatty: 'support',
+    rad_p_carla: 'support',
+    carla: 'support',
+    branch_p_chartreuse: 'support',
+    branch_chartreuse: 'support',
+    coyote_quad: 'support',
+    guild_quad: 'support',
+    // Versatile (万能)
+    arq_mt: 'versatile',
+    vesper_snail: 'versatile',
+    arq_balteus: 'versatile',
+    balam_p_mt: 'versatile',
+    balam_g4_volta: 'versatile',
+    balam_g6_red: 'versatile',
+    balam_g3_wu: 'versatile',
+    balam_g2_nile: 'versatile',
+    balam_p_cataphract: 'versatile',
+    rlf_p_mt: 'versatile',
+    rlf_dolmayan: 'versatile',
+    pca_p_mt: 'versatile',
+    pca_p_lc: 'versatile',
+    pca_p_cataphract: 'versatile',
+    pca_p_enforcer: 'versatile',
+    pca_p_balteus: 'versatile',
+    am_p_sentry: 'versatile',
+    am_p_ephemera: 'versatile',
+    am_p_mind_alpha: 'versatile',
+    am_p_sulla_am: 'versatile',
+    am_p_iguazu_gamma: 'versatile',
+    rad_p_mt: 'versatile',
+    rad_p_wrecker_ac: 'versatile',
+    rad_p_walter: 'versatile',
+    walter_hal: 'versatile'
+  };
+
+  ACGame.getUnitTacticalClass = function (u) {
+    if (!u) return ACGame.TACTICAL_CLASSES.versatile;
+    const tid = u.templateId || u.id || '';
+    const tpl = tid && ACGame.UNIT_TEMPLATES && ACGame.UNIT_TEMPLATES[tid] ? ACGame.UNIT_TEMPLATES[tid] : null;
+    const explicit = u.tacticalClass || (tpl && tpl.tacticalClass) || ACGame.TACTICAL_CLASS_OVERRIDES[tid];
+    if (explicit && ACGame.TACTICAL_CLASSES[explicit]) return ACGame.TACTICAL_CLASSES[explicit];
+
+    if (u.garrisonSpecialist || (tpl && tpl.garrisonSpecialist) || u.frontArmor || (tpl && tpl.frontArmor) || u.sprite === 'mt_shield') {
+      return ACGame.TACTICAL_CLASSES.defense;
+    }
+    const sk = u.skill || (tpl && tpl.skill) || null;
+    const skType = sk && sk.type ? sk.type : '';
+    if (u.stealth || skType === 'melee_flank' || skType === 'pilebunker' || skType === 'double_strike' || (u.range !== undefined && u.range <= 1)) {
+      return ACGame.TACTICAL_CLASSES.assault;
+    }
+    if (u.sprite === 'drone_squad' || skType === 'buff_scan' || skType === 'aoe_arc' || (u.range !== undefined && u.range >= 4)) {
+      return ACGame.TACTICAL_CLASSES.support;
+    }
+    if ((u.move || 3) >= 5) {
+      return ACGame.TACTICAL_CLASSES.assault;
+    }
+    if ((u.def || 20) >= 36 && (u.move || 3) <= 2) {
+      return ACGame.TACTICAL_CLASSES.defense;
+    }
+    return ACGame.TACTICAL_CLASSES.versatile;
   };
 
   // Unit Veterancy / Kill-Count Promotion Tier (100% Save-Safe — defaults to 0 kills!)
