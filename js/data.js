@@ -7,7 +7,7 @@
 (function () {
   const ACGame = (window.ACGame = window.ACGame || {});
 
-  ACGame.VERSION = '3.8.5';
+  ACGame.VERSION = '3.8.6';
 
   ACGame.FACTION_INFO = {
     arquebus: { name: 'アーキバス', color: '#48e5ff', accent: '#f0c24b' },
@@ -3266,11 +3266,11 @@
     boss_white_glint: {
       id: 'boss_white_glint', name: 'ホワイト・グリント', role: '【演習・敵専用】白き閃光・ネクスト',
       sprite: 'ac_white_glint', factionPal: 'pal_white_glint',
-      power: 165, ap: 3800, atk: 430, def: 40, move: 7, range: 4, vision: 7, shieldMax: 1500,
+      power: 175, ap: 3800, atk: 430, def: 40, move: 7, range: 4, vision: 7, shieldMax: 1500,
       weaponType: 'laser', isBoss: true, isFinalBoss: true, isCustomEnemyOnly: true, tacticalClass: 'assault',
       bossSkill: 'アサルトアーマー（コジマ粒子広域爆発）',
-      gimmickHint: '演習・敵専用NEXT：低AP(3800)ながら超機動(移7・QB回避25%)＆2回行動＆範囲スキル「アサルトアーマー」で戦場を翻弄する白き閃光！',
-      desc: 'カスタム演習にのみ敵専用として出現する、白銀の超高機動ネクスト。ナインボールに匹敵する戦闘力に加え、圧倒的な機動力と広域スキル「アサルトアーマー」で戦場を駆け抜ける。撃破すると実績「閃光堕とし」を解除！'
+      gimmickHint: '演習・敵専用NEXT：低AP(3800)ながら超機動(移7・QB回避28%)＆毎ターン3回連続行動＆範囲スキル「アサルトアーマー」で戦場を翻弄する白き閃光！',
+      desc: 'カスタム演習にのみ敵専用として出現する、白銀の超高機動ネクスト。ナインボールに匹敵する戦闘力に加え、毎ターン3回行動の圧倒的な機動力と広域スキル「アサルトアーマー」で戦場を駆け抜ける。撃破すると実績「閃光堕とし」を解除！'
     }
   };
 

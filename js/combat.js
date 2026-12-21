@@ -540,7 +540,7 @@
         skillUsesLeft: (data.skill && data.skill.maxUses) ? data.skill.maxUses : null,
         skillMaxUses: (data.skill && data.skill.maxUses) ? data.skill.maxUses : null,
         acs: 0,
-        acsMax: data.id === 'boss_nineball_seraph' ? 340 : (data.id === 'boss_nineball' ? 240 : (data.id === 'boss_white_glint' ? 230 : (data.isFinalBoss ? 220 : (data.isBoss ? 170 : 100)))),
+        acsMax: data.id === 'boss_nineball_seraph' ? 340 : (data.id === 'boss_nineball' ? 240 : (data.id === 'boss_white_glint' ? 240 : (data.isFinalBoss ? 220 : (data.isBoss ? 170 : 100)))),
         staggered: false,
         guarding: false,
         moved: false,
@@ -1349,7 +1349,7 @@
 
       // White Glint NEXT Quick Boost Hyper-Evasion (disabled while staggered!)
       if (defender.templateId === 'boss_white_glint' && !defender.staggered) {
-        const qbAvoid = defender.rebooted ? 0.38 : 0.25;
+        const qbAvoid = defender.rebooted ? 0.40 : 0.28;
         dmg *= (1 - qbAvoid);
         notes.push(`超機動QB回避-${Math.round(qbAvoid * 100)}%`);
       }
@@ -1821,7 +1821,7 @@
         unit.shieldMax = 1200;
         unit.shield = 1200;
         unit.move = 9;
-        unit.atk = 640;
+        unit.atk = 650;
         unit.acs = 0;
         unit.staggered = false;
         unit.aaCd = 0;
@@ -1838,7 +1838,7 @@
         this.showBanner('REBOOT // ホワイト・グリント 再起動（機動力・攻撃性能 限界突破！）', 2.8);
         this.showMercCutin(unit, 'REBOOT', true);
         this.pushFeed('通信[戦術観測] 「ネクスト、ホワイト・グリントの撃破を… いや、待て… 再起動だと！ 有り得るのか、こんなネクストが…」');
-        this.pushFeed('⚡ 緊急警告：ホワイト・グリントが撃墜寸前で【再起動】！APは2400へ低下したが、機動力(移9/QB回避38%)と攻撃性能(攻640・毎ターン3回行動)がセラフを超越！！');
+        this.pushFeed('⚡ 緊急警告：ホワイト・グリントが撃墜寸前で【再起動】！APは2400へ低下したが、機動力(移9/QB回避40%)と攻撃性能(攻650・毎ターン4回行動)がセラフを超越！！');
         if (ACGame.showVisualAlert) {
           ACGame.showVisualAlert('⚡ ホワイト・グリント再起動！セラフ越えの超火力＆超機動へ移行！', 'warn');
         }
@@ -2167,7 +2167,7 @@
           if (isWhiteGlint) {
             if (e.aaCd > 0) e.aaCd = Math.max(0, e.aaCd - 1);
             if (!e.staggered && e.shield < e.shieldMax) {
-              const paRegen = Math.min(e.rebooted ? 360 : 280, e.shieldMax - e.shield);
+              const paRegen = Math.min(e.rebooted ? 400 : 300, e.shieldMax - e.shield);
               e.shield += paRegen;
               this.addFloatText(e.x, e.y, `PA +${paRegen}`, '#5ce8ff');
             }
@@ -2285,11 +2285,11 @@
             }
           }
 
-          // Nine-Ball acts TWICE/turn; White Glint acts TWICE (THREE TIMES after Reboot); Seraph acts TWICE in Phase 1 and THREE TIMES in Phase 2!
+          // Nine-Ball acts TWICE/turn; White Glint acts THREE TIMES (FOUR TIMES after Reboot); Seraph acts TWICE in Phase 1 and THREE TIMES in Phase 2!
           const actionCount = isSeraph
             ? (wasStaggered ? 1 : (e.phase2Triggered ? 3 : 2))
             : isWhiteGlint
-              ? (e.rebooted ? 3 : 2)
+              ? (e.rebooted ? 4 : 3)
               : (isNineball ? 2 : 1);
           for (let actIdx = 0; actIdx < actionCount; actIdx++) {
             if (!this.running || this.finished) return;
@@ -2412,7 +2412,7 @@
                 (nearForAA.length >= 2 || actIdx >= 1 || e.rebooted);
 
               if (triggerAssaultArmor) {
-                e.aaCd = 2;
+                e.aaCd = e.rebooted ? 1 : 2;
                 e.shield = 0; // Authentic ACfA trade-off: discharges Primal Armor into a Kojima shockwave!
                 this.shakeTimer = 28;
                 this.effects.push({ type: 'assault_armor', x: from.cx, y: from.cy, life: 28 });
@@ -2457,13 +2457,13 @@
               // Nine-Ball / Seraph 2nd action fires shoulder grenade AoE; Seraph 3rd action in Phase 2 fires Moonlight Slash; White Glint Reboot 3rd action fires Overed Missile Salvo!
               const isNineballGrenade = (isNineball || isSeraph) && actIdx === 1;
               const isSeraphMoonlight = isSeraph && actIdx === 2;
-              const isWhiteGlintSalvo = isWhiteGlint && actIdx === 2;
+              const isWhiteGlintSalvo = isWhiteGlint && (e.rebooted ? actIdx === 3 : actIdx === 2);
               if (isNineballGrenade || isSeraphMoonlight || isWhiteGlintSalvo || (e.isBoss && !isWhiteGlint && this.turn % 2 === 0 && e.uid !== telegraphedBossUid && (e.weaponType === 'coral' || e.weaponType === 'missile_swarm' || e.weaponType === 'plasma_burst'))) {
                 this.pushFeed(
                   isSeraphMoonlight
                     ? `ナインボール＝セラフ第2形態・3連撃【月光レーザーブレード光波】！`
                     : isWhiteGlintSalvo
-                      ? `ホワイト・グリント再起動連撃【051ANNR＆SALINE05超高速飽和射撃】！`
+                      ? `ホワイト・グリント${e.rebooted ? '極限4連撃' : '3連撃'}【051ANNR＆SALINE05超高速飽和射撃】！`
                       : isNineballGrenade
                         ? `${e.name} の連続行動【肩部グレネードキャノン掃射】！`
                         : `${e.name} の必殺攻撃【${e.bossSkill || '広範囲掃射'}】！`
