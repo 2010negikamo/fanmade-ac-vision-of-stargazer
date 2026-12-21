@@ -656,6 +656,12 @@
       setTimeout(() => this.playTone(960, 0.18, 'triangle', 0.05, 1280), 80);
     }
 
+    repair() {
+      this.playTone(523, 0.12, 'sine', 0.06, 659);
+      setTimeout(() => this.playTone(659, 0.14, 'triangle', 0.06, 784), 75);
+      setTimeout(() => this.playTone(1046, 0.18, 'sine', 0.05, 1046), 155);
+    }
+
     explosion() {
       this.playNoise(0.24, 0.08, 260);
       this.playTone(120, 0.22, 'square', 0.05, 36);

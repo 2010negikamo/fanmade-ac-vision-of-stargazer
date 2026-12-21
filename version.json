@@ -1,5 +1,5 @@
 {
-  "version": "3.5.0",
+  "version": "3.6.0",
   "url": "https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases",
-  "notes": "視認性＆快適性アップデート（射程内全敵のKILL!/STUN!/予想ダメ常時表示・行動状態バッジ・次機体ボタン・部隊リスト絞り込み・前回編成復元・無防備拠点G0＆ジャンプ）"
+  "notes": "戦場応急処置ユニット2種（野戦応急リペアMT・重装リペア＆補給車両）実装、および非ボス戦限定で低確率出現する敵回復機（+HEAL表示＆専用AI）を追加"
 }

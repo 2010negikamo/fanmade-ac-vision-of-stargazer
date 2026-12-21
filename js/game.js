@@ -13,7 +13,7 @@
   const SETTINGS_KEY = 'ac_vos_settings_v1';
   const GALLERY_KEY = 'ac_vos_gallery_v1';
   const ACH_KEY = 'ac_vos_ach_v1';
-  const APP_VERSION = ACGame.VERSION || '3.5.0';
+  const APP_VERSION = ACGame.VERSION || '3.6.0';
   const UPDATE_RELEASES_URL = 'https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases';
   const UPDATE_GITHUB_API_URL = 'https://api.github.com/repos/2010negikamo/fanmade-ac-vision-of-stargazer/releases/latest';
   const UPDATE_VERSION_JSON_URL = 'https://2010negikamo.github.io/fanmade-ac-vision-of-stargazer/version.json';
@@ -151,6 +151,7 @@
       sortieCost: extra.sortieCost !== undefined ? extra.sortieCost : (tpl.sortieCost || 2500),
       shieldMax: extra.shieldMax || tpl.shieldMax || 0,
       frontArmor: !!tpl.frontArmor,
+      isHealer: !!tpl.isHealer,
       garrisonSpecialist: !!tpl.garrisonSpecialist,
       garrisonMult: tpl.garrisonMult || 1.0,
       reconBonus: !!tpl.reconBonus,
@@ -1930,6 +1931,7 @@
           const tpl = ACGame.UNIT_TEMPLATES[u.templateId];
           if (tpl.skill) u.skill = Object.assign({}, tpl.skill);
           u.frontArmor = !!tpl.frontArmor;
+          u.isHealer = !!tpl.isHealer;
           u.garrisonSpecialist = !!tpl.garrisonSpecialist;
           u.garrisonMult = tpl.garrisonMult || 1.0;
         }
@@ -2477,6 +2479,7 @@
       if (u.role || u.archetypeLabel) badges.push(`<span class="badge cyan">${u.role || u.archetypeLabel}</span>`);
       badges.push(`<span class="badge">${ctLabel}</span>`);
       if (u.isBoss || u.isFinalBoss) badges.push('<span class="badge coral">BOSS</span>');
+      if (u.isHealer || (tpl && tpl.isHealer)) badges.push('<span class="badge heal">✚ 回復機</span>');
       if (u.garrisonSpecialist) badges.push(`<span class="badge cyan">🛡 防衛特化 ×${(u.garrisonMult || 1.5).toFixed(2)}</span>`);
       if (u.frontArmor) badges.push('<span class="badge gold">正面鉄壁(-70%)</span>');
       if (u.isIrregular) badges.push('<span class="badge coral">IRREGULAR</span>');
@@ -2539,7 +2542,9 @@
         const cdStr = isCombatUnit
           ? (u.skillCd > 0 ? `残CD ${u.skillCd}T` : 'READY')
           : `CD ${sk.cd || 2}T`;
-        skillBox.innerHTML = `<div class="sub-title" style="margin-bottom:4px;">固有スキル：${sk.name} <span class="cyan">[${cdStr}]</span></div>${sk.desc || ''}`;
+        const isCoverIgnore = !!(sk.ignoreLoS || sk.ignoreCover || sk.type === 'pilebunker' || /ミサイル|ロケット|スープ|フルコース/.test(`${sk.name || ''} ${sk.desc || ''}`));
+        const coverBadge = isCoverIgnore ? ' <span class="badge gold">壁・遮蔽無視</span>' : '';
+        skillBox.innerHTML = `<div class="sub-title" style="margin-bottom:4px;">固有スキル：${sk.name} <span class="cyan">[${cdStr}]</span>${coverBadge}</div>${sk.desc || ''}`;
         skillBox.classList.remove('hidden');
       } else if (bsk) {
         skillBox.innerHTML = `<div class="sub-title" style="margin-bottom:4px;">ボス警戒武装：${bsk}</div>広域掃射または高出力チャージ攻撃を繰り出します。`;
@@ -2551,6 +2556,7 @@
       // Special Traits & Gimmicks
       const traitsBox = document.getElementById('udetail-traits');
       const traitNotes = [];
+      if (u.isHealer || (tpl && tpl.isHealer)) traitNotes.push('戦場応急処置（回復機）：戦闘能力はほぼ皆無だが、味方のAP回復とスタッガー解除が可能');
       if (u.frontArmor || (tpl && tpl.frontArmor)) traitNotes.push('正面鉄壁：正面からの攻撃を70%軽減（側面・背面・パイルが有効）');
       if (u.stealth || (tpl && tpl.stealth)) traitNotes.push('光学迷彩ステルス：索敵または近接するまで視認不可');
       if (u.coralBarrier || (tpl && tpl.coralBarrier)) traitNotes.push('多重コーラル防壁：通常攻撃を85%軽減（オーバードレールキャノン特効）');
@@ -3304,6 +3310,8 @@
         pick.target.enemies = this.buildOccupyingEnemies(pick.attacker, s.day || 0);
         pick.target.hiredMerc = null;
         pick.target.mercCheckedOwner = null;
+        pick.target.healerCheckedOwner = null;
+        pick.target.hasEnemyHealer = false;
         if (s.bribedNodes && s.bribedNodes[pick.target.id]) delete s.bribedNodes[pick.target.id];
         this.addSitrep(
           `【勢力間抗争】${atkName}が${defName}領「${pick.target.name}」へ侵攻！→ 結果：${atkName}が同拠点を奪取し、戦域の勢力図が塗り替わった！`,
@@ -3483,6 +3491,8 @@
           : this.buildOccupyingEnemies(raid.attackerKey, this.state.day || 0);
       node.hiredMerc = null;
       node.mercCheckedOwner = null;
+      node.healerCheckedOwner = null;
+      node.hasEnemyHealer = false;
       this.state.roster.forEach((u) => {
         if (u.garrisonNodeId === node.id) u.garrisonNodeId = null;
       });
@@ -4586,18 +4596,46 @@
       } else if (mode === 'raid') {
         const r = this.state.activeRaid;
         if (!r) return;
+        const raidEnemies = r.enemies.slice();
+        const raidHasBoss = raidEnemies.some((eid) => {
+          const t = ACGame.UNIT_TEMPLATES[eid];
+          return t && (t.isBoss || t.isFinalBoss);
+        });
+        if (!raidHasBoss && raidEnemies.length < 6) {
+          if (r.healerChecked === undefined) {
+            r.healerChecked = true;
+            r.hasEnemyHealer = Math.random() < 0.22;
+          }
+          if (r.hasEnemyHealer && !raidEnemies.includes('enemy_repair_mt')) {
+            raidEnemies.push('enemy_repair_mt');
+          }
+        }
         this.pendingMission = {
           mode: 'raid',
           nodeId: node.id,
           title: `緊急防衛戦：${node.name}（対 ${r.attackerName}）`,
           briefing: `${r.attackerName}の強襲部隊が「${node.name}」へ侵入！防衛に成功すれば拠点を守り抜けます。`,
           terrain: node.terrain,
-          enemies: r.enemies.slice(),
+          enemies: raidEnemies,
           enemyMerc: r.enemyMerc || null
         };
       } else {
         if (!node.enemies || node.enemies.length === 0) {
           node.enemies = this.buildOccupyingEnemies(node.owner, this.state.day || 0);
+        }
+        const atkEnemies = node.enemies.slice();
+        const atkHasBoss = atkEnemies.some((eid) => {
+          const t = ACGame.UNIT_TEMPLATES[eid];
+          return t && (t.isBoss || t.isFinalBoss);
+        });
+        if (!atkHasBoss && atkEnemies.length < 6) {
+          if (node.healerCheckedOwner !== node.owner) {
+            node.healerCheckedOwner = node.owner;
+            node.hasEnemyHealer = Math.random() < 0.22;
+          }
+          if (node.hasEnemyHealer && !atkEnemies.includes('enemy_repair_mt')) {
+            atkEnemies.push('enemy_repair_mt');
+          }
         }
         const hiredMerc = this.ensureNodeEnemyMerc(node);
         this.pendingMission = {
@@ -4606,7 +4644,7 @@
           title: `${node.name} 攻略作戦`,
           briefing: node.desc,
           terrain: node.terrain,
-          enemies: node.enemies.slice(),
+          enemies: atkEnemies,
           enemyMerc: hiredMerc || null
         };
       }
@@ -4766,8 +4804,8 @@
           card.innerHTML = `
             <canvas class="unit-icon-canvas" width="38" height="38"></canvas>
             <div class="unit-meta">
-              <div class="unit-name unit-name-row">${this.renderRoleBadge(tpl)}<span class="unit-name-text">${tpl.name}</span>${tpl.isBoss ? ' <span class="badge coral">BOSS</span>' : ''}</div>
-              <div class="unit-sub">AP:${tpl.ap} 攻:${tpl.atk} 防:${tpl.def}${tpl.frontArmor ? ' / 正面鉄壁' : ''}${tpl.stealth ? ' / ステルス' : ''}${tpl.coralBarrier ? ' / コーラル防壁' : ''}</div>
+              <div class="unit-name unit-name-row">${this.renderRoleBadge(tpl)}<span class="unit-name-text">${tpl.name}</span>${tpl.isHealer ? ' <span class="badge heal">✚回復機</span>' : ''}${tpl.isBoss ? ' <span class="badge coral">BOSS</span>' : ''}</div>
+              <div class="unit-sub">AP:${tpl.ap} 攻:${tpl.atk} 防:${tpl.def}${tpl.isHealer ? ' / 敵HP回復(優先撃破!)' : ''}${tpl.frontArmor ? ' / 正面鉄壁' : ''}${tpl.stealth ? ' / ステルス' : ''}${tpl.coralBarrier ? ' / コーラル防壁' : ''}</div>
               ${tpl.gimmickHint ? `<div class="unit-skill-line">${tpl.gimmickHint}</div>` : ''}
             </div>
           `;
@@ -4922,8 +4960,11 @@
 
       const detailBox = document.getElementById('unit-detail-box');
       if (sel) {
+        const isCoverIgnore = sel.skill && c.skillIgnoresCover && c.skillIgnoresCover(sel.skill);
+        const isHealSk = sel.skill && c.isHealSkill && c.isHealSkill(sel.skill);
+        const usesTag = sel.skillUsesLeft !== null && sel.skillUsesLeft !== undefined ? ` / 残${sel.skillUsesLeft}/${sel.skillMaxUses}` : '';
         const skTxt = sel.skill
-          ? `<div class="unit-skill-line">固有: ${sel.skill.name} ${sel.skillCd > 0 ? `(CD:${sel.skillCd})` : '(READY)'} — ${sel.skill.desc}</div>`
+          ? `<div class="unit-skill-line">固有: ${sel.skill.name} ${sel.skillCd > 0 ? `(CD:${sel.skillCd}${usesTag})` : `(READY${usesTag})`}${isHealSk ? ' <span class="badge heal">✚応急処置</span>' : isCoverIgnore ? ' <span class="badge gold">壁・遮蔽無視</span>' : ''} — ${sel.skill.desc}</div>`
           : '';
         detailBox.innerHTML = `
           <strong>${sel.name}</strong><br>
@@ -4944,11 +4985,13 @@
       setBtn('cmd-move', isPlayer && !sel.moved && !sel.staggered, c.actionMode === 'move');
       setBtn('cmd-attack', isPlayer && !sel.acted && !sel.staggered, c.actionMode === 'attack');
       const skBtn = document.getElementById('cmd-skill');
+      const skUsesStr = sel && sel.skillUsesLeft !== null && sel.skillUsesLeft !== undefined ? ` (${sel.skillUsesLeft}/${sel.skillMaxUses})` : '';
+      const skHasUses = !sel || sel.skillUsesLeft === null || sel.skillUsesLeft === undefined || sel.skillUsesLeft > 0;
       skBtn.innerHTML = sel && sel.skill
-        ? `<span class="cmd-skill-tag"><span class="kbd-hint">[3]</span>固有スキル</span><span class="cmd-skill-name">${sel.skill.name}</span>`
+        ? `<span class="cmd-skill-tag"><span class="kbd-hint">[3]</span>${sel.isHealer ? '✚回復' : '固有スキル'}${skUsesStr}</span><span class="cmd-skill-name">${sel.skill.name}</span>`
         : '<span class="kbd-hint">[3]</span>固有スキル';
-      skBtn.title = sel && sel.skill ? `${sel.skill.name}: ${sel.skill.desc}` : '';
-      setBtn('cmd-skill', isPlayer && !sel.acted && !sel.staggered && sel.skill && sel.skillCd === 0, c.actionMode === 'skill');
+      skBtn.title = sel && sel.skill ? `${sel.skill.name}${skUsesStr}: ${sel.skill.desc}` : '';
+      setBtn('cmd-skill', isPlayer && !sel.acted && !sel.staggered && sel.skill && sel.skillCd === 0 && skHasUses, c.actionMode === 'skill');
       setBtn('cmd-scan', isPlayer && !sel.acted && !sel.staggered, false);
       setBtn('cmd-guard', isPlayer && !sel.acted, false);
       setBtn('cmd-retreat', isPlayer && sel.x === 0, false);
@@ -5143,6 +5186,10 @@
       if (node && (summary.outcome === 'victory' || defeatedMercNames.length > 0)) {
         node.hiredMerc = null;
         node.mercCheckedOwner = null;
+      }
+      if (node && summary.outcome === 'victory') {
+        node.healerCheckedOwner = null;
+        node.hasEnemyHealer = false;
       }
       let unlockMsg = '';
 
@@ -5890,6 +5937,7 @@
         const card = document.createElement('div');
         card.className = `unit-card role-border-${tc.key} ${isLocked ? 'locked-prod' : tpl.requiresFlag ? 'selected' : ''}`;
         const prodTags = [];
+        if (tpl.isHealer) prodTags.push('<span class="badge heal">✚ 戦場回復機</span>');
         if (tpl.garrisonSpecialist) prodTags.push(`<span class="badge cyan">駐留×${(tpl.garrisonMult || 1.55).toFixed(2)}</span>`);
         if (isLocked) prodTags.push('<span class="badge warn">🔒 終盤解放</span>');
         else if (tpl.uniqueMax) prodTags.push('<span class="badge gold">固有1機</span>');

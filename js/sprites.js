@@ -85,7 +85,9 @@
     merc_olive: { d: '#21291d', m: '#4e6142', l: '#7d946e', a: '#d46a2e', g: '#ffd452' },
     merc_amber: { d: '#302412', m: '#b57b24', l: '#e0ab4a', a: '#3a4654', g: '#fff080' },
     merc_teal: { d: '#14282e', m: '#2a7582', l: '#5cb0bd', a: '#e06448', g: '#78ffff' },
-    merc_steel: { d: '#22262e', m: '#6e788a', l: '#aeb8c9', a: '#48a8e8', g: '#80e8ff' }
+    merc_steel: { d: '#22262e', m: '#6e788a', l: '#aeb8c9', a: '#48a8e8', g: '#80e8ff' },
+    pal_healer_ally: { d: '#16302a', m: '#dcece6', l: '#ffffff', a: '#2ce07a', g: '#5effa3' },
+    pal_healer_enemy: { d: '#183622', m: '#30a658', l: '#9dffbe', a: '#ffffff', g: '#66ff9e' }
   };
 
   // All sprites face RIGHT by default; flipX=true renders facing LEFT.
@@ -140,6 +142,44 @@
       '.....ksskksskkkk..',
       '....kaak..kaak....',
       '...kkkkkkkkkkkk...',
+      '..................',
+      '..................'
+    ],
+
+    // 16x14 Field Repair Work MT (Prominent Cross Emblem + Welding Arm)
+    repair_mt: [
+      '....kkkkkk......',
+      '...kllllllk.....',
+      '...klgglllk.....',
+      '..kmmmaammmk....',
+      '.kmmmaaaammmkkk.',
+      '.kmmmaaaammmsssk',
+      '.kdmmaaaammdsssk',
+      '..kddmaamddk.kk.',
+      '...kddddddk.....',
+      '...kmmkkmmk.....',
+      '...kdk..kdk.....',
+      '..kmmk..kmmk....',
+      '..kddk..kddk....',
+      '.kkkk....kkkk...'
+    ],
+
+    // 18x16 Heavy Armored Mobile Repair & Supply Rig (Large Cross Container)
+    repair_rig: [
+      '....kkkkkkkkkk....',
+      '...kllllllllllk...',
+      '..kmmmmaaaammmmk..',
+      '.kmmmmmaaaammmmmk.',
+      '.kmmmaaaaaaaammmk.',
+      '.kmmmaaaaaaaammmk.',
+      '.kmmmmmaaaammmmmk.',
+      '.kddddmaaaamddddkk',
+      'kmmggggmmmmmmmmssk',
+      'kmmmmmmmmmmmmmmssk',
+      'kddddddddddddddkkk',
+      '.ksskksskksskkssk.',
+      '.kddkkddkkddkkddk.',
+      '.kkkkkkkkkkkkkkkk.',
       '..................',
       '..................'
     ],

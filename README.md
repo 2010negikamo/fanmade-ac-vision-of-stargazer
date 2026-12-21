@@ -1,4 +1,4 @@
-# ARMORED CORE: VISION OF STARGAZER (ver.3.5.0)
+# ARMORED CORE: VISION OF STARGAZER (ver.3.6.0)
 
 **『ARMORED CORE VI FIRES OF RUBICON』非公式ファンメイド（二次創作）ドット絵ストラテジーゲーム**
 
@@ -14,7 +14,7 @@ GitHub Pages の公開URLから PC・スマートフォン・タブレットの�
 - スマホでは **1本指ドラッグで地図移動・2本指ピンチで拡大縮小**、画面下のタブで **戦域マップ／出撃部隊／司令部** を切り替えられます。
 
 ### 2. Windows ネイティブアプリ版（タスクバーにピン留め可能）
-右側の **「Releases」** から最新の **`ac-vision-of-stargazer-ver.3.5.0-win.zip`** をダウンロードしてください。
+右側の **「Releases」** から最新の **`ac-vision-of-stargazer-ver.3.6.0-win.zip`** をダウンロードしてください。
 1. ZIPファイルを右クリック → **「すべて展開（解凍）」**
 2. 展開されたフォルダ内の **`ARMORED CORE VISION OF STARGAZER.exe`** をダブルクリックして起動
    - ※初回にWindowsの青い保護警告（「WindowsによってPCが保護されました」）が出た場合は、**「詳細情報」→「実行」** を押すと起動できます（未署名の個人制作アプリのため表示される仕様です）。

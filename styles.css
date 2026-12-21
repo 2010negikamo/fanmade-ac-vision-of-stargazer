@@ -386,6 +386,7 @@ canvas {
 .badge.gold { border-color: var(--gold); background: var(--gold-dim); color: #ffe28a; }
 .badge.cyan { border-color: var(--cyan); background: var(--cyan-dim); color: #9cf4ff; }
 .badge.coral { border-color: var(--coral); background: var(--coral-dim); color: #ff99a6; }
+.badge.heal { border-color: #48e890; background: rgba(32, 168, 92, 0.28); color: #9effc8; }
 
 /* Tactical Role Badges (強襲 / 支援 / 万能 / 防衛) */
 .role-badge {

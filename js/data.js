@@ -7,7 +7,7 @@
 (function () {
   const ACGame = (window.ACGame = window.ACGame || {});
 
-  ACGame.VERSION = '3.5.0';
+  ACGame.VERSION = '3.6.0';
 
   ACGame.FACTION_INFO = {
     arquebus: { name: 'アーキバス', color: '#48e5ff', accent: '#f0c24b' },
@@ -613,7 +613,7 @@
     const spr = u.sprite || '';
     if (tid === 'pca_p_ekdromoi' || tid === 'ekdromoi') return 'special';
     if (spr.startsWith('ac_')) return 'ac';
-    if (['mt_biped', 'mt_quad', 'mt_shield', 'turret_battery', 'armed_heli', 'drone_squad'].includes(spr)) {
+    if (['mt_biped', 'mt_quad', 'mt_shield', 'turret_battery', 'armed_heli', 'drone_squad', 'repair_mt', 'repair_rig'].includes(spr)) {
       return 'mt';
     }
     return 'special';
@@ -768,6 +768,9 @@
     branch_chartreuse: 'support',
     coyote_quad: 'support',
     guild_quad: 'support',
+    field_repair_mt: 'support',
+    heavy_repair_rig: 'support',
+    enemy_repair_mt: 'support',
     // Versatile (万能)
     arq_mt: 'versatile',
     vesper_snail: 'versatile',
@@ -2073,8 +2076,8 @@
       weaponType: 'kinetic_heavy', sortieCost: 6800, isAce: true, shieldMax: 300,
       costCoam: 68000, costSup: 30, upkeep: 5000, producible: true, ownerFaction: 'balam', uniqueMax: 1,
       skill: {
-        name: '重装ミサイル強襲', cd: 3, type: 'aoe_self_shield', range: 2, mult: 1.55, acs: 80,
-        desc: '周囲へバズーカと連装ミサイルを叩き込みつつパルスアーマーを300回復！'
+        name: '重装ミサイル強襲', cd: 3, type: 'aoe_self_shield', range: 2, mult: 1.55, acs: 80, ignoreLoS: true,
+        desc: '周囲へバズーカと連装ミサイルを壁・遮蔽無視で叩き込みつつパルスアーマーを300回復！'
       },
       desc: 'レッドガン部隊の知性派副長。超重装フレームで戦線を強固に統率する。'
     },
@@ -2336,8 +2339,8 @@
       weaponType: 'laser', sortieCost: 6500, isAce: true, reconBonus: true, shieldMax: 340,
       costCoam: 0, costSup: 0, upkeep: 4600, producible: false, ownerFaction: 'rlf',
       skill: {
-        name: 'ニードル＆スライサー連撃', cd: 2, type: 'double_strike', range: 3, mult: 1.75, acs: 90,
-        desc: 'エルカノ製最新鋭ALBAフレームの真価を発揮！ニードルミサイルと斬撃の後に再行動可能！'
+        name: 'ニードル＆スライサー連撃', cd: 2, type: 'double_strike', range: 3, mult: 1.75, acs: 90, ignoreLoS: true,
+        desc: 'エルカノ製最新鋭ALBAフレームの真価を発揮！遮蔽無視のニードルミサイルと斬撃の後に再行動可能！'
       },
       desc: 'アーキバスから帰還した真の解放戦線エース。ルビコンの空を取り戻すため戦う。'
     },
@@ -2460,8 +2463,8 @@
       costCoam: 94000, costSup: 46, upkeep: 7000, producible: true, ownerFaction: 'pca', requiresFlag: 'pca_balteus_unlocked', uniqueMax: 1,
       unlockHint: '5月15日「粛清命令」イベントで解放',
       skill: {
-        name: '全方位ミサイル飽和攻撃', cd: 3, type: 'aoe_self_shield', range: 4, mult: 1.6, acs: 85,
-        desc: 'リング状コンテナから無数のミサイルを斉射＋自身のパルスアーマーを300再生！'
+        name: '全方位ミサイル飽和攻撃', cd: 3, type: 'aoe_self_shield', range: 4, mult: 1.6, acs: 85, ignoreLoS: true,
+        desc: 'リング状コンテナから壁・遮蔽無視で無数のミサイルを斉射＋自身のパルスアーマーを300再生！'
       },
       desc: 'ウォッチポイント防衛の象徴たる自律無人決戦機。再生バリアと圧倒的弾幕で敵を呑み込む。'
     },
@@ -2560,8 +2563,8 @@
       weaponType: 'plasma', sortieCost: 5800, isAce: true, shieldMax: 280,
       costCoam: 58000, costSup: 28, upkeep: 4200, producible: true, ownerFaction: 'allmind',
       skill: {
-        name: 'マルチENライフル照射', cd: 2, type: 'pierce_stun', range: 4, mult: 1.7, acs: 90,
-        desc: '試作マルチENライフルとプラズマミサイルで敵のシールドとACSを一気に破壊！'
+        name: 'マルチENライフル照射', cd: 2, type: 'pierce_stun', range: 4, mult: 1.7, acs: 90, ignoreLoS: true,
+        desc: '試作マルチENライフルと遮蔽無視プラズマミサイルで敵のシールドとACSを一気に破壊！'
       },
       desc: 'オールマインド独自開発の試験フレームAC。バランスの取れた高性能と高衝撃武装を備える。'
     },
@@ -2754,7 +2757,7 @@
       ap: 1620, atk: 245, def: 40, move: 4, range: 4, vision: 5,
       weaponType: 'missile_swarm', sortieCost: 5600, isAce: true, shieldMax: 320,
       costCoam: 0, costSup: 0, upkeep: 4200, producible: false, ownerFaction: 'rad',
-      skill: { name: 'フルコース全弾飽和ミサイル', cd: 2, type: 'aoe_self_shield', range: 4, mult: 1.65, acs: 85, desc: '「スープ」と「アペリティフ」の全弾斉射で敵陣を焼き払いつつPA再生！' },
+      skill: { name: 'フルコース全弾飽和ミサイル', cd: 2, type: 'aoe_self_shield', range: 4, mult: 1.65, acs: 85, ignoreLoS: true, desc: '「スープ」と「アペリティフ」の壁・遮蔽無視ミサイル全弾斉射で敵陣を焼き払いつつPA再生！' },
       desc: 'RaDの頭目にしてオーバーシアーの中心人物。圧倒的なミサイル弾幕で戦場を制圧する。'
     },
     rad_p_smartcleaner: {
@@ -3049,6 +3052,44 @@
       gimmickHint: '演習・敵専用SUPER BOSS：毎ターン2回連続行動＋PA1200＋超火力！6対1でも油断すれば殲滅される！',
       desc: 'カスタム演習にのみ敵専用として出現する、正体不明の伝説の赤いAC。圧倒的な機動・装甲・2回連続行動で6機編成すら単騎で蹂躙する。撃破すると実績「ナインブレイカー」を解除！'
     },
+    // --- FIELD REPAIR / HEALER SUPPORT UNITS (戦場応急処置ユニット — 全勢力共通) ---
+    field_repair_mt: {
+      id: 'field_repair_mt', name: '野戦応急リペアMT', role: '戦場応急処置 [回復機]',
+      sprite: 'repair_mt', factionPal: 'pal_healer_ally', power: 16,
+      ap: 420, atk: 36, def: 18, move: 3, range: 1, vision: 3,
+      weaponType: 'kinetic', sortieCost: 900, isHealer: true,
+      costCoam: 9500, costSup: 4, upkeep: 420, producible: true, ownerFaction: 'all',
+      skill: {
+        name: '戦場応急リペア', cd: 1, type: 'heal_ally', range: 2, healPct: 0.35, clearAcs: true, maxUses: 4,
+        desc: '射程2以内の味方1機のAPを最大APの35%回復し、ACS蓄積とスタッガーを即座に解除する（1作戦4回まで）。'
+      },
+      desc: '戦闘能力は自衛機銃程度とほぼ皆無だが、前線後方で傷ついたエース機へ応急処置を施せる戦場工作MT。'
+    },
+    heavy_repair_rig: {
+      id: 'heavy_repair_rig', name: '重装リペア＆補給車両', role: '広域応急リペア [回復機]',
+      sprite: 'repair_rig', factionPal: 'pal_healer_ally', power: 26,
+      ap: 680, atk: 42, def: 28, move: 2, range: 1, vision: 3,
+      weaponType: 'kinetic', sortieCost: 1500, isHealer: true,
+      costCoam: 21000, costSup: 10, upkeep: 850, producible: true, ownerFaction: 'all',
+      skill: {
+        name: '広域応急リペア＆PA補給', cd: 2, type: 'heal_aoe', range: 2, healPct: 0.25, paAdd: 120, clearAcs: true, maxUses: 3,
+        desc: '射程2の指定マスと周囲1マスの味方をまとめてAP25%回復＋PA+120補強＆ACS解除！（1作戦3回まで）。'
+      },
+      desc: '大型リペアコンテナを搭載した装甲整備車輌。攻撃能力はほぼ無いが、複数機同時応急処置とPA補強で長期戦を支える。'
+    },
+    enemy_repair_mt: {
+      id: 'enemy_repair_mt', name: '野戦応急リペアMT [回復機]', role: '敵・戦場回復支援 [HEALER]',
+      sprite: 'repair_mt', factionPal: 'pal_healer_enemy', power: 20,
+      ap: 440, atk: 34, def: 18, move: 3, range: 1, vision: 3,
+      weaponType: 'kinetic', isHealer: true,
+      skill: {
+        name: '戦場応急リペア', cd: 2, type: 'heal_ally', range: 2, healPct: 0.28, clearAcs: true, maxUses: 3,
+        desc: '損傷した他の敵機のAPを28%回復し、スタッガーを解除する（最大3回）。優先撃破を推奨！'
+      },
+      gimmickHint: '✚回復機：傷ついた敵機を最大3回まで応急修理する！耐久は低いため優先撃破を推奨！',
+      desc: '通常戦力に低確率で随伴する敵陣営の戦場応急リペア機（ボス戦には出現しない）。戦闘力はほぼ無いが放置すると敵を回復する。'
+    },
+
     // --- BASE DEFENSE / GARRISON-SPECIALIST UNITS (防衛戦力特化ユニット) ---
     def_auto_bunker: {
       id: 'def_auto_bunker', name: '固定機関砲バンカー小隊', role: '拠点防衛特化 [駐留×1.75]',

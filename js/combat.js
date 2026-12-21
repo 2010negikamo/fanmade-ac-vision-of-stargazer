@@ -310,6 +310,12 @@
         this.pushFeed(`🛡 陣地防衛展開：防衛特化ユニット（${defSpecCount}機）が重防壁(PA+200)＆防御+10を展開！`);
         if (ACGame.showVisualAlert) ACGame.showVisualAlert(`🛡 陣地防衛展開：防衛特化機(${defSpecCount}機) PA+200＆防御+10！`, 'cyan');
       }
+      const enemyHealer = this.units.find((u) => u.side === 'enemy' && u.alive && u.isHealer);
+      if (enemyHealer) {
+        enemyHealer.spotted = true;
+        this.pushFeed(`✚ 警告：敵部隊に回復機「${enemyHealer.name}」を確認！敵の応急修理を防ぐため優先撃破を推奨！`);
+        if (ACGame.showVisualAlert) ACGame.showVisualAlert(`✚ 敵回復機「${enemyHealer.name}」を確認！優先撃破推奨`, 'gold');
+      }
       if (this.hqSupportCount > 0) {
         this.pushFeed(`警告：敵本拠点防衛網が稼働中！残存拠点（${this.hqSupportNames.slice(0, 3).join('・')}）から増援部隊が投入されます！`);
       }
@@ -430,6 +436,7 @@
         cdReduce: eff ? (eff.cdReduce || 0) : 0,
         coralBarrier: !!data.coralBarrier,
         frontArmor: !!data.frontArmor,
+        isHealer: !!data.isHealer,
         garrisonSpecialist: !!data.garrisonSpecialist,
         garrisonMult: data.garrisonMult || 1.0,
         stealth: !!data.stealth,
@@ -443,6 +450,8 @@
         defector: !!data.defector,
         skill: data.skill || null,
         skillCd: 0,
+        skillUsesLeft: (data.skill && data.skill.maxUses) ? data.skill.maxUses : null,
+        skillMaxUses: (data.skill && data.skill.maxUses) ? data.skill.maxUses : null,
         acs: 0,
         acsMax: data.id === 'boss_nineball_seraph' ? 340 : (data.id === 'boss_nineball' ? 240 : (data.isFinalBoss ? 220 : (data.isBoss ? 170 : 100))),
         staggered: false,
@@ -656,6 +665,45 @@
 
     getSelectedUnit() {
       return this.units.find((u) => u.uid === this.selectedUnitId && u.alive && !u.escaped) || null;
+    }
+
+    isHealSkill(sk) {
+      return !!(sk && (sk.type === 'heal_ally' || sk.type === 'heal_aoe'));
+    }
+
+    skillIgnoresCover(sk) {
+      if (!sk) return false;
+      if (sk.ignoreLoS || sk.ignoreCover || sk.type === 'pilebunker') return true;
+      const txt = `${sk.name || ''} ${sk.desc || ''}`;
+      return /ミサイル|ロケット|スープ|フルコース/.test(txt);
+    }
+
+    findBlockingAllyOnLine(x0, y0, x1, y1, targetUid, atkSet) {
+      const vx = x1 - x0;
+      const vy = y1 - y0;
+      const len2 = vx * vx + vy * vy;
+      if (len2 <= 1) return null;
+      const len = Math.sqrt(len2);
+      const targetDist = Math.abs(vx) + Math.abs(vy);
+      let best = null;
+      let bestDist = Infinity;
+
+      for (const a of this.units) {
+        if (a.side !== 'ally' || !a.alive || a.escaped || a.uid === targetUid) continue;
+        if (atkSet && !atkSet.has(`${a.x},${a.y}`)) continue;
+        const wx = a.x - x0;
+        const wy = a.y - y0;
+        const distA = Math.abs(wx) + Math.abs(wy);
+        if (distA <= 0 || distA >= targetDist) continue;
+        const t = (wx * vx + wy * vy) / len2;
+        if (t <= 0.05 || t >= 0.99) continue;
+        const perp = Math.abs(wx * vy - wy * vx) / len;
+        if (perp <= 0.68 && distA < bestDist) {
+          bestDist = distA;
+          best = a;
+        }
+      }
+      return best;
     }
 
     // Line-of-Sight check (Walls 'W' block shooting!)
@@ -904,12 +952,18 @@
         this.targetTiles = this.computeAttackTargets(u, null, false);
       } else if (mode === 'skill') {
         if (u.acted || u.staggered || !u.skill || u.skillCd > 0) return;
+        if (u.skillUsesLeft !== null && u.skillUsesLeft <= 0) return;
         if (u.skill.type === 'buff_scan') {
           this.executeScanSkill(u);
           return;
         }
         this.actionMode = 'skill';
-        this.targetTiles = this.computeAttackTargets(u, u.skill.range, !!u.skill.ignoreLoS);
+        if (this.isHealSkill(u.skill)) {
+          this.targetTiles = this.computeAttackTargets(u, u.skill.range, true);
+          this.targetTiles.add(`${u.x},${u.y}`);
+        } else {
+          this.targetTiles = this.computeAttackTargets(u, u.skill.range, this.skillIgnoresCover(u.skill));
+        }
       } else if (mode === 'scan') {
         if (u.acted || u.staggered) return;
         this.executeScan(u);
@@ -971,7 +1025,17 @@
           ACGame.audio.click();
           this.actionMode = null;
           this.reachableMap.clear();
-          // Automatically switch to attack mode if an enemy is in range
+          // Automatically switch to heal mode for Healers if an ally can be healed, else attack mode if an enemy is in range
+          const canHealSkill = u.isHealer && u.skill && this.isHealSkill(u.skill) && u.skillCd === 0 && (u.skillUsesLeft === null || u.skillUsesLeft > 0);
+          if (canHealSkill && !u.acted) {
+            const healTiles = this.computeAttackTargets(u, u.skill.range, true);
+            healTiles.add(`${u.x},${u.y}`);
+            const hasInjuredAlly = this.units.some((a) => a.side === 'ally' && a.alive && !a.escaped && (a.ap < a.maxAp || a.staggered || a.acs > 0) && healTiles.has(`${a.x},${a.y}`));
+            if (hasInjuredAlly) {
+              this.setActionMode('skill');
+              return;
+            }
+          }
           const atkTiles = this.computeAttackTargets(u, null, false);
           const hasEnemyInRange = this.units.some((e) => e.side === 'enemy' && e.alive && e.spotted && atkTiles.has(`${e.x},${e.y}`));
           if (hasEnemyInRange && !u.acted) {
@@ -979,6 +1043,15 @@
           } else {
             this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
           }
+          return;
+        }
+      }
+
+      // Heal Skill Execution (Takes priority over clicking another ally to select!)
+      if (this.actionMode === 'skill' && this.targetTiles.has(key)) {
+        const u = this.getSelectedUnit();
+        if (u && this.isHealSkill(u.skill)) {
+          this.executePlayerHeal(u, tx, ty);
           return;
         }
       }
@@ -1042,10 +1115,14 @@
       const notes = [];
       if (this.coralStormTurns > 0) notes.push('コーラル嵐+15%');
 
-      // Cover defense bonus (ignored by arc AoE / pilebunker)
-      if (dTile.defBonus > 0 && !(sk && (sk.ignoreLoS || sk.type === 'pilebunker'))) {
-        dmg *= (1 - dTile.defBonus);
-        notes.push(`遮蔽-${Math.round(dTile.defBonus * 100)}%`);
+      // Cover defense bonus (ignored by missile / arc AoE / ignoreLoS / pilebunker skills!)
+      if (dTile.defBonus > 0) {
+        if (sk && this.skillIgnoresCover(sk)) {
+          notes.push('遮蔽無視!');
+        } else {
+          dmg *= (1 - dTile.defBonus);
+          notes.push(`遮蔽-${Math.round(dTile.defBonus * 100)}%`);
+        }
       }
 
       // Guarding bonus
@@ -1084,6 +1161,74 @@
       }
 
       return { dmg: Math.round(dmg), notes };
+    }
+
+    executePlayerHeal(healer, tx, ty) {
+      const sk = healer.skill;
+      if (!sk || !this.isHealSkill(sk)) return;
+      if (healer.skillUsesLeft !== null && healer.skillUsesLeft <= 0) return;
+
+      const targets = [];
+      if (sk.type === 'heal_aoe') {
+        this.units.forEach((a) => {
+          if (a.side === 'ally' && a.alive && !a.escaped && Math.abs(a.x - tx) + Math.abs(a.y - ty) <= 1) {
+            targets.push(a);
+          }
+        });
+      } else {
+        const direct = this.getUnitAt(tx, ty);
+        if (direct && direct.side === 'ally' && direct.alive && !direct.escaped) {
+          targets.push(direct);
+        }
+      }
+
+      if (targets.length === 0) {
+        this.pushFeed('指定範囲に回復対象の味方機がいません。味方機がいるマスを選択してください。');
+        ACGame.audio.alert();
+        this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
+        return;
+      }
+
+      this.lastMoveUndo = null;
+      healer.facingLeft = tx < healer.x;
+      if (healer.skillUsesLeft !== null) healer.skillUsesLeft = Math.max(0, healer.skillUsesLeft - 1);
+      healer.skillCd = Math.max(1, (sk.cd || 1) - (healer.cdReduce || 0));
+      healer.acted = true;
+      healer.moved = true;
+      this.ammoExpense += sk.type === 'heal_aoe' ? 1400 : 800;
+
+      const healedNotes = [];
+      targets.forEach((t) => {
+        const healAmt = Math.max(1, Math.round(t.maxAp * (sk.healPct || 0.35)));
+        const beforeAp = t.ap;
+        t.ap = Math.min(t.maxAp, t.ap + healAmt);
+        const gained = t.ap - beforeAp;
+        if (sk.paAdd) {
+          t.shieldMax = Math.max(t.shieldMax || 0, sk.paAdd);
+          t.shield = Math.min(t.shieldMax, (t.shield || 0) + sk.paAdd);
+        }
+        let clearedStun = false;
+        if (sk.clearAcs) {
+          if (t.staggered) clearedStun = true;
+          t.acs = 0;
+          t.staggered = false;
+        }
+        const tc = this.tileCenter(t.x, t.y);
+        this.effects.push({ type: 'heal_burst', x: tc.cx, y: tc.cy, life: 24 });
+        const ft = clearedStun ? `+${gained} 復旧!` : sk.paAdd ? `+${gained} / PA+${sk.paAdd}` : `+${gained} REPAIR`;
+        this.addFloatText(t.x, t.y, ft, '#5effa3');
+        healedNotes.push(`${t.name}(AP+${gained}${sk.paAdd ? `/PA+${sk.paAdd}` : ''}${clearedStun ? '/スタッガー解除' : ''})`);
+      });
+
+      if (ACGame.audio && ACGame.audio.repair) ACGame.audio.repair();
+      else ACGame.audio.pulseArmor();
+      const remTxt = healer.skillUsesLeft !== null ? ` [残${healer.skillUsesLeft}/${healer.skillMaxUses}]` : '';
+      this.pushFeed(`✚ ${healer.name}: 【${sk.name}】実行！${healedNotes.join('・')}${remTxt}`);
+      this.actionMode = null;
+      this.reachableMap.clear();
+      this.targetTiles.clear();
+      this.autoSelectNextReady();
+      this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
     }
 
     executePlayerAttack(attacker, tx, ty, isSkill) {
@@ -1573,6 +1718,107 @@
             this.pushFeed('警告：ナインボール＝セラフがACS過負荷から緊急復帰し反撃へ転じた！');
           }
 
+          if (e.skillCd > 0) e.skillCd = Math.max(0, e.skillCd - 1);
+
+          // Dedicated Enemy Healer AI (Heals injured OTHER enemies; never infinite-heals self!)
+          if (e.isHealer) {
+            const allies = this.units.filter((a) => a.side === 'ally' && a.alive && !a.escaped);
+            if (allies.length === 0) break;
+            const otherEnemies = this.units.filter((o) => o.side === 'enemy' && o.alive && o.uid !== e.uid);
+            const canHeal = e.skill && this.isHealSkill(e.skill) && (e.skillCd || 0) === 0 && (e.skillUsesLeft === null || e.skillUsesLeft > 0);
+            const injured = otherEnemies
+              .filter((o) => o.staggered || o.ap < o.maxAp * 0.95)
+              .sort((a, b) => (b.staggered ? 1 : 0) - (a.staggered ? 1 : 0) || (a.ap / a.maxAp) - (b.ap / b.maxAp));
+
+            const reach = this.computeReachable(e);
+            reach.set(`${e.x},${e.y}`, 0);
+
+            if (canHeal && injured.length > 0) {
+              const patient = injured[0];
+              const hRange = e.skill.range || 2;
+              const pDistField = this.computeDistanceField(patient.x, patient.y);
+              let bestMove = { x: e.x, y: e.y };
+              let bestScore = -999999;
+
+              for (const key of reach.keys()) {
+                const [mx, my] = key.split(',').map(Number);
+                const tInfo = ACGame.TILE_INFO[this.grid[my][mx]];
+                const dPat = Math.abs(mx - patient.x) + Math.abs(my - patient.y);
+                const minAllyDist = Math.min(...allies.map((a) => Math.abs(mx - a.x) + Math.abs(my - a.y)));
+                let sc = 0;
+                if (dPat >= 1 && dPat <= hRange) {
+                  sc += 1000 + minAllyDist * 18 + (tInfo.defBonus || 0) * 60;
+                } else {
+                  const pd = pDistField.has(key) ? pDistField.get(key) : (dPat + 10);
+                  sc -= pd * 28;
+                  sc += minAllyDist * 4;
+                }
+                if (tInfo.hazardDmg) sc -= 40;
+                if (sc > bestScore) {
+                  bestScore = sc;
+                  bestMove = { x: mx, y: my };
+                }
+              }
+
+              if (bestMove.x !== e.x || bestMove.y !== e.y) {
+                e.facingLeft = bestMove.x < e.x;
+                e.x = bestMove.x;
+                e.y = bestMove.y;
+                this.recomputeVision();
+                this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
+                await this.sleep(280);
+              }
+
+              const finalDPat = Math.abs(e.x - patient.x) + Math.abs(e.y - patient.y);
+              if (finalDPat >= 1 && finalDPat <= hRange) {
+                const healAmt = Math.max(1, Math.round(patient.maxAp * (e.skill.healPct || 0.28)));
+                const prevAp = patient.ap;
+                patient.ap = Math.min(patient.maxAp, patient.ap + healAmt);
+                const gained = patient.ap - prevAp;
+                const clearedStun = !!patient.staggered;
+                patient.acs = 0;
+                patient.staggered = false;
+                if (e.skillUsesLeft !== null) e.skillUsesLeft = Math.max(0, e.skillUsesLeft - 1);
+                e.skillCd = e.skill.cd || 2;
+                e.spotted = true;
+                e.facingLeft = patient.x < e.x;
+                const tc = this.tileCenter(patient.x, patient.y);
+                this.effects.push({ type: 'heal_burst', x: tc.cx, y: tc.cy, life: 24 });
+                this.addFloatText(patient.x, patient.y, `+${gained} 敵回復!`, '#5effa3');
+                if (ACGame.audio && ACGame.audio.repair) ACGame.audio.repair();
+                const remStr = e.skillUsesLeft !== null ? `（残${e.skillUsesLeft}回）` : '';
+                this.pushFeed(`✚ 敵回復機 ${e.name} が ${patient.name} を応急修理（AP+${gained}${clearedStun ? '＆スタッガー解除' : ''}）${remStr}！`);
+                this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
+                await this.sleep(380);
+              }
+              continue;
+            } else if (otherEnemies.length > 0) {
+              // Stay safely behind allied enemy squad (avoid charging recklessly into frontline)
+              let bestSafe = { x: e.x, y: e.y };
+              let bestSafeScore = -999999;
+              for (const key of reach.keys()) {
+                const [mx, my] = key.split(',').map(Number);
+                const tInfo = ACGame.TILE_INFO[this.grid[my][mx]];
+                const minAllyDist = Math.min(...allies.map((a) => Math.abs(mx - a.x) + Math.abs(my - a.y)));
+                const minFriendDist = Math.min(...otherEnemies.map((o) => Math.abs(mx - o.x) + Math.abs(my - o.y)));
+                const sc = minAllyDist * 14 - Math.abs(minFriendDist - 2) * 10 + (tInfo.defBonus || 0) * 40 - (tInfo.hazardDmg ? 40 : 0);
+                if (sc > bestSafeScore) {
+                  bestSafeScore = sc;
+                  bestSafe = { x: mx, y: my };
+                }
+              }
+              if (bestSafe.x !== e.x || bestSafe.y !== e.y) {
+                e.facingLeft = bestSafe.x < e.x;
+                e.x = bestSafe.x;
+                e.y = bestSafe.y;
+                this.recomputeVision();
+                this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
+                await this.sleep(260);
+              }
+              continue;
+            }
+          }
+
           // Nine-Ball acts TWICE/turn; Seraph acts TWICE in Phase 1 and THREE TIMES in Phase 2 (1 action when recovering from stagger)!
           const actionCount = isSeraph ? (wasStaggered ? 1 : (e.phase2Triggered ? 3 : 2)) : (isNineball ? 2 : 1);
           for (let actIdx = 0; actIdx < actionCount; actIdx++) {
@@ -1581,12 +1827,12 @@
             const allies = this.units.filter((a) => a.side === 'ally' && a.alive && !a.escaped);
             if (allies.length === 0) break;
 
-            // Pick priority target (Bait expendables draw aggro, else closest/weakest)
+            // Pick priority target (Bait expendables draw aggro, else prioritize CLOSEST frontline ally!)
             let target = allies[0];
             let bestTargetScore = Infinity;
             for (const a of allies) {
               const d = Math.abs(a.x - e.x) + Math.abs(a.y - e.y);
-              const score = d * (a.expendable ? 0.45 : 1.0) + (a.ap / a.maxAp) * 1.2;
+              const score = d * (a.expendable ? 0.45 : 1.0) + (a.ap / a.maxAp) * 0.35;
               if (score < bestTargetScore) {
                 bestTargetScore = score;
                 target = a;
@@ -1647,14 +1893,32 @@
               await this.sleep(320);
             }
 
-            // Attack if any ally is in range + LoS
+            // Attack if any ally is in range + LoS (Prioritize closest frontline ally; intercept if another ally stands between!)
             const atkSet = this.computeAttackTargets(e, null, false);
             const shootable = allies.filter((a) => atkSet.has(`${a.x},${a.y}`));
             if (shootable.length > 0) {
-              shootable.sort((a, b) => (a.expendable ? -1 : 1) - (b.expendable ? -1 : 1) || a.ap - b.ap);
-              const victim = shootable[0];
+              shootable.sort((a, b) => {
+                const expDiff = (a.expendable ? 0 : 1) - (b.expendable ? 0 : 1);
+                if (expDiff !== 0) return expDiff;
+                const da = Math.abs(a.x - e.x) + Math.abs(a.y - e.y);
+                const db = Math.abs(b.x - e.x) + Math.abs(b.y - e.y);
+                if (da !== db) return da - db;
+                return a.ap - b.ap;
+              });
+              let victim = shootable[0];
+              let interceptedFor = null;
+              const blocker = this.findBlockingAllyOnLine(e.x, e.y, victim.x, victim.y, victim.uid, atkSet);
+              if (blocker) {
+                interceptedFor = victim.name;
+                victim = blocker;
+              }
               e.spotted = true;
               e.facingLeft = victim.x < e.x;
+
+              if (interceptedFor) {
+                this.addFloatText(victim.x, victim.y, 'COVER!', '#48e5ff');
+                this.pushFeed(`前衛遮断：${victim.name} が ${interceptedFor} への敵射線を割り込んで引き受けた！`);
+              }
 
               const from = this.tileCenter(e.x, e.y);
               const to = this.tileCenter(victim.x, victim.y);
@@ -2247,15 +2511,23 @@
           }
           if (this.targetTiles.has(key)) {
             const isOrc = this.actionMode === 'orc';
-            ctx.fillStyle = isOrc
-              ? 'rgba(240, 194, 75, 0.16)'
-              : cbMode
-                ? 'rgba(255, 153, 0, 0.28)'
-                : 'rgba(255, 71, 94, 0.24)';
+            const selNow = this.getSelectedUnit();
+            const isHealMode = this.actionMode === 'skill' && selNow && this.isHealSkill(selNow.skill);
+            ctx.fillStyle = isHealMode
+              ? (cbMode ? 'rgba(72, 232, 210, 0.28)' : 'rgba(46, 224, 128, 0.26)')
+              : isOrc
+                ? 'rgba(240, 194, 75, 0.16)'
+                : cbMode
+                  ? 'rgba(255, 153, 0, 0.28)'
+                  : 'rgba(255, 71, 94, 0.24)';
             ctx.fillRect(px + 1, py + 1, TILE_SIZE - 2, TILE_SIZE - 2);
-            ctx.strokeStyle = isOrc ? '#f0c24b' : (cbMode ? '#ffaa22' : '#ff475e');
+            ctx.strokeStyle = isHealMode ? '#5effa3' : (isOrc ? '#f0c24b' : (cbMode ? '#ffaa22' : '#ff475e'));
             ctx.strokeRect(px + 1.5, py + 1.5, TILE_SIZE - 3, TILE_SIZE - 3);
-            if (cbMode && !isOrc) {
+            if (isHealMode) {
+              ctx.fillStyle = 'rgba(180, 255, 212, 0.65)';
+              ctx.fillRect(px + TILE_SIZE - 8, py + 4, 5, 1.5);
+              ctx.fillRect(px + TILE_SIZE - 6.2, py + 2.2, 1.5, 5);
+            } else if (cbMode && !isOrc) {
               ctx.strokeStyle = 'rgba(255, 220, 140, 0.5)';
               ctx.beginPath();
               ctx.moveTo(px + 4, py + TILE_SIZE - 4);
@@ -2295,16 +2567,18 @@
         ctx.strokeRect(hx + 1, hy + 1, TILE_SIZE - 2, TILE_SIZE - 2);
         ctx.lineWidth = 1;
 
-        // Show 3x3 cross AoE preview for ORC or AoE skills
+        // Show 3x3 cross AoE preview for ORC, AoE attack skills, or AoE heal skills
         const sel = this.getSelectedUnit();
+        const isHealAoe = this.actionMode === 'skill' && sel && sel.skill && sel.skill.type === 'heal_aoe' && this.targetTiles.has(`${this.hoverTile.x},${this.hoverTile.y}`);
         const showAoe =
           this.actionMode === 'orc' ||
+          isHealAoe ||
           (this.actionMode === 'skill' && sel && sel.skill && (sel.skill.type === 'aoe_arc' || sel.skill.type === 'aoe_self_shield') && this.targetTiles.has(`${this.hoverTile.x},${this.hoverTile.y}`));
         if (showAoe) {
           [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => {
             const ax = this.hoverTile.x + dx, ay = this.hoverTile.y + dy;
             if (ax >= 0 && ax < GRID_N && ay >= 0 && ay < GRID_N) {
-              ctx.fillStyle = 'rgba(240, 194, 75, 0.34)';
+              ctx.fillStyle = isHealAoe ? 'rgba(66, 232, 140, 0.36)' : 'rgba(240, 194, 75, 0.34)';
               ctx.fillRect(BOARD_X + ax * TILE_SIZE + 2, BOARD_Y + ay * TILE_SIZE + 2, TILE_SIZE - 4, TILE_SIZE - 4);
             }
           });
@@ -2408,6 +2682,18 @@
           ctx.fillStyle = '#48e5ff';
           ctx.font = '8px monospace';
           ctx.fillText('DEF', bx + 5, by - 2);
+        } else if (u.isHealer) {
+          // Prominent Healer Tag so enemy & ally repair rigs are unmistakable on the grid!
+          const tagW = u.side === 'enemy' ? 30 : 12;
+          const tagX = Math.round(u.drawX - tagW / 2);
+          const tagY = Math.max(1, by - 10);
+          ctx.fillStyle = '#082414';
+          ctx.fillRect(tagX, tagY, tagW, 9);
+          ctx.strokeStyle = '#5effa3';
+          ctx.strokeRect(tagX + 0.5, tagY + 0.5, tagW - 1, 8);
+          ctx.fillStyle = '#7dffb8';
+          ctx.font = 'bold 7px monospace';
+          ctx.fillText(u.side === 'enemy' ? '+HEAL' : '+', tagX + 3, tagY + 7);
         }
 
         // Ally Action Readiness Micro-Badge at bottom-left (never overlaps Front Armor plate or CUD ▲!)
@@ -2506,6 +2792,17 @@
           ctx.lineTo(ef.x2, ef.y2);
           ctx.stroke();
           ctx.lineWidth = 1;
+        } else if (ef.type === 'heal_burst') {
+          const r = 5 + (24 - ef.life) * 1.1;
+          ctx.strokeStyle = '#5effa3';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(ef.x, ef.y, r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fillStyle = '#c4ffe0';
+          ctx.fillRect(Math.round(ef.x - 5), Math.round(ef.y - 1.5), 10, 3);
+          ctx.fillRect(Math.round(ef.x - 1.5), Math.round(ef.y - 5), 3, 10);
+          ctx.lineWidth = 1;
         } else if (ef.type === 'burst') {
           const r = (24 - ef.life) * 1.4;
           ctx.strokeStyle = ef.color;
@@ -2535,14 +2832,35 @@
         }
       }
 
-      // 5. On-Board Damage / KILL! / STAGGER! Previews (All In-Range Enemies + Detailed Hover Popup)
+      // 5. On-Board Heal Preview OR Damage / KILL! / STAGGER! Previews
       if (
         this.phase === 'player' &&
         !this.busy &&
         (this.actionMode === 'attack' || this.actionMode === 'skill')
       ) {
         const sel = this.getSelectedUnit();
-        if (sel) {
+        if (sel && this.actionMode === 'skill' && this.isHealSkill(sel.skill)) {
+          const sk = sel.skill;
+          this.units.forEach((a) => {
+            if (a.side !== 'ally' || !a.alive || a.escaped) return;
+            if (!this.targetTiles.has(`${a.x},${a.y}`)) return;
+            const healAmt = Math.max(1, Math.round(a.maxAp * (sk.healPct || 0.35)));
+            const chipText = a.staggered ? `+${healAmt} 復旧` : `+${healAmt} 回復`;
+            ctx.font = 'bold 8px "BIZ UDPGothic", sans-serif';
+            const cw = Math.max(36, Math.ceil(ctx.measureText(chipText).width) + 6);
+            const ch = 11;
+            const center = this.tileCenter(a.x, a.y);
+            const cx = Math.max(4, Math.min(this.W - cw - 4, Math.round(center.cx - cw / 2)));
+            const rawCy = Math.round(center.cy - 28);
+            const cy = rawCy < 4 ? Math.min(this.H - ch - 4, Math.round(center.cy + 14)) : rawCy;
+            ctx.fillStyle = 'rgba(6, 28, 16, 0.92)';
+            ctx.fillRect(cx, cy, cw, ch);
+            ctx.strokeStyle = '#5effa3';
+            ctx.strokeRect(cx + 0.5, cy + 0.5, cw - 1, ch - 1);
+            ctx.fillStyle = '#9effc8';
+            ctx.fillText(chipText, cx + 3, cy + 8.5);
+          });
+        } else if (sel) {
           const isSkill = this.actionMode === 'skill';
           const isAoE = isSkill && sel.skill && (sel.skill.type === 'aoe_arc' || sel.skill.type === 'aoe_self_shield');
           const cbMode = !!(ACGame.settings && ACGame.settings.colorblindMode);
@@ -2623,7 +2941,7 @@
             const ch = 11;
             const center = this.tileCenter(occ.x, occ.y);
             const cx = Math.max(4, Math.min(this.W - cw - 4, Math.round(center.cx - cw / 2)));
-            const statusLift = (occ.staggered || occ.guarding) ? 6 : 0;
+            const statusLift = (occ.staggered || occ.guarding || occ.isHealer) ? 8 : 0;
             const rawCy = Math.round(center.cy - 28 - statusLift);
             const cy = rawCy < 4 ? Math.min(this.H - ch - 4, Math.round(center.cy + 14)) : rawCy;
 
