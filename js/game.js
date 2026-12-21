@@ -16,7 +16,7 @@
   const GALLERY_KEY = 'ac_vos_gallery_v1';
   const ACH_KEY = 'ac_vos_ach_v1';
   const STARGAZER_HINT_KEY = 'ac_vos_stargazer_hint_v1';
-  const APP_VERSION = ACGame.VERSION || '3.8.1';
+  const APP_VERSION = ACGame.VERSION || '3.8.2';
   const UPDATE_RELEASES_URL = 'https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases';
   const UPDATE_GITHUB_API_URL = 'https://api.github.com/repos/2010negikamo/fanmade-ac-vision-of-stargazer/releases/latest';
   const UPDATE_VERSION_JSON_URL = 'https://2010negikamo.github.io/fanmade-ac-vision-of-stargazer/version.json';
@@ -55,6 +55,7 @@
     crtOverlay: true,
     screenShake: true,
     fastEnemyTurn: false,
+    enemyTurnSpeed: 1,
     reducedMotion: false,
     colorblindMode: false,
     commsMode: 'danmaku',
@@ -207,7 +208,10 @@
       this.saveSlotsMode = 'load';
       this.prodRoleFilter = 'all';
       this.rosterFilter = 'all';
+      this.rosterSort = 'default';
       this.undefendedJumpIdx = 0;
+      this.soundTestAutoPlay = false;
+      this.lastEndingShareText = '';
       this.activeStrategyTab = 'logistics';
       this.unreadIntelCount = 0;
       this.seenMercPoolSig = '';
@@ -620,6 +624,30 @@
       ACGame.audio.onTrackStart = (trackKey, track) => {
         this.showNowPlayingToast(trackKey, track, false);
       };
+      ACGame.audio.onTrackLoopEnd = (curKey) => {
+        const galModal = document.getElementById('modal-gallery');
+        if (!this.soundTestAutoPlay || !galModal || galModal.classList.contains('hidden')) return false;
+        const includeSecret = this.getUnlockedEndings().includes('stargazer_true');
+        const tracks = ACGame.audio.getTrackList ? ACGame.audio.getTrackList(includeSecret) : [];
+        if (tracks.length <= 1) return false;
+        const idx = tracks.findIndex((t) => t.key === curKey);
+        const next = tracks[(idx + 1) % tracks.length];
+        if (!next) return false;
+        setTimeout(() => {
+          if (!this.soundTestAutoPlay) return;
+          ACGame.audio.playBgm(next.key);
+          this.renderGallerySoundTest();
+        }, 40);
+        return true;
+      };
+      const btnSoundAuto = document.getElementById('btn-sound-autoplay');
+      if (btnSoundAuto) {
+        btnSoundAuto.addEventListener('click', () => {
+          this.soundTestAutoPlay = !this.soundTestAutoPlay;
+          ACGame.audio.click();
+          this.renderGallerySoundTest();
+        });
+      }
       document.getElementById('set-reduced-motion-toggle').addEventListener('click', () => {
         ACGame.settings.reducedMotion = !ACGame.settings.reducedMotion;
         this.applySettings();
@@ -882,6 +910,25 @@
       const modalFac = document.getElementById('modal-facility');
       if (btnCloseFac) btnCloseFac.addEventListener('click', closeFacModal);
       if (btnDoneFac) btnDoneFac.addEventListener('click', closeFacModal);
+      const btnFacToGarr = document.getElementById('btn-facility-to-garrison');
+      if (btnFacToGarr) {
+        btnFacToGarr.addEventListener('click', () => {
+          const nid = this.facilityNodeId;
+          const el = document.getElementById('modal-facility');
+          if (el) el.classList.add('hidden');
+          if (nid) this.openGarrisonModal(nid);
+        });
+      }
+      const btnGarrToFac = document.getElementById('btn-garrison-to-facility');
+      if (btnGarrToFac) {
+        btnGarrToFac.addEventListener('click', () => {
+          const nid = this.garrisonEditNodeId;
+          const el = document.getElementById('modal-garrison');
+          if (el) el.classList.add('hidden');
+          if (this.state) this.saveCampaign();
+          if (nid) this.openFacilityModal(nid);
+        });
+      }
       if (modalFac) {
         modalFac.addEventListener('click', (e) => {
           if (e.target.id === 'modal-facility') closeFacModal();
@@ -959,6 +1006,15 @@
       });
 
       // Ending buttons
+      const btnEndingShare = document.getElementById('btn-ending-share-x');
+      if (btnEndingShare) {
+        btnEndingShare.addEventListener('click', () => {
+          ACGame.audio.confirm();
+          const text = this.lastEndingShareText || '「ARMORED CORE: VISION OF STARGAZER」をクリアしました！ #ACVIOSfanmade https://2010negikamo.github.io/fanmade-ac-vision-of-stargazer/';
+          const intentUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`;
+          window.open(intentUrl, '_blank', 'noopener,noreferrer');
+        });
+      }
       document.getElementById('btn-ending-restart').addEventListener('click', () => {
         ACGame.audio.confirm();
         this.renderFactionSelect();
@@ -1060,7 +1116,12 @@
       document.getElementById('btn-end-turn').addEventListener('click', () => this.requestEndPlayerPhase());
       document.getElementById('btn-combat-abort').addEventListener('click', () => this.requestAbortBattle());
       document.getElementById('btn-combat-fast').addEventListener('click', () => {
-        ACGame.settings.fastEnemyTurn = !ACGame.settings.fastEnemyTurn;
+        const cur = ACGame.settings.enemyTurnSpeed !== undefined
+          ? Number(ACGame.settings.enemyTurnSpeed)
+          : (ACGame.settings.fastEnemyTurn ? 2.5 : 1);
+        const next = cur < 2 ? 2.5 : cur < 4 ? 5 : 1;
+        ACGame.settings.enemyTurnSpeed = next;
+        ACGame.settings.fastEnemyTurn = next >= 2;
         this.applySettings();
         this.saveSettings();
         ACGame.audio.click();
@@ -1324,9 +1385,10 @@
       if (hudBgm) hudBgm.textContent = st.bgmEnabled !== false ? 'BGM: ON' : 'BGM: OFF';
       const fastBtn = document.getElementById('btn-combat-fast');
       if (fastBtn) {
-        const isFast = !!st.fastEnemyTurn;
-        fastBtn.textContent = isFast ? '敵ターン: 高速2.5x' : '敵ターン: 通常';
-        fastBtn.classList.toggle('gold-outline', isFast);
+        const spd = st.enemyTurnSpeed !== undefined ? Number(st.enemyTurnSpeed) : (st.fastEnemyTurn ? 2.5 : 1);
+        fastBtn.textContent = spd >= 5 ? '敵ターン: 超高速5x' : spd >= 2 ? '敵ターン: 高速2.5x' : '敵ターン: 通常';
+        fastBtn.classList.toggle('gold-outline', spd >= 2 && spd < 5);
+        fastBtn.classList.toggle('cyan-outline', spd >= 5);
       }
       this.syncSettingsUI();
     }
@@ -2084,7 +2146,10 @@
     startNewCampaign(factionId = 'arquebus', opts = {}) {
       this.prodRoleFilter = 'all';
       this.rosterFilter = 'all';
+      this.rosterSort = 'default';
       this.undefendedJumpIdx = 0;
+      this.soundTestAutoPlay = false;
+      this.lastEndingShareText = '';
       const actTab = document.querySelector('.tab-btn.active');
       this.activeStrategyTab = (actTab && actTab.dataset.tab) || 'logistics';
       this.facilityNodeId = null;
@@ -2421,7 +2486,10 @@
     hydrateLoadedState(parsed) {
       this.prodRoleFilter = 'all';
       this.rosterFilter = 'all';
+      this.rosterSort = 'default';
       this.undefendedJumpIdx = 0;
+      this.soundTestAutoPlay = false;
+      this.lastEndingShareText = '';
       const actTab = document.querySelector('.tab-btn.active');
       this.activeStrategyTab = (actTab && actTab.dataset.tab) || 'logistics';
       this.facilityNodeId = null;
@@ -3204,7 +3272,18 @@
         statsCells.push(['拠点駐留ボーナス', `守備戦力×${(u.garrisonMult || 1.5).toFixed(2)} / 防衛戦PA+200＆防+10`]);
       }
       if (u.kills !== undefined || u.sorties !== undefined) {
-        statsCells.push(['累計戦績 (撃墜/出撃)', `${u.kills || 0}撃墜 / ${u.sorties || 0}出撃`]);
+        const k = u.kills || 0;
+        const nextVetTxt = k < 2
+          ? `次昇格 VETERAN まであと ${2 - k}撃墜`
+          : k < 5
+            ? `次昇格 ACE まであと ${5 - k}撃墜`
+            : k < 10
+              ? `次昇格 LEGEND まであと ${10 - k}撃墜`
+              : '★ 最高位 LEGEND 到達済！';
+        statsCells.push(['累計戦績 (撃墜/出撃)', `${k}撃墜 / ${u.sorties || 0}出撃`]);
+        if (!u.isEnemyMerc && !u.isBoss) {
+          statsCells.push(['熟練度ランク進捗', nextVetTxt]);
+        }
       }
       document.getElementById('udetail-stats').innerHTML = statsCells
         .map(([k, v]) => `<div class="udetail-stat-cell"><div class="udetail-stat-k">${k}</div><div class="udetail-stat-v">${v}</div></div>`)
@@ -3771,6 +3850,11 @@
       const curKey = ACGame.audio.getCurrentTrackKey();
       const playing = ACGame.audio.isBgmPlaying();
       this.updateTitleEndingProgress();
+      const autoBtn = document.getElementById('btn-sound-autoplay');
+      if (autoBtn) {
+        autoBtn.textContent = this.soundTestAutoPlay ? '▶▶ 連続再生: ON' : '🔁 1曲ループ';
+        autoBtn.classList.toggle('gold-outline', !!this.soundTestAutoPlay);
+      }
       if (nowEl) {
         nowEl.textContent = playing
           ? `再生中: ${ACGame.audio.getCurrentTrackTitle()}`
@@ -6832,12 +6916,25 @@
 
       const owned = this.state.nodes.filter((n) => n.owner === (this.state.playerFaction || 'arquebus')).length;
       const sCount = Object.keys(this.state.sRankNodes || {}).length;
+      const topAce = (this.state.roster || [])
+        .filter((u) => !u.isMerc)
+        .sort((a, b) => (b.kills || 0) - (a.kills || 0))[0];
+      const topAceTxt = topAce && (topAce.kills || 0) > 0 ? `${topAce.name}(${topAce.kills}撃墜)` : '';
       document.getElementById('ending-stats').innerHTML = `
         <span>到達日: <strong class="gold">${formatRubiconDate(this.state.day)}</strong></span>
         <span>支配拠点: <strong class="cyan">${owned}/${this.state.nodes.length - 1}</strong> (Sランク:${sCount})</span>
         <span>戦績: <strong>${this.state.battlesWon}勝 ${this.state.battlesLost}敗</strong>${this.state.hardMode ? ' <span class="coral">[HARD]</span>' : ''}</span>
+        ${topAceTxt ? `<span>最多撃墜: <strong class="gold">${topAceTxt}</strong></span>` : ''}
         <span>最終資金: <strong class="gold">${this.state.coam.toLocaleString()} COAM</strong></span>
       `;
+      const fNameShare = this.getFactionNameJP();
+      const edLine = endingId === 'stargazer_true'
+        ? '……記録なき秘密のエンディングに到達しました！'
+        : `【${dispTitle}】に到達！`;
+      this.lastEndingShareText =
+        `「ARMORED CORE: VISION OF STARGAZER」を${fNameShare}でプレイし、${formatRubiconDate(this.state.day)}に${edLine}\n` +
+        `戦績：${this.state.battlesWon}勝${this.state.battlesLost}敗 / 支配拠点${owned}（Sランク${sCount}）${topAceTxt ? ` / MVPエース：${topAceTxt}` : ''}${this.state.hardMode ? ' [HARD]' : ''}\n` +
+        `#ACVIOSfanmade https://2010negikamo.github.io/fanmade-ac-vision-of-stargazer/`;
 
       const isDefeatEd = ['corp_defeat', 'pca_defeat', 'rlf_defeat_early', 'allmind_defeat', 'rad_defeat'].includes(endingId);
       if (isDefeatEd) {
@@ -6879,6 +6976,39 @@
 
       document.getElementById('res-coam').textContent = s.coam.toLocaleString();
       document.getElementById('res-supplies').textContent = s.supplies;
+      // Projected Weekly Economy Tooltip & Mini Delta
+      const pfHud = s.playerFaction || 'arquebus';
+      const ownedHud = s.nodes.filter((n) => n.owner === pfHud);
+      let relayHudCnt = 0;
+      const projBaseCoam = ownedHud.reduce((sum, n) => {
+        const hasR = s.nodeFacilities && s.nodeFacilities[n.id] === 'relay';
+        if (hasR) relayHudCnt++;
+        return sum + Math.round(n.incomeCoam * (hasR ? 1.25 : 1.0));
+      }, 0);
+      const projBaseSup = ownedHud.reduce((sum, n) => sum + n.incomeSup + (s.nodeFacilities && s.nodeFacilities[n.id] === 'relay' ? 3 : 0), 0);
+      const projIncCoam = Math.round(projBaseCoam * this.getIncomeMultiplier());
+      const projIncSup = Math.round(projBaseSup * this.getSupplyOutputMultiplier());
+      const projUpkeep = this.getWeeklyUpkeep();
+      const projNet = projIncCoam - projUpkeep;
+      const coamItem = document.getElementById('hud-coam-item');
+      const coamDelta = document.getElementById('res-coam-delta');
+      if (coamItem) {
+        coamItem.title = `次週予想COAM収支: 拠点収入 +${projIncCoam.toLocaleString()}${relayHudCnt > 0 ? `(中継所×${relayHudCnt}込)` : ''} − 維持費 -${projUpkeep.toLocaleString()} ＝ 純収支 ${projNet >= 0 ? '+' : ''}${projNet.toLocaleString()} COAM / 週`;
+      }
+      if (coamDelta) {
+        const kVal = Math.abs(projNet) >= 1000 ? `${(projNet / 1000).toFixed(1)}k` : `${projNet}`;
+        coamDelta.textContent = `(${projNet >= 0 ? '+' : ''}${kVal}/週)`;
+        coamDelta.className = `res-delta ${projNet >= 0 ? 'pos' : 'neg'}`;
+      }
+      const supItem = document.getElementById('hud-sup-item');
+      const supDelta = document.getElementById('res-sup-delta');
+      if (supItem) {
+        supItem.title = `次週予想物資生産: +${projIncSup} / 週${relayHudCnt > 0 ? `（中継所×${relayHudCnt}ボーナス込）` : ''}`;
+      }
+      if (supDelta) {
+        supDelta.textContent = `(+${projIncSup}/週)`;
+        supDelta.className = 'res-delta pos';
+      }
       document.getElementById('res-coral').textContent = `${s.coral}%`;
       document.getElementById('res-trust').textContent = s.trust;
       document.getElementById('res-unrest').textContent = s.unrest;
@@ -6954,18 +7084,50 @@
         });
       }
 
+      const rsBar = document.getElementById('roster-sort-bar');
+      if (rsBar) {
+        const rsDefs = [
+          ['default', '標準順'],
+          ['power', '戦力順'],
+          ['kills', '撃墜順'],
+          ['role', 'ロール順']
+        ];
+        rsBar.innerHTML = `<span class="rs-lbl">並替:</span>` + rsDefs
+          .map(([k, lbl]) => `<button type="button" class="roster-sort-btn ${this.rosterSort === k ? 'active' : ''}" data-rsort="${k}">${lbl}</button>`)
+          .join('');
+        rsBar.querySelectorAll('.roster-sort-btn').forEach((b) => {
+          b.addEventListener('click', () => {
+            this.rosterSort = b.dataset.rsort || 'default';
+            ACGame.audio.click();
+            this.renderStrategyUI();
+          });
+        });
+      }
+
       const rosterEl = document.getElementById('roster-list');
       rosterEl.innerHTML = '';
       let totalPower = 0;
       s.roster.forEach((u) => {
         if (!u.destroyed) totalPower += ACGame.getUnitEffectiveStats(u).power;
       });
+      const roleOrder = { assault: 0, versatile: 1, support: 2, defense: 3 };
       const visibleRoster = s.roster.filter((u) => {
         if (this.rosterFilter === 'mobile') return !u.garrisonNodeId;
         if (this.rosterFilter === 'garrison') return !!u.garrisonNodeId;
         if (this.rosterFilter === 'damaged') return u.destroyed || u.currentAp < u.ap;
         return true;
-      });
+      }).slice();
+      if (this.rosterSort === 'power') {
+        visibleRoster.sort((a, b) => ACGame.getUnitEffectiveStats(b).power - ACGame.getUnitEffectiveStats(a).power);
+      } else if (this.rosterSort === 'kills') {
+        visibleRoster.sort((a, b) => (b.kills || 0) - (a.kills || 0) || ACGame.getUnitEffectiveStats(b).power - ACGame.getUnitEffectiveStats(a).power);
+      } else if (this.rosterSort === 'role') {
+        visibleRoster.sort((a, b) => {
+          const ra = roleOrder[ACGame.getUnitTacticalClass(a).key] ?? 9;
+          const rb = roleOrder[ACGame.getUnitTacticalClass(b).key] ?? 9;
+          return ra - rb || ACGame.getUnitEffectiveStats(b).power - ACGame.getUnitEffectiveStats(a).power;
+        });
+      }
       if (visibleRoster.length === 0) {
         rosterEl.innerHTML = '<div class="muted-note" style="padding:8px;">この条件に該当する機体はありません。</div>';
       }

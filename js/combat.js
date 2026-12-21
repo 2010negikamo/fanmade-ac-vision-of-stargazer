@@ -2731,8 +2731,9 @@
     }
 
     sleep(ms) {
-      const fast = !!(ACGame.settings && ACGame.settings.fastEnemyTurn);
-      const dur = fast ? Math.max(70, Math.round(ms / 2.6)) : ms;
+      const st = ACGame.settings || {};
+      const spd = st.enemyTurnSpeed !== undefined ? Number(st.enemyTurnSpeed) : (st.fastEnemyTurn ? 2.5 : 1);
+      const dur = spd >= 5 ? Math.max(25, Math.round(ms / 5)) : spd >= 2 ? Math.max(70, Math.round(ms / 2.6)) : ms;
       return new Promise((res) => setTimeout(res, dur));
     }
 

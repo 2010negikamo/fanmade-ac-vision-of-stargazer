@@ -1,5 +1,5 @@
 {
-  "version": "3.8.1",
+  "version": "3.8.2",
   "url": "https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases",
-  "notes": "拠点施設建設へのアクセスを大幅改善（マップ右上に常設『🏗 施設管理』ボタン、補給タブのショートカット、施設画面内の自軍拠点1クリック切替を追加＆ガイド更新）"
+  "notes": "敵ターン超高速5x、施設⇔守備隊の相互切替、部隊並び替え、次週予想収支HUD、敵HQ増援元ハイライト、熟練昇格カウントダウン、ED戦績ポスト、SOUND TEST連続再生を一挙実装"
 }

@@ -10,7 +10,7 @@
   <meta property="og:description" content="AC6非公式ファンメイド二次創作ストラテジーゲーム（非営利・無料・PC/スマホ対応）。全6勢力・9×9戦術バトル・オリジナルシンセBGM搭載。制作：葱鴨　草餅 (@Negi_kamo1020)" />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary" />
-  <title>ARMORED CORE: VISION OF STARGAZER // ver.3.8.1</title>
+  <title>ARMORED CORE: VISION OF STARGAZER // ver.3.8.2</title>
   <link rel="icon" href="assets/icon_v5.ico" sizes="any" />
   <link rel="icon" type="image/png" href="assets/icon.png?v=5" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -30,7 +30,7 @@
     </div>
     <div class="title-hud">
       <div class="title-top-bar">
-        <span id="game-version-top">ALLMIND // TACTICAL SIMULATION — ver.3.8.1</span>
+        <span id="game-version-top">ALLMIND // TACTICAL SIMULATION — ver.3.8.2</span>
         <span class="title-live-pill"><span class="live-dot"></span> RUBICON III ORBITAL UPLINK : ACTIVE</span>
       </div>
 
@@ -150,7 +150,7 @@
       </div>
 
       <div class="title-footer">
-        <span id="game-version-footer">ARMORED CORE: VISION OF STARGAZER // ver.3.8.1 // 9×9 GRID STRATEGY</span>
+        <span id="game-version-footer">ARMORED CORE: VISION OF STARGAZER // ver.3.8.2 // 9×9 GRID STRATEGY</span>
         <span>UNOFFICIAL FAN-MADE STRATEGY // CREATED BY 葱鴨　草餅 (@Negi_kamo1020)</span>
       </div>
     </div>
@@ -215,12 +215,12 @@
       </div>
 
       <div class="hud-resources">
-        <div class="res-item">
-          <span class="res-label">COAM (資金)</span>
+        <div id="hud-coam-item" class="res-item res-forecast" title="次週予想COAM収支">
+          <span class="res-label">COAM (資金) <span id="res-coam-delta" class="res-delta"></span></span>
           <span id="res-coam" class="res-val gold">55,000</span>
         </div>
-        <div class="res-item">
-          <span class="res-label">SUPPLIES (物資)</span>
+        <div id="hud-sup-item" class="res-item res-forecast" title="次週予想物資生産">
+          <span class="res-label">SUPPLIES (物資) <span id="res-sup-delta" class="res-delta"></span></span>
           <span id="res-supplies" class="res-val cyan">50</span>
         </div>
         <div class="res-item">
@@ -265,6 +265,7 @@
         <div class="roster-quick-bar">
           <button id="btn-repair-all" class="ac-btn mini cyan-outline full" disabled title="大破エースを除く、損傷中の生存機体を一括修理します">🔧 全機一括修理 (損傷なし)</button>
           <div id="roster-filter-bar" class="roster-filter-bar" role="tablist" aria-label="部隊絞り込み"></div>
+          <div id="roster-sort-bar" class="roster-sort-bar" role="group" aria-label="部隊並び替え"></div>
         </div>
         <div class="panel-body scrollable" id="roster-list"></div>
         <div class="panel-footer">
@@ -572,7 +573,10 @@
     <div class="ac-modal wide">
       <div class="modal-header">
         <span id="garrison-modal-title">GARRISON ASSIGNMENT</span>
-        <span class="badge cyan">BASE DEFENSE</span>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <button id="btn-garrison-to-facility" class="ac-btn mini gold-outline" title="この拠点の施設建設・管理画面へ切り替えます">🏗 この拠点の施設へ</button>
+          <span class="badge cyan">BASE DEFENSE</span>
+        </div>
       </div>
       <div class="modal-body">
         <div id="garrison-briefing" class="briefing-box"></div>
@@ -605,7 +609,10 @@
     <div class="ac-modal wide">
       <div class="modal-header">
         <span id="facility-modal-title">BASE FACILITY // 拠点施設建設</span>
-        <button id="btn-close-facility" class="ac-btn mini">閉じる</button>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <button id="btn-facility-to-garrison" class="ac-btn mini cyan-outline" title="この拠点の守備隊配備画面へ切り替えます">🛡 この拠点の守備隊へ</button>
+          <button id="btn-close-facility" class="ac-btn mini">閉じる</button>
+        </div>
       </div>
       <div class="modal-body scrollable">
         <div class="sub-title" style="margin-bottom:5px;">対象拠点を選択（自軍占拠拠点）</div>
@@ -1187,6 +1194,7 @@
               <div id="sound-test-now" class="muted-note">再生中: 待機中</div>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button id="btn-sound-autoplay" class="ac-btn mini" title="曲が終わった後に次の曲へ自動で進む連続再生モードを切り替えます">🔁 1曲ループ</button>
               <button id="btn-sound-stop" class="ac-btn mini danger">■ BGM停止</button>
               <button id="btn-sound-restore" class="ac-btn mini cyan-outline">↺ 元の画面BGMへ戻す</button>
             </div>
@@ -1378,7 +1386,7 @@
           <div class="sub-title">アップデート確認 [UPDATE CHECKER — GitHub Releases連携]</div>
           <div class="setting-row">
             <div class="setting-info">
-              <div class="setting-label">現在のバージョン：<span id="set-current-version" class="gold">ver.3.8.1</span></div>
+              <div class="setting-label">現在のバージョン：<span id="set-current-version" class="gold">ver.3.8.2</span></div>
               <div id="set-update-status" class="setting-desc">起動時にアプリ版は自動で最新版をチェックします（オフライン時はスキップ）。</div>
             </div>
             <div class="setting-control" style="gap:6px;flex-wrap:wrap;justify-content:flex-end;">
@@ -1493,6 +1501,7 @@
         <p id="ending-text" class="ending-text"></p>
         <div id="ending-stats" class="ending-stats"></div>
         <div class="btn-row center">
+          <button id="btn-ending-share-x" class="ac-btn cyan-outline">𝕏 戦績付きで感想をポスト (#ACVIOSfanmade)</button>
           <button id="btn-ending-restart" class="ac-btn primary">NEW CAMPAIGN</button>
           <button id="btn-ending-title" class="ac-btn">TITLE SCREEN</button>
         </div>

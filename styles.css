@@ -4481,6 +4481,53 @@ body.reduced-motion .bgm-toast {
   justify-content: flex-end;
   max-width: calc(100% - 16px);
 }
+
+/* ========== ver.3.8.2: HUD WEEKLY DELTA, ROSTER SORT BAR ========== */
+.res-forecast {
+  cursor: help;
+}
+.res-delta {
+  font-family: var(--font-en);
+  font-size: 9.5px;
+  font-weight: 700;
+  margin-left: 3px;
+}
+.res-delta.pos { color: #5effa3; }
+.res-delta.neg { color: #ff6b81; }
+.roster-sort-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 5px;
+  flex-wrap: wrap;
+}
+.rs-lbl {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  margin-right: 2px;
+}
+.roster-sort-btn {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  padding: 3px 4px;
+  color: var(--text-muted);
+  background: rgba(14, 22, 36, 0.9);
+  border: 1px solid var(--border-subtle);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.roster-sort-btn:hover {
+  border-color: var(--cyan);
+  color: #ffffff;
+}
+.roster-sort-btn.active {
+  border-color: var(--gold);
+  background: rgba(240, 194, 75, 0.16);
+  color: #ffe28a;
+  font-weight: 700;
+}
 .facility-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

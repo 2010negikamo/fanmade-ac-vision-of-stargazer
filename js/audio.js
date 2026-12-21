@@ -3143,6 +3143,11 @@
         this.triggerBgmStep(track, this.stepIndex, this.nextNoteTime, secPerStep);
         this.nextNoteTime += secPerStep;
         this.stepIndex = (this.stepIndex + 1) % totalSteps;
+        if (this.stepIndex === 0 && typeof this.onTrackLoopEnd === 'function') {
+          try {
+            if (this.onTrackLoopEnd(this.currentTrackKey) === true) break;
+          } catch (e) {}
+        }
       }
     }
 

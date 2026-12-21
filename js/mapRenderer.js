@@ -511,6 +511,40 @@
         });
       });
 
+      // 5b. Enemy HQ Reinforcement Support Lines (when an enemy HQ is selected!)
+      const selNodeObj = nodeById[state.selectedNodeId];
+      if (
+        selNodeObj &&
+        selNodeObj.unlocked &&
+        selNodeObj.owner !== pf &&
+        ACGame.FACTION_HQ_NODES &&
+        ACGame.FACTION_HQ_NODES[selNodeObj.owner] === selNodeObj.id
+      ) {
+        const supNodes = state.nodes.filter(
+          (n) => n.id !== selNodeObj.id && !n.isFinalNode && n.unlocked && n.owner === selNodeObj.owner && this.isNodeVisible(state, n)
+        );
+        const rm = !!(ACGame.settings && ACGame.settings.reducedMotion);
+        supNodes.forEach((sn) => {
+          ctx.save();
+          ctx.beginPath();
+          ctx.strokeStyle = 'rgba(255, 71, 94, 0.88)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([5, 4]);
+          if (!rm) ctx.lineDashOffset = -(this.tick * 0.45);
+          ctx.moveTo(sn.x, sn.y);
+          ctx.lineTo(selNodeObj.x, selNodeObj.y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.strokeStyle = 'rgba(255, 71, 94, 0.92)';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(sn.x - 11, sn.y - 11, 22, 22);
+          ctx.fillStyle = '#ff6b81';
+          ctx.font = 'bold 6.5px monospace';
+          ctx.fillText('SUP', sn.x - 8, sn.y - 13);
+          ctx.restore();
+        });
+      }
+
       // 6. Draw Visible Landmark Nodes + Garrison Shield Badges
       state.nodes.forEach((node) => {
         if (!this.isNodeVisible(state, node)) return;
