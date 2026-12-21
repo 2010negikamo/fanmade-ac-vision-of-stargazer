@@ -18,7 +18,7 @@
   const GALLERY_KEY = 'ac_vos_gallery_v1';
   const ACH_KEY = 'ac_vos_ach_v1';
   const STARGAZER_HINT_KEY = 'ac_vos_stargazer_hint_v1';
-  const APP_VERSION = ACGame.VERSION || '3.8.8';
+  const APP_VERSION = ACGame.VERSION || '3.8.9';
   const UPDATE_RELEASES_URL = 'https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases';
   const UPDATE_GITHUB_API_URL = 'https://api.github.com/repos/2010negikamo/fanmade-ac-vision-of-stargazer/releases/latest';
   const UPDATE_VERSION_JSON_URL = 'https://2010negikamo.github.io/fanmade-ac-vision-of-stargazer/version.json';
@@ -1006,12 +1006,15 @@
       if (btnGarrClear) {
         btnGarrClear.addEventListener('click', () => this.clearNodeGarrison());
       }
-      document.getElementById('btn-garrison-done').addEventListener('click', () => {
+      const closeGarrisonModal = () => {
         ACGame.audio.confirm();
         document.getElementById('modal-garrison').classList.add('hidden');
         this.renderStrategyUI();
         this.saveCampaign();
-      });
+      };
+      document.getElementById('btn-garrison-done').addEventListener('click', closeGarrisonModal);
+      const btnCloseGarr = document.getElementById('btn-close-garrison');
+      if (btnCloseGarr) btnCloseGarr.addEventListener('click', closeGarrisonModal);
 
       // Map Zoom / Reset / Undefended Jump / Facility Manager Controls
       const btnOpenFacs = document.getElementById('btn-open-facilities');
@@ -1054,6 +1057,20 @@
         document.getElementById('modal-result').classList.add('hidden');
         this.afterBattleReturn();
       });
+      const closeCustomResultToTitle = () => {
+        ACGame.audio.click();
+        document.getElementById('modal-result').classList.add('hidden');
+        if (this.pendingMission && this.pendingMission.mode === 'custom') {
+          this.pendingMission = null;
+          this.showScreen('title');
+        } else {
+          this.afterBattleReturn();
+        }
+      };
+      const btnResCloseTop = document.getElementById('btn-result-close-top');
+      if (btnResCloseTop) btnResCloseTop.addEventListener('click', closeCustomResultToTitle);
+      const btnResTitle = document.getElementById('btn-result-title');
+      if (btnResTitle) btnResTitle.addEventListener('click', closeCustomResultToTitle);
       const btnResRetry = document.getElementById('btn-result-retry');
       if (btnResRetry) {
         btnResRetry.addEventListener('click', () => {
@@ -1238,17 +1255,28 @@
               return;
             }
           }
-          // In combat with no modal open: Esc cancels current action mode
+          const resultModal = document.getElementById('modal-result');
+          if (resultModal && !resultModal.classList.contains('hidden') && this.pendingMission && this.pendingMission.mode === 'custom') {
+            e.preventDefault();
+            ACGame.audio.click();
+            resultModal.classList.add('hidden');
+            this.pendingMission = null;
+            this.showScreen('title');
+            return;
+          }
+          // In combat with no modal open: Esc cancels current action mode or pinned enemy threat range
           if (
             document.getElementById('screen-combat').classList.contains('active') &&
             this.combat &&
             this.combat.running &&
             this.combat.phase === 'player' &&
             !this.combat.busy &&
-            this.combat.actionMode
+            (this.combat.actionMode || this.combat.inspectedEnemyId)
           ) {
             e.preventDefault();
             this.combat.actionMode = null;
+            this.combat.inspectedEnemyId = null;
+            this.combat.hoverTile = null;
             this.combat.reachableMap.clear();
             this.combat.targetTiles.clear();
             ACGame.audio.click();
@@ -1397,11 +1425,14 @@
       if (!this.combat || !this.combat.running || this.combat.finished) return;
       const needConfirm = !ACGame.settings || ACGame.settings.confirmActions !== false;
       if (needConfirm) {
+        const isCustom = !!(this.pendingMission && this.pendingMission.mode === 'custom');
         this.showConfirmModal(
-          'CONFIRM // 作戦中止（撤退）の確認',
-          '現在の作戦を中止して全機撤退しますか？\n（出撃済みの補給費・損傷修理費は精算され、本国評価が低下します）',
+          isCustom ? 'CONFIRM // カスタム演習の中止' : 'CONFIRM // 作戦中止（撤退）の確認',
+          isCustom
+            ? '現在のカスタム演習を中止しますか？\n（キャンペーンのセーブデータには影響しません）'
+            : '現在の作戦を中止して全機撤退しますか？\n（出撃済みの補給費・損傷修理費は精算され、本国評価が低下します）',
           () => this.combat.abortBattle(),
-          '作戦中止・撤退する [Enter]',
+          isCustom ? '演習を中止する [Enter]' : '作戦中止・撤退する [Enter]',
           'danger'
         );
         return;
@@ -6831,8 +6862,12 @@
         this.hydrateResultMvpIcons(summary.allies);
 
         // Build X (Twitter) Share Text on Custom Battle Victory (strictly spoiler-free!)
+        const btnResCloseTop = document.getElementById('btn-result-close-top');
+        const btnResTitle = document.getElementById('btn-result-title');
         const btnResShare = document.getElementById('btn-result-share-x');
         const btnResRetry = document.getElementById('btn-result-retry');
+        if (btnResCloseTop) btnResCloseTop.classList.remove('hidden');
+        if (btnResTitle) btnResTitle.classList.remove('hidden');
         if (btnResRetry) {
           btnResRetry.classList.toggle('hidden', !this.lastCustomBattleConfig);
         }
@@ -6863,8 +6898,12 @@
         return;
       }
 
+      const btnResCloseTopCam = document.getElementById('btn-result-close-top');
+      const btnResTitleCam = document.getElementById('btn-result-title');
       const btnResShareCam = document.getElementById('btn-result-share-x');
       const btnResRetryCam = document.getElementById('btn-result-retry');
+      if (btnResCloseTopCam) btnResCloseTopCam.classList.add('hidden');
+      if (btnResTitleCam) btnResTitleCam.classList.add('hidden');
       if (btnResShareCam) btnResShareCam.classList.add('hidden');
       if (btnResRetryCam) btnResRetryCam.classList.add('hidden');
       document.getElementById('btn-result-ok').textContent = '司令室へ帰還';
