@@ -5136,3 +5136,285 @@ body.reduced-motion .bgm-toast {
     padding: 6px 8px;
   }
 }
+
+/* ========== ver.3.9.1: Save Feedback & Sound Test Mini Equalizer Bars ========== */
+.btn-saved-flash {
+  box-shadow: 0 0 10px rgba(72, 229, 255, 0.55) !important;
+  color: #a8f7ff !important;
+}
+.sound-now-badge {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 5px;
+}
+.sound-eq-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 11px;
+  padding-bottom: 1px;
+}
+.sound-eq-bars i {
+  display: block;
+  width: 2px;
+  height: 100%;
+  background: #ffe28a;
+  transform-origin: bottom center;
+  animation: soundEqPulse 0.72s ease-in-out infinite alternate;
+}
+.sound-eq-bars i:nth-child(1) { animation-delay: 0.00s; animation-duration: 0.58s; }
+.sound-eq-bars i:nth-child(2) { animation-delay: 0.16s; animation-duration: 0.74s; }
+.sound-eq-bars i:nth-child(3) { animation-delay: 0.08s; animation-duration: 0.50s; }
+.sound-eq-bars i:nth-child(4) { animation-delay: 0.24s; animation-duration: 0.66s; }
+@keyframes soundEqPulse {
+  0%   { transform: scaleY(0.24); opacity: 0.72; }
+  100% { transform: scaleY(1.00); opacity: 1; }
+}
+body.reduced-motion .sound-eq-bars i {
+  animation: none !important;
+}
+body.reduced-motion .sound-eq-bars i:nth-child(1) { transform: scaleY(0.50); }
+body.reduced-motion .sound-eq-bars i:nth-child(2) { transform: scaleY(0.95); }
+body.reduced-motion .sound-eq-bars i:nth-child(3) { transform: scaleY(0.65); }
+body.reduced-motion .sound-eq-bars i:nth-child(4) { transform: scaleY(0.82); }
+
+/* Combat Topbar VS & Ready Unit Counter Pill */
+.combat-vs-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  background: rgba(10, 17, 30, 0.92);
+  border: 1px solid rgba(72, 229, 255, 0.36);
+  border-radius: 3px;
+  line-height: 1.25;
+}
+.combat-vs-pill .vs-sep {
+  font-family: var(--font-en);
+  font-size: 10px;
+  color: var(--text-muted);
+  letter-spacing: 0.08em;
+}
+.combat-vs-pill .vs-ready {
+  font-size: 11.5px;
+  color: var(--text-ice);
+}
+.combat-vs-pill .vs-ready.all-done {
+  font-weight: 700;
+}
+@media (max-width: 900px) {
+  .combat-vs-pill {
+    padding: 1px 6px;
+    gap: 4px;
+    font-size: 11px;
+  }
+  .combat-vs-pill .vs-ready {
+    font-size: 10.5px;
+  }
+}
+
+/* ========== ver.3.9.1+: Skill Hint, Map Dominance Bar, Unit Stat Bars ========== */
+.combat-skill-hint {
+  padding: 5px 8px;
+  background: rgba(16, 23, 38, 0.92);
+  border: 1px solid rgba(240, 194, 75, 0.42);
+  border-left: 3px solid var(--gold);
+  border-radius: 2px;
+  font-size: 11px;
+  line-height: 1.38;
+}
+.combat-skill-hint .csh-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.combat-skill-hint .csh-meta {
+  font-family: var(--font-en);
+  font-size: 10.5px;
+  color: var(--text-ice);
+}
+.combat-skill-hint .csh-desc {
+  margin-top: 2px;
+  color: var(--text-sub);
+  font-size: 10.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.map-dominance-bar {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px 10px;
+  background: rgba(8, 13, 24, 0.92);
+  border-bottom: 1px solid rgba(148, 184, 214, 0.22);
+}
+.dom-track {
+  display: flex;
+  width: 100%;
+  height: 5px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  border-radius: 2px;
+}
+.dom-seg {
+  display: block;
+  height: 100%;
+  transition: width 0.25s ease;
+}
+.dom-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 10px;
+  color: var(--text-ice);
+  line-height: 1.2;
+}
+.dom-leg-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.dom-leg-item i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 1px;
+}
+.unit-stat-bars.compact {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 4px;
+}
+.unit-stat-bars.compact .usb-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.unit-stat-bars.compact .usb-lbl {
+  font-size: 9px;
+  color: var(--text-muted);
+  line-height: 1;
+}
+.unit-stat-bars .usb-track {
+  width: 100%;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.10);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.unit-stat-bars .usb-fill {
+  height: 100%;
+  border-radius: 2px;
+}
+.unit-stat-bars .usb-fill.cyan  { background: #48e5ff; }
+.unit-stat-bars .usb-fill.coral { background: #ff5d73; }
+.unit-stat-bars .usb-fill.gold  { background: #f0c24b; }
+.unit-stat-bars .usb-fill.green { background: #5ee69c; }
+.unit-stat-bars .usb-fill.ice   { background: #9bc8ff; }
+.udetail-bars-wrap {
+  grid-column: 1 / -1;
+  padding: 7px 9px;
+  background: rgba(10, 16, 28, 0.85);
+  border: 1px solid rgba(148, 184, 214, 0.20);
+  border-radius: 2px;
+}
+.unit-stat-bars.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.unit-stat-bars.detail .usb-row {
+  display: grid;
+  grid-template-columns: 34px 1fr 42px;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+}
+.unit-stat-bars.detail .usb-lbl {
+  color: var(--text-muted);
+  font-weight: 700;
+}
+.unit-stat-bars.detail .usb-track {
+  height: 6px;
+}
+.unit-stat-bars.detail .usb-val {
+  font-family: var(--font-en);
+  text-align: right;
+  color: var(--text-ice);
+  font-size: 11px;
+}
+@media (max-width: 900px) {
+  .map-dominance-bar {
+    padding: 3px 6px;
+  }
+  .dom-legend {
+    gap: 2px 7px;
+    font-size: 9.5px;
+  }
+  .combat-skill-hint {
+    order: 2;
+    font-size: 10.5px;
+  }
+}
+
+/* ========== Balam Beginner Recommendation & Combat Tutorial Popup ========== */
+.faction-card.recommended-card {
+  border-color: var(--gold) !important;
+  box-shadow: 0 0 18px rgba(240, 194, 75, 0.24);
+}
+.rec-badge {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 2px 7px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #101622;
+  background: linear-gradient(90deg, #ffe28a, #f0c24b);
+  border-radius: 2px;
+  vertical-align: middle;
+}
+.diff-badge.diff-easy {
+  border-color: #5ee69c;
+  color: #8effc0;
+  background: rgba(94, 230, 156, 0.16);
+}
+.ac-modal.combat-tut-modal {
+  width: 560px;
+}
+.combat-tut-lead {
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  background: linear-gradient(95deg, rgba(240, 194, 75, 0.16), rgba(72, 229, 255, 0.10));
+  border: 1px solid rgba(240, 194, 75, 0.55);
+  border-left: 4px solid var(--gold);
+  font-size: 12.5px;
+  color: #fff4cc;
+  line-height: 1.5;
+}
+.combat-tut-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.combat-tut-item {
+  padding: 8px 10px;
+  background: rgba(12, 19, 34, 0.90);
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--cyan);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-ice);
+}
+.combat-tut-item strong {
+  color: #ffffff;
+}
+@media (max-width: 900px) {
+  .ac-modal.combat-tut-modal {
+    width: 100%;
+    max-width: 100%;
+  }
+}

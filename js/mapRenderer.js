@@ -878,7 +878,8 @@
     drawNodeLabel(ctx, node, isSelected, pf = 'arquebus') {
       const offsets = {
         arq_hq: [22, 16],
-        balam_hq: [18, 16],
+        balam_hq: [18, -11],
+        dafeng_depot: [10, 14],
         bona_dea: [-4, 15],
         scrap_yard_086: [-8, -10],
         grid135: [-14, -10],

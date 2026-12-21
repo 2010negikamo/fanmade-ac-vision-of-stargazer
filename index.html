@@ -10,7 +10,7 @@
   <meta property="og:description" content="AC6非公式ファンメイド二次創作ストラテジーゲーム（非営利・無料・PC/スマホ対応）。全6勢力・9×9戦術バトル・オリジナルシンセBGM搭載。制作：葱鴨　草餅 (@Negi_kamo1020)" />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary" />
-  <title>ARMORED CORE: VISION OF STARGAZER // ver.3.9.0</title>
+  <title>ARMORED CORE: VISION OF STARGAZER // ver.3.9.1</title>
   <link rel="icon" href="assets/icon_v5.ico" sizes="any" />
   <link rel="icon" type="image/png" href="assets/icon.png?v=5" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -30,7 +30,7 @@
     </div>
     <div class="title-hud">
       <div class="title-top-bar">
-        <span id="game-version-top">ALLMIND // TACTICAL SIMULATION — ver.3.9.0</span>
+        <span id="game-version-top">ALLMIND // TACTICAL SIMULATION — ver.3.9.1</span>
         <span class="title-live-pill"><span class="live-dot"></span> RUBICON III ORBITAL UPLINK : ACTIVE</span>
       </div>
 
@@ -128,7 +128,7 @@
             <button id="btn-title-changelog" class="ac-btn cyan-outline title-changelog-btn" title="アップデート履歴（パッチノート）を確認します">
               <span class="btn-tag">08</span>
               <span class="title-cl-main">CHANGELOG</span>
-              <span class="title-cl-sub" id="title-changelog-sub">更新履歴・パッチノート (ver.3.9.0)</span>
+              <span class="title-cl-sub" id="title-changelog-sub">更新履歴・パッチノート (ver.3.9.1)</span>
             </button>
             <button id="btn-post-x" class="ac-btn title-x-btn" title="X (Twitter) の投稿画面を開きます">
               <span class="x-logo-badge">𝕏</span>
@@ -155,7 +155,7 @@
       </div>
 
       <div class="title-footer">
-        <span id="game-version-footer">ARMORED CORE: VISION OF STARGAZER // ver.3.9.0 // 9×9 GRID STRATEGY</span>
+        <span id="game-version-footer">ARMORED CORE: VISION OF STARGAZER // ver.3.9.1 // 9×9 GRID STRATEGY</span>
         <span>UNOFFICIAL FAN-MADE STRATEGY // CREATED BY 葱鴨　草餅 (@Negi_kamo1020)</span>
       </div>
     </div>
@@ -295,6 +295,7 @@
           <span>RUBICON III // TACTICAL THEATER MAP</span>
           <span id="raid-alert-pill" class="badge cyan">SECTOR STABLE</span>
         </div>
+        <div id="map-dominance-bar" class="map-dominance-bar" title="ルビコン全拠点の勢力別支配率"></div>
         <div class="map-stage">
           <canvas id="strategy-map-canvas" width="640" height="360"></canvas>
           <div class="map-controls" title="ホイールで拡大縮小 / ドラッグで移動">
@@ -434,8 +435,12 @@
       </div>
       <div class="combat-metrics">
         <span>TURN <strong id="combat-turn" class="gold">1</strong></span>
-        <span>味方残存: <strong id="combat-ally-count" class="cyan">0</strong></span>
-        <span>敵残存: <strong id="combat-enemy-count" class="coral">0</strong></span>
+        <span class="combat-vs-pill" title="味方生存数（未行動機数） vs 敵残存数">
+          <span class="vs-ally">味方 <strong id="combat-ally-count" class="cyan">0</strong>/<span id="combat-ally-total">0</span></span>
+          <span id="combat-ally-ready-wrap" class="vs-ready">(未行動 <strong id="combat-ally-ready" class="gold">0</strong>)</span>
+          <span class="vs-sep">VS</span>
+          <span class="vs-enemy">敵 <strong id="combat-enemy-count" class="coral">0</strong></span>
+        </span>
         <span>推定補給費: <strong id="combat-expense" class="warn">0</strong></span>
       </div>
       <div class="combat-speed-controls">
@@ -509,6 +514,8 @@
           <button class="ac-btn cmd-btn" id="cmd-guard" data-mode="guard" disabled><span class="kbd-hint">[5]</span>防御待機</button>
           <button class="ac-btn cmd-btn danger" id="cmd-retreat" data-mode="retreat" disabled><span class="kbd-hint">[6]</span>撤退離脱</button>
         </div>
+
+        <div id="combat-skill-hint" class="combat-skill-hint hidden"></div>
 
         <div class="cmd-sub-row">
           <button id="btn-undo-move" class="ac-btn mini gold-outline" disabled title="攻撃・スキル使用前であれば直前の移動をやり直せます（ショートカット: Z）">
@@ -1406,7 +1413,7 @@
           <div class="sub-title">アップデート確認 [UPDATE CHECKER — GitHub Releases連携]</div>
           <div class="setting-row">
             <div class="setting-info">
-              <div class="setting-label">現在のバージョン：<span id="set-current-version" class="gold">ver.3.9.0</span></div>
+              <div class="setting-label">現在のバージョン：<span id="set-current-version" class="gold">ver.3.9.1</span></div>
               <div id="set-update-status" class="setting-desc">起動時に自動で最新版をチェックし、新バージョンがあればポップアップでお知らせします（オフライン時はスキップ）。</div>
             </div>
             <div class="setting-control" style="gap:6px;flex-wrap:wrap;justify-content:flex-end;">
@@ -1461,6 +1468,24 @@
     </div>
   </div>
 
+  <!-- ========== COMBAT BEGINNER TUTORIAL POPUP MODAL (GALLIA DAM) ========== -->
+  <div id="modal-combat-tut" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="combat-tut-title">
+    <div class="ac-modal combat-tut-modal">
+      <div class="modal-header">
+        <span id="combat-tut-title">TUTORIAL 1/3 // ガリア多重ダム攻略 初心者ガイド</span>
+        <button id="btn-close-combat-tut" class="ac-btn mini">閉じる</button>
+      </div>
+      <div class="modal-body scrollable">
+        <div id="combat-tut-lead" class="combat-tut-lead"></div>
+        <div id="combat-tut-body" class="combat-tut-body"></div>
+      </div>
+      <div class="modal-footer result-footer">
+        <button id="btn-combat-tut-skip" class="ac-btn mini" title="以降のチュートリアルポップアップを表示しません">ガイドをスキップ</button>
+        <button id="btn-combat-tut-ok" class="ac-btn primary">了解・作戦続行 ▶</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ========== STARTUP UPDATE NOTIFICATION POPUP MODAL ========== -->
   <div id="modal-update" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="update-modal-title">
     <div class="ac-modal update-modal">
@@ -1472,12 +1497,12 @@
         <div class="update-ver-compare">
           <div class="update-ver-box">
             <span class="update-ver-label">現在</span>
-            <strong id="update-modal-cur-ver">ver.3.9.0</strong>
+            <strong id="update-modal-cur-ver">ver.3.9.1</strong>
           </div>
           <span class="update-ver-arrow">▶</span>
           <div class="update-ver-box latest">
             <span class="update-ver-label">最新</span>
-            <strong id="update-modal-new-ver" class="gold">ver.3.9.0</strong>
+            <strong id="update-modal-new-ver" class="gold">ver.3.9.1</strong>
           </div>
         </div>
         <div id="update-modal-notes" class="briefing-box" style="margin-top:10px;"></div>

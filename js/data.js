@@ -7,7 +7,7 @@
 (function () {
   const ACGame = (window.ACGame = window.ACGame || {});
 
-  ACGame.VERSION = '3.9.0';
+  ACGame.VERSION = '3.9.1';
 
   ACGame.FACTION_INFO = {
     arquebus: { name: 'アーキバス', color: '#48e5ff', accent: '#f0c24b' },
@@ -42,16 +42,17 @@
     {
       id: 'balam',
       playable: true,
+      recommended: true,
       name: 'ベイラム・インダストリー',
-      difficulty: '普通',
-      diffClass: 'diff-normal',
+      difficulty: 'やさしい',
+      diffClass: 'diff-easy',
       en: 'BALAM INDUSTRIES',
       shortName: 'BALAM INDUSTRIES',
       themeClass: 'theme-balam',
       supportSkillName: 'レッドガン総突撃号令',
       hqNodeId: 'balam_hq',
-      desc: '実弾兵器と「物量による制圧」を社是とする軍事巨大企業。猛将G1ミシガン率いる「レッドガン」と大豊核心工業の重装甲戦力で前線を押し潰す。',
-      traits: '・初期エース: G1 ミシガン / G4 ヴォルタ / G5 イグアス / G6 レッド\n・戦術支援: レッドガン総突撃号令（全機火力+35%＆回復）\n・強み: 安価で頑丈な実弾量産機・圧倒的装甲と突破力'
+      desc: '実弾兵器と「物量による制圧」を社是とする軍事巨大企業。猛将G1ミシガン率いる「レッドガン」の重装甲戦力に加え、開幕のガリア多重ダム戦で独立傭兵レイヴン（C4-621）確定援軍付きの初心者向けチュートリアル作戦を体験できる初めての方におすすめの勢力。',
+      traits: '・★初心者おすすめ：ガリア多重ダム攻略戦はC4-621確定援軍＋ポップアップ解説付き！\n・初期エース: G1 ミシガン / G4 ヴォルタ / G5 イグアス / G6 レッド\n・戦術支援: レッドガン総突撃号令（全機火力+35%＆回復）\n・強み: 安価で頑丈な実弾量産機・圧倒的装甲と突破力'
     },
     {
       id: 'rlf',
@@ -148,9 +149,9 @@
       story: 'ルビコン戦役2年3月13日。猛将G1ミシガン率いる「レッドガン」精鋭4機と大豊核心工業の重装部隊が、ベリウス南東岸へ展開を完了した。社是たる「物量による制圧」と圧倒的な重装甲で前線を踏み潰し、コーラル利権をベイラムの手へ奪い取れ！',
       directives: [
         {
-          tag: '01 まず狙うべき拠点',
-          title: '汚染市街・壁を突破 → 氷原へ',
-          body: '<strong>ベイラム前線駐屯基地</strong>と<strong>ガリア多重ダム</strong>の2拠点を足場に、隣接する<strong>汚染市街</strong>や解放戦線の要塞<strong>「壁」</strong>へ進攻せよ。その後<strong>グリッド086</strong>を制圧し中央氷原へ乗り込む。'
+          tag: '01 まず狙うべき拠点（初心者チュートリアル）',
+          title: 'ガリア多重ダム攻略 → レイヴン確定援軍！',
+          body: '<strong>ベイラム前線駐屯基地</strong>と<strong>大豊ベリウス補給廠</strong>の2拠点を足場に、まずは隣接する解放戦線の<strong>ガリア多重ダム</strong>へ出撃せよ！初回攻略時は独立傭兵<strong>レイヴン（C4-621）</strong>が確定援軍として参戦し、基本操作を学べるガイド付き戦闘になる。'
         },
         {
           tag: '02 ベイラムの強み',
@@ -175,7 +176,7 @@
         {
           tag: '01 まず狙うべき拠点',
           title: '東西の企業包囲網を突き崩せ',
-          body: '初期から4拠点を保有。まず東の<strong>ガリア多重ダム</strong>や西の<strong>アーキバス前線司令部</strong>、あるいは<strong>ウォッチポイント・デルタ</strong>へ先制打撃を加え、<strong>グリッド086</strong>制圧で氷原への道を開け。'
+          body: '初期から5拠点を保有（<strong>ガリア多重ダム</strong>含む）。まず東の<strong>大豊ベリウス補給廠</strong>や西の<strong>アーキバス前線司令部</strong>、あるいは<strong>ウォッチポイント・デルタ</strong>へ先制打撃を加え、<strong>グリッド086</strong>制圧で氷原への道を開け。'
         },
         {
           tag: '02 解放戦線の強み',
@@ -3319,7 +3320,7 @@
       x: 228, y: 336, iconType: 'dot', region: 'belius',
       owner: 'rubicon_guild', unlocked: true, terrain: 'mine',
       incomeCoam: 15000, incomeSup: 18, coralGain: 2,
-      neighbors: ['polluted_city', 'gallia_dam'],
+      neighbors: ['polluted_city', 'gallia_dam', 'dafeng_depot'],
       desc: '地元採掘業者による弱小勢力「ルビコン独立鉱山組合」の前線補給デポ。堅実な作業MTと固定砲台が守っている。',
       enemies: ['guild_mt', 'guild_mt', 'guild_turret']
     },
@@ -3344,11 +3345,20 @@
     {
       id: 'gallia_dam', name: 'ガリア多重ダム', en: 'GALLIA DAM',
       x: 270, y: 302, iconType: 'dam', region: 'belius',
-      owner: 'balam', unlocked: true, terrain: 'dam',
+      owner: 'rlf', unlocked: true, terrain: 'dam',
       incomeCoam: 24000, incomeSup: 20, coralGain: 6,
-      neighbors: ['polluted_city', 'belius_depot', 'the_wall', 'geothermal_plant', 'balam_hq'],
-      desc: 'ベイラム工業のレッドガン（G4ヴォルタ・G5イグアス・G6レッド）が守る水力発電ダム。',
-      enemies: ['balam_mt', 'redgun_g6red', 'redgun_iguazu', 'redgun_volta']
+      neighbors: ['polluted_city', 'belius_depot', 'the_wall', 'geothermal_plant', 'balam_hq', 'dafeng_depot'],
+      desc: 'ルビコン解放戦線のインデックス・ダナムと防衛隊が守る水力発電ダム。ベイラム選択時は独立傭兵レイヴン（C4-621）確定援軍付きの初心者チュートリアル作戦となる。',
+      enemies: ['rlf_mt', 'rlf_mt', 'baws_quad', 'index_dunham']
+    },
+    {
+      id: 'dafeng_depot', name: '大豊ベリウス補給廠', en: 'DAFENG BELIUS SUPPLY PLANT',
+      x: 294, y: 344, iconType: 'dot', region: 'belius',
+      owner: 'balam', unlocked: true, terrain: 'fuel',
+      incomeCoam: 21000, incomeSup: 22, coralGain: 4,
+      neighbors: ['balam_hq', 'gallia_dam', 'belius_depot'],
+      desc: 'ベイラム傘下の大豊核心工業がベリウス南東岸へ築いた前線補給廠。重装甲MT部隊とレッドガン（G6レッド）が兵站線を守備している。',
+      enemies: ['balam_mt', 'balam_mt', 'dafeng_quad', 'redgun_g6red']
     },
     {
       id: 'geothermal_plant', name: 'ガリア地熱発電区', en: 'GALLIA GEOTHERMAL SECTOR',
@@ -3364,7 +3374,7 @@
       x: 318, y: 316, iconType: 'hq', region: 'belius',
       owner: 'balam', unlocked: true, terrain: 'grid',
       incomeCoam: 21000, incomeSup: 18, coralGain: 5,
-      neighbors: ['gallia_dam', 'the_wall', 'geothermal_plant'],
+      neighbors: ['gallia_dam', 'dafeng_depot', 'the_wall', 'geothermal_plant'],
       desc: 'ベイラム工業と大豊核心工業がベリウス南東岸に築いた重装甲前線駐屯基地。レッドガン主力部隊の拠点。',
       enemies: ['balam_mt', 'dafeng_quad', 'redgun_g3wu', 'redgun_nile']
     },

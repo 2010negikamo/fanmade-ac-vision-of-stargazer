@@ -19,7 +19,7 @@
   const ACH_KEY = 'ac_vos_ach_v1';
   const STARGAZER_HINT_KEY = 'ac_vos_stargazer_hint_v1';
   const UPDATE_SKIP_KEY = 'ac_vos_skip_update_ver_v1';
-  const APP_VERSION = ACGame.VERSION || '3.9.0';
+  const APP_VERSION = ACGame.VERSION || '3.9.1';
   const UPDATE_RELEASES_URL = 'https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases';
   const UPDATE_GITHUB_API_URL = 'https://api.github.com/repos/2010negikamo/fanmade-ac-vision-of-stargazer/releases/latest';
   const UPDATE_VERSION_JSON_URL = 'https://2010negikamo.github.io/fanmade-ac-vision-of-stargazer/version.json';
@@ -489,10 +489,10 @@
       if (btnQuickAuto) {
         btnQuickAuto.addEventListener('click', () => {
           if (!this.state) return;
-          this.saveCampaign();
+          this.saveCampaign(true);
           ACGame.audio.confirm();
           this.addSitrep('【司令部】現在の戦況・財務データをオートセーブ枠へ保存しました。', 'gold');
-          this.renderSaveSlotsModal('⚡ オートセーブ枠へ上書き保存しました！');
+          this.renderSaveSlotsModal(`⚡ オートセーブ枠へ上書き保存しました！（${this.lastSavedTimeStr || ''}）`);
           this.renderStrategyUI();
         });
       }
@@ -1217,8 +1217,27 @@
       this.combat = new ACGame.TacticalGridCombat(document.getElementById('combat-canvas'), {
         onUiRefresh: () => this.renderCombatSidebar(),
         onFinish: (summary) => this.handleBattleFinished(summary),
-        onInspectUnit: (u) => this.openUnitDetailModal(u, u.side === 'ally' ? '出撃中・味方機' : '交戦中・敵機')
+        onInspectUnit: (u) => this.openUnitDetailModal(u, u.side === 'ally' ? '出撃中・味方機' : '交戦中・敵機'),
+        onTurnStart: (turn) => this.handleCombatTurnStart(turn)
       });
+      this.combatTutorialSkipped = false;
+      this.combatTutorialStepShown = 0;
+      const closeCombatTut = () => {
+        ACGame.audio.click();
+        const m = document.getElementById('modal-combat-tut');
+        if (m) m.classList.add('hidden');
+      };
+      const btnCtOk = document.getElementById('btn-combat-tut-ok');
+      if (btnCtOk) btnCtOk.addEventListener('click', closeCombatTut);
+      const btnCtClose = document.getElementById('btn-close-combat-tut');
+      if (btnCtClose) btnCtClose.addEventListener('click', closeCombatTut);
+      const btnCtSkip = document.getElementById('btn-combat-tut-skip');
+      if (btnCtSkip) {
+        btnCtSkip.addEventListener('click', () => {
+          this.combatTutorialSkipped = true;
+          closeCombatTut();
+        });
+      }
 
       document.querySelectorAll('.cmd-btn[data-mode]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -1283,7 +1302,7 @@
             this.combat.hideMercCutin();
             return;
           }
-          const closable = ['modal-update', 'modal-unit-detail', 'modal-custom-battle', 'modal-save-slots', 'modal-settings', 'modal-gallery', 'modal-changelog', 'modal-assemble', 'modal-lore', 'modal-manual', 'modal-deploy', 'modal-garrison', 'modal-facility'];
+          const closable = ['modal-combat-tut', 'modal-update', 'modal-unit-detail', 'modal-custom-battle', 'modal-save-slots', 'modal-settings', 'modal-gallery', 'modal-changelog', 'modal-assemble', 'modal-lore', 'modal-manual', 'modal-deploy', 'modal-garrison', 'modal-facility'];
           for (const id of closable) {
             const el = document.getElementById(id);
             if (el && !el.classList.contains('hidden')) {
@@ -1399,7 +1418,7 @@
 
     hideAllGameModals() {
       [
-        'modal-confirm', 'modal-update', 'modal-unit-detail', 'modal-custom-battle', 'modal-save-slots', 'modal-deploy',
+        'modal-confirm', 'modal-combat-tut', 'modal-update', 'modal-unit-detail', 'modal-custom-battle', 'modal-save-slots', 'modal-deploy',
         'modal-event', 'modal-result', 'modal-manual', 'modal-garrison', 'modal-facility',
         'modal-intro', 'modal-lore', 'modal-settings', 'modal-assemble', 'modal-gallery', 'modal-changelog'
       ].forEach((id) => {
@@ -1783,7 +1802,7 @@
     }
 
     isModalOpen() {
-      return ['modal-confirm', 'modal-update', 'modal-unit-detail', 'modal-custom-battle', 'modal-save-slots', 'modal-deploy', 'modal-event', 'modal-result', 'modal-manual', 'modal-garrison', 'modal-facility', 'modal-intro', 'modal-lore', 'modal-settings', 'modal-disclaimer', 'modal-assemble', 'modal-gallery', 'modal-changelog'].some(
+      return ['modal-confirm', 'modal-combat-tut', 'modal-update', 'modal-unit-detail', 'modal-custom-battle', 'modal-save-slots', 'modal-deploy', 'modal-event', 'modal-result', 'modal-manual', 'modal-garrison', 'modal-facility', 'modal-intro', 'modal-lore', 'modal-settings', 'modal-disclaimer', 'modal-assemble', 'modal-gallery', 'modal-changelog'].some(
         (id) => {
           const el = document.getElementById(id);
           return el && !el.classList.contains('hidden');
@@ -1949,12 +1968,13 @@
                   : f.id === 'rad'
                     ? 'rad-card'
                     : '';
-        card.className = `faction-card ${cardTheme} ${canPlay ? '' : 'locked'}`;
+        card.className = `faction-card ${cardTheme} ${f.recommended ? 'recommended-card' : ''} ${canPlay ? '' : 'locked'}`;
+        const recTag = f.recommended ? '<span class="rec-badge">★ 初心者おすすめ</span>' : '';
         card.innerHTML = `
           <div class="faction-card-top">
             <canvas class="faction-emblem-box" width="52" height="52"></canvas>
             <div class="faction-card-title-block">
-              <div class="faction-card-en">${f.en}</div>
+              <div class="faction-card-en">${f.en} ${recTag}</div>
               <div class="faction-card-name">${f.name} <span class="diff-badge ${f.diffClass || ''}">難易度：${f.difficulty || '普通'}</span></div>
             </div>
           </div>
@@ -2233,7 +2253,7 @@
         trust: isRlf || isPca ? 70 : isAllmind ? 62 : isRad ? 54 : 60,
         unrest: isRlf ? 28 : isPca ? 24 : isAllmind ? 30 : isRad ? 42 : 20,
         marketPrice: 1600,
-        selectedNodeId: isBalam ? 'polluted_city' : isRlf ? 'gallia_dam' : isPca ? 'arq_hq' : isAllmind ? 'the_wall' : isRad ? 'grid135' : 'grid135',
+        selectedNodeId: isBalam ? 'gallia_dam' : isRlf ? 'dafeng_depot' : isPca ? 'arq_hq' : isAllmind ? 'the_wall' : isRad ? 'grid135' : 'grid135',
         nodes,
         roster: [],
         staff: {
@@ -2283,9 +2303,9 @@
         ACGame.addPlayerUnit(state, 'balam_p_mt');
         ACGame.addPlayerUnit(state, 'balam_p_mt');
         ACGame.addPlayerUnit(state, 'balam_turret', { garrisonNodeId: 'balam_hq' });
-        ACGame.addPlayerUnit(state, 'balam_gatling_mt', { garrisonNodeId: 'gallia_dam' });
+        ACGame.addPlayerUnit(state, 'balam_gatling_mt', { garrisonNodeId: 'dafeng_depot' });
       } else if (isRlf) {
-        // Initial RLF Mobile Force + Wall/City/BAWS Resistance Garrisons
+        // Initial RLF Mobile Force + Wall/City/BAWS/Dam Resistance Garrisons
         ACGame.addPlayerUnit(state, 'rlf_dolmayan');
         ACGame.addPlayerUnit(state, 'rlf_flatwell');
         ACGame.addPlayerUnit(state, 'rlf_ziyi');
@@ -2296,6 +2316,7 @@
         ACGame.addPlayerUnit(state, 'rlf_p_mt', { garrisonNodeId: 'the_wall' });
         ACGame.addPlayerUnit(state, 'rlf_p_mt', { garrisonNodeId: 'polluted_city' });
         ACGame.addPlayerUnit(state, 'rlf_p_mt', { garrisonNodeId: 'baws_2' });
+        ACGame.addPlayerUnit(state, 'rlf_p_mt', { garrisonNodeId: 'gallia_dam' });
       } else if (isPca) {
         // Initial PCA Enforcement Task Force + Watchpoint Delta & Grid 135 Garrisons
         ACGame.addPlayerUnit(state, 'pca_p_enforcer');
@@ -2411,11 +2432,34 @@
       document.getElementById('modal-intro').classList.remove('hidden');
     }
 
-    saveCampaign() {
+    saveCampaign(showFlash = false) {
       if (!this.state) return;
       try {
         localStorage.setItem(SAVE_KEY, JSON.stringify(this.state));
+        this.recordSaveFeedback(showFlash);
       } catch (e) {}
+    }
+
+    recordSaveFeedback(showFlash = false) {
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      this.lastSavedTimeStr = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+      const btn = document.getElementById('btn-save');
+      if (btn) {
+        btn.title = `セーブ管理を開く（最終保存：${this.lastSavedTimeStr}）`;
+        if (showFlash) {
+          clearTimeout(this.saveFlashTimer);
+          btn.textContent = '✓ SAVED';
+          btn.classList.add('cyan-outline', 'btn-saved-flash');
+          this.saveFlashTimer = setTimeout(() => {
+            btn.textContent = 'SAVE';
+            btn.classList.remove('cyan-outline', 'btn-saved-flash');
+          }, 2400);
+        }
+      }
+      if (showFlash && ACGame.showVisualAlert) {
+        ACGame.showVisualAlert(`💾 セーブ完了（${this.lastSavedTimeStr}）`, 'cyan');
+      }
     }
 
     // ========== MULTI-SLOT SAVE / LOAD MANAGER (AUTO + 3 MANUAL SLOTS) ==========
@@ -2526,11 +2570,11 @@
           state: cloned
         };
         if (this.setSaveSlotsStore(store)) {
-          this.saveCampaign();
+          this.saveCampaign(true);
           ACGame.audio.confirm();
           const num = slotKey.replace('slot', '');
           this.addSitrep(`【司令部】手動スロット ${num} へ現在の戦況データを保存しました。`, 'gold');
-          this.renderSaveSlotsModal(`💾 スロット ${num} へ保存しました！`);
+          this.renderSaveSlotsModal(`💾 スロット ${num} へ保存しました！（${this.lastSavedTimeStr || ''}）`);
           this.refreshContinueButton();
         }
       };
@@ -2957,7 +3001,7 @@
         this.updateTitleEndingProgress();
         this.refreshContinueButton();
         [
-          'modal-update', 'modal-unit-detail', 'modal-custom-battle', 'modal-save-slots', 'modal-settings', 'modal-disclaimer', 'modal-deploy', 'modal-garrison', 'modal-facility',
+          'modal-combat-tut', 'modal-update', 'modal-unit-detail', 'modal-custom-battle', 'modal-save-slots', 'modal-settings', 'modal-disclaimer', 'modal-deploy', 'modal-garrison', 'modal-facility',
           'modal-event', 'modal-result', 'modal-manual', 'modal-lore',
           'modal-intro', 'modal-assemble', 'modal-gallery', 'modal-changelog'
         ].forEach((mid) => {
@@ -3507,6 +3551,30 @@
       return `<span class="role-badge ${tc.cls}" title="${tc.label}：${tc.desc}">${tc.short}</span>`;
     }
 
+    renderUnitStatBarsHtml(stats, compact = false) {
+      const ap = Number(stats.ap || 0);
+      const atk = Number(stats.atk || 0);
+      const def = Number(stats.def || 0);
+      const move = Number(stats.move || 0);
+      const range = Number(stats.range || 0);
+      const pct = (v, max) => Math.max(4, Math.min(100, Math.round((v / max) * 100)));
+      const rows = [
+        { k: 'AP', v: ap, p: pct(ap, 2200), cls: 'cyan' },
+        { k: '火力', v: atk, p: pct(atk, 420), cls: 'coral' },
+        { k: '防御', v: def, p: pct(def, 65), cls: 'gold' },
+        { k: '機動', v: move, p: pct(move, 7), cls: 'green' },
+        { k: '射程', v: range, p: pct(range, 5), cls: 'ice' }
+      ];
+      if (compact) {
+        return `<div class="unit-stat-bars compact" title="AP:${ap} / 火力:${atk} / 防御:${def} / 機動:${move} / 射程:${range}">${rows
+          .map((r) => `<div class="usb-item"><span class="usb-lbl">${r.k}</span><div class="usb-track"><div class="usb-fill ${r.cls}" style="width:${r.p}%"></div></div></div>`)
+          .join('')}</div>`;
+      }
+      return `<div class="unit-stat-bars detail">${rows
+        .map((r) => `<div class="usb-row"><span class="usb-lbl">${r.k}</span><div class="usb-track"><div class="usb-fill ${r.cls}" style="width:${r.p}%"></div></div><span class="usb-val">${r.v}</span></div>`)
+        .join('')}</div>`;
+    }
+
     openUnitDetailModal(u, contextLabel = '') {
       if (!u) return;
       const isCombatUnit = u.maxAp !== undefined && u.x !== undefined;
@@ -3589,9 +3657,11 @@
           statsCells.push(['熟練度ランク進捗', nextVetTxt]);
         }
       }
-      document.getElementById('udetail-stats').innerHTML = statsCells
-        .map(([k, v]) => `<div class="udetail-stat-cell"><div class="udetail-stat-k">${k}</div><div class="udetail-stat-v">${v}</div></div>`)
-        .join('');
+      document.getElementById('udetail-stats').innerHTML =
+        statsCells
+          .map(([k, v]) => `<div class="udetail-stat-cell"><div class="udetail-stat-k">${k}</div><div class="udetail-stat-v">${v}</div></div>`)
+          .join('') +
+        `<div class="udetail-bars-wrap">${this.renderUnitStatBarsHtml({ ap: maxAp, atk, def, move, range }, false)}</div>`;
 
       // Installed Mods
       const modsBox = document.getElementById('udetail-mods');
@@ -4179,7 +4249,7 @@
               <span class="badge ${isThisPlaying || tr.isSecret ? 'gold' : 'cyan'}">${numLabel}</span>
               <span>${tr.title}</span>
               <span class="muted-note" style="font-size:11px;">BPM ${tr.bpm}</span>
-              ${isThisPlaying ? '<span class="badge gold">♪ NOW PLAYING</span>' : ''}
+              ${isThisPlaying ? '<span class="badge gold sound-now-badge"><span class="sound-eq-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span> NOW PLAYING</span>' : ''}
             </div>
             <div class="sound-card-desc">${tr.desc}</div>
           </div>
@@ -4750,6 +4820,12 @@
         `【週次決算】拠点収入 ${incCoam.toLocaleString()}${relayCount > 0 ? `(中継所×${relayCount}補正込)` : ''} − 維持費/人件費 ${upkeep.toLocaleString()}。→ 結果：純収支 ${net >= 0 ? '+' : ''}${net.toLocaleString()} COAM / 物資+${incSup}。`,
         net >= 0 ? 'cyan' : 'warn'
       );
+      if (ACGame.showVisualAlert) {
+        ACGame.showVisualAlert(
+          `📅 週次決算：純収支 ${net >= 0 ? '+' : ''}${net.toLocaleString()} COAM / 物資 +${incSup}`,
+          net >= 0 ? 'gold' : 'warn'
+        );
+      }
 
       if (s.coam < -20000) {
         const drop = Math.max(3, 12 - (s.staff.liaison || 0) * 2 - (s.staff.pca_sys_admin || 0) * 4);
@@ -6271,7 +6347,11 @@
           const t = ACGame.UNIT_TEMPLATES[eid];
           return t && (t.isBoss || t.isFinalBoss);
         });
-        if (!atkHasBoss && atkEnemies.length < 6) {
+        const isBalamDamTutorial =
+          (this.state.playerFaction === 'balam') &&
+          node.id === 'gallia_dam' &&
+          !(this.state.flags && this.state.flags.gallia_dam_tutorial_cleared);
+        if (!atkHasBoss && !isBalamDamTutorial && atkEnemies.length < 6) {
           if (node.healerCheckedOwner !== node.owner) {
             node.healerCheckedOwner = node.owner;
             node.hasEnemyHealer = Math.random() < 0.22;
@@ -6280,15 +6360,16 @@
             atkEnemies.push('enemy_repair_mt');
           }
         }
-        const hiredMerc = this.ensureNodeEnemyMerc(node);
+        const hiredMerc = isBalamDamTutorial ? null : this.ensureNodeEnemyMerc(node);
         this.pendingMission = {
           mode: 'attack',
           nodeId: node.id,
-          title: `${node.name} 攻略作戦`,
+          title: isBalamDamTutorial ? `${node.name} 攻略作戦【初心者チュートリアル】` : `${node.name} 攻略作戦`,
           briefing: node.desc,
           terrain: node.terrain,
           enemies: atkEnemies,
-          enemyMerc: hiredMerc || null
+          enemyMerc: hiredMerc || null,
+          isTutorialDam: isBalamDamTutorial
         };
       }
 
@@ -6523,8 +6604,12 @@
         ? `<div class="env-brief-line" style="border-left-color:var(--gold);"><strong class="gold">🏗 自軍拠点施設支援</strong><br>${facBuffs.notes.join('<br>')}</div>`
         : '';
 
+      const tutDamHtml = m.isTutorialDam
+        ? '<div class="env-brief-line" style="border-left-color:var(--gold);background:rgba(240,194,75,0.12);"><strong class="gold">★ 初心者チュートリアル作戦（確定援軍：独立傭兵レイヴン C4-621 参戦！）</strong><br>自軍の出撃部隊に加え、独立傭兵<strong>C4-621 [RAVEN]</strong>が出撃費0の確定援軍として自動合流します！戦闘中は基本操作・スタッガー・危険範囲のポップアップ解説が表示されます（スキップ可）。</div>'
+        : '';
+
       document.getElementById('deploy-briefing').innerHTML =
-        `${m.briefing}${bribed ? '<br><strong class="gold">★ 工作済み: 戦闘開始時に敵の一部が寝返ります！</strong>' : ''}${hqSupportWarn}${truceBreakWarn}${defectWarn}${envHtml}${facHtml}`;
+        `${m.briefing}${tutDamHtml}${bribed ? '<br><strong class="gold">★ 工作済み: 戦闘開始時に敵の一部が寝返ります！</strong>' : ''}${hqSupportWarn}${truceBreakWarn}${defectWarn}${envHtml}${facHtml}`;
 
       // Ally Picker (Max 6 units on 9x9 grid; excludes units stationed at OTHER bases)
       this.renderDeployMyPresets();
@@ -6716,10 +6801,36 @@
         if (Math.random() < intrudeProb) branchIntrusion = true;
       }
 
+      // Guaranteed Ally Guest Reinforcement for Balam Gallia Dam Beginner Tutorial!
+      const guestReinforcements = [];
+      if (m.isTutorialDam) {
+        const rTpl = ACGame.UNIT_TEMPLATES && ACGame.UNIT_TEMPLATES.raven_621;
+        if (rTpl) {
+          guestReinforcements.push(
+            Object.assign({}, rTpl, {
+              rosterUid: null,
+              templateId: rTpl.id,
+              name: 'C4-621 [RAVEN / 確定援軍]',
+              role: '確定援軍・独立傭兵',
+              sortieCost: 0,
+              shieldMax: Math.max(rTpl.shieldMax || 0, 240),
+              currentAp: rTpl.ap,
+              mods: [],
+              kills: 0,
+              sorties: 0
+            })
+          );
+        }
+      }
+      this.combatTutorialSkipped = false;
+      this.combatTutorialStepShown = 0;
+
       this.combat.start({
         title: m.title,
         terrain: m.terrain,
         allies,
+        guestReinforcements,
+        isTutorialDam: !!m.isTutorialDam,
         enemies: m.enemies.slice(),
         enemyMerc: m.enemyMerc || null,
         bribed: m.mode === 'attack' && !!this.state.bribedNodes[m.nodeId],
@@ -6738,6 +6849,59 @@
         doctorApMult: this.getDoctorApMultiplier(),
         facilityBuffs
       });
+      if (m.isTutorialDam) {
+        setTimeout(() => this.handleCombatTurnStart(1), 550);
+      }
+    }
+
+    handleCombatTurnStart(turn) {
+      if (!this.pendingMission || !this.pendingMission.isTutorialDam) return;
+      if (this.combatTutorialSkipped) return;
+      if (!this.combat || !this.combat.running || this.combat.finished) return;
+      if (turn <= this.combatTutorialStepShown || turn > 3) return;
+      this.combatTutorialStepShown = turn;
+
+      const steps = {
+        1: {
+          title: 'TUTORIAL 1/3 // 基本操作 ＆ 確定援軍レイヴン参戦！',
+          lead: 'ようこそレッドガン部隊へ！ 独立傭兵「C4-621（レイヴン）」が確定援軍（出撃費0）として合流しました。まずは9×9戦場の基本手順を覚えましょう！',
+          items: [
+            '<strong>① 移動 [1]</strong>：青く光るマスをクリック／タップして前へ進みます（攻撃前なら右の<strong>「↶ 移動戻す [Z]」</strong>でやり直し可能）。',
+            '<strong>② 攻撃 [2]・固有スキル [3]</strong>：敵が赤枠に入ったらクリック／タップで攻撃！レイヴンの<strong>「パイルバンカー」</strong>など固有スキルは超強力です（コマンド直下の黄色ガイドで射程・効果を確認できます）。',
+            '<strong>③ 自動ターン進行</strong>：味方全員が行動を終えると自動で敵ターンへ進みます。途中で終わらせたいときは<strong>「▶ ターン終了」</strong>を押してください。'
+          ]
+        },
+        2: {
+          title: 'TUTORIAL 2/3 // ACSスタッガー ＆ 地形・戦術支援のコツ',
+          lead: '2ターン目突入！ ダメージを大きく伸ばす「スタッガー」と、ベイラム自慢の切り札を活用しましょう。',
+          items: [
+            '<strong>⚡ ACSスタッガー</strong>：敵の黄色ゲージが満タンになると<strong>1ターン行動不能＆被ダメージ激増（DIRECT HIT!）</strong>！強敵には固有スキルを重ねて一気に崩しましょう。',
+            '<strong>⛰ 地形を活かす</strong>：<strong>高所（黄枠）</strong>は射程+1＆火力+15%、<strong>遮蔽（建物）</strong>は被ダメ-30%！ミサイル系スキルは遮蔽を無視して撃てます。',
+            '<strong>🔥 戦術支援「レッドガン総突撃号令」</strong>：右パネル下の支援ボタンを押すと、<strong>味方全員の火力+35%＆AP回復</strong>！ここぞという勝負どころで発動しましょう。'
+          ]
+        },
+        3: {
+          title: 'TUTORIAL 3/3 // 危険範囲の確認 ＆ 撤退の判断',
+          lead: '最後のガイドです！ 強敵戦でも大破を防ぐための「危険範囲確認」と「機体保護」のテクニックを覚えましょう。',
+          items: [
+            '<strong>⚠ 個別危険範囲＆全体危険範囲</strong>：敵にマウスを合わせる（スマホはタップ）と<strong>その敵だけの次ターン射程</strong>がオレンジ破線で表示されます。全敵まとめて見るなら上部<strong>「⚠ 危険範囲 [T]」</strong>！',
+            '<strong>🔍 機体スペック確認</strong>：PCは右クリック、スマホは長押しで敵味方の詳細データやスキルを確認できます。',
+            '<strong>✈ エース機を守る「撤退離脱」</strong>：APが減った主力機は、左端の青列まで下がれば<strong>「撤退離脱」</strong>で戦線離脱させ修理費を抑えられます。さあ、ガリア多重ダムを制圧しましょう！'
+          ]
+        }
+      };
+      const cfg = steps[turn];
+      if (!cfg) return;
+      const modal = document.getElementById('modal-combat-tut');
+      const titleEl = document.getElementById('combat-tut-title');
+      const leadEl = document.getElementById('combat-tut-lead');
+      const bodyEl = document.getElementById('combat-tut-body');
+      if (!modal || !titleEl || !leadEl || !bodyEl) return;
+      titleEl.textContent = cfg.title;
+      leadEl.textContent = cfg.lead;
+      bodyEl.innerHTML = cfg.items.map((html) => `<div class="combat-tut-item">${html}</div>`).join('');
+      modal.classList.remove('hidden');
+      ACGame.audio.confirm();
     }
 
     renderCombatSidebar() {
@@ -6765,6 +6929,25 @@
 
       document.getElementById('combat-turn').textContent = c.turn;
       document.getElementById('combat-ally-count').textContent = aliveAllies.length;
+      const allyTotEl = document.getElementById('combat-ally-total');
+      if (allyTotEl) allyTotEl.textContent = allies.length;
+      const readyCnt = aliveAllies.filter((u) => !u.acted && !u.staggered).length;
+      const readyWrap = document.getElementById('combat-ally-ready-wrap');
+      const readyEl = document.getElementById('combat-ally-ready');
+      if (readyWrap && readyEl) {
+        if (c.phase === 'player' && !c.aiWatch) {
+          readyWrap.classList.remove('hidden');
+          if (readyCnt > 0) {
+            readyWrap.classList.remove('all-done');
+            readyWrap.innerHTML = `(未行動 <strong id="combat-ally-ready" class="gold">${readyCnt}</strong>)`;
+          } else {
+            readyWrap.classList.add('all-done');
+            readyWrap.innerHTML = `<strong id="combat-ally-ready" class="green">全機完了</strong>`;
+          }
+        } else {
+          readyWrap.classList.add('hidden');
+        }
+      }
       document.getElementById('combat-enemy-count').textContent = enemies.length;
       document.getElementById('combat-expense').textContent = `${c.ammoExpense.toLocaleString()} COAM`;
       document.getElementById('btn-end-turn').disabled = c.phase !== 'player' || c.busy || c.aiWatch;
@@ -6808,6 +6991,31 @@
         : '<span class="kbd-hint">[3]</span>固有スキル';
       skBtn.title = sel && sel.skill ? `${sel.skill.name}${skUsesStr}: ${sel.skill.desc}` : '';
       setBtn('cmd-skill', isPlayer && !sel.acted && !sel.staggered && sel.skill && sel.skillCd === 0 && skHasUses, c.actionMode === 'skill');
+      const skHintEl = document.getElementById('combat-skill-hint');
+      if (skHintEl) {
+        if (sel && sel.skill) {
+          const sk = sel.skill;
+          const isCoverIgnore = c.skillIgnoresCover && c.skillIgnoresCover(sk);
+          const isHealSk = c.isHealSkill && c.isHealSkill(sk);
+          const rngStr = sk.type === 'buff_scan' ? '全体支援' : `射程${sk.range || sel.range || 2}`;
+          const cdStr = !skHasUses
+            ? '<span class="coral">弾切</span>'
+            : sel.skillCd > 0
+              ? `<span class="warn">CD:${sel.skillCd}T</span>`
+              : '<span class="green">READY</span>';
+          const tagStr = isHealSk
+            ? '<span class="badge heal">✚回復</span>'
+            : isCoverIgnore
+              ? '<span class="badge gold">遮蔽無視</span>'
+              : sk.type === 'aoe_arc'
+                ? '<span class="badge coral">範囲</span>'
+                : '';
+          skHintEl.innerHTML = `<div class="csh-top"><strong class="gold">★ ${sk.name}</strong> <span class="csh-meta">${rngStr} / ${cdStr}${skUsesStr}</span> ${tagStr}</div><div class="csh-desc">${sk.desc || ''}</div>`;
+          skHintEl.classList.remove('hidden');
+        } else {
+          skHintEl.classList.add('hidden');
+        }
+      }
       setBtn('cmd-scan', isPlayer && !sel.acted && !sel.staggered, false);
       setBtn('cmd-guard', isPlayer && !sel.acted, false);
       setBtn('cmd-retreat', isPlayer && sel.x === 0, false);
@@ -6893,6 +7101,8 @@
     // ========== BATTLE RESOLUTION & AC6 EXPENSE BALANCE SHEET ==========
     handleBattleFinished(summary) {
       const m = this.pendingMission;
+      const ctMod = document.getElementById('modal-combat-tut');
+      if (ctMod) ctMod.classList.add('hidden');
 
       // Custom Free Battle Simulator Result (Zero impact on campaign save!)
       if (m && m.mode === 'custom') {
@@ -7105,7 +7315,12 @@
           this.state.coral = Math.min(100, this.state.coral + node.coralGain);
           this.state.trust = Math.min(100, this.state.trust + 7);
           unlockMsg = this.unlockNextLandmarks(node.id);
-          this.addSitrep(`【${this.getFactionNameJP()}作戦成功】「${node.name}」を制圧。→ 結果：コーラル確保度+${node.coralGain}%、補給網が拡大した。`, 'gold');
+          if (m.isTutorialDam) {
+            this.state.flags.gallia_dam_tutorial_cleared = true;
+            this.addSitrep(`【ガリア多重ダム制圧】独立傭兵C4-621（レイヴン）との共闘作戦が成功！→ 結果：解放戦線からガリア多重ダムを奪取し、ベリウス制圧の足掛かりを築いた！`, 'gold');
+          } else {
+            this.addSitrep(`【${this.getFactionNameJP()}作戦成功】「${node.name}」を制圧。→ 結果：コーラル確保度+${node.coralGain}%、補給網が拡大した。`, 'gold');
+          }
 
           // Check if prevOwner lost ALL remaining map nodes -> Faction Eliminated!
           if (
@@ -7575,9 +7790,50 @@
     }
 
     // ========== STRATEGY SCREEN UI RENDER ==========
+    renderMapDominanceBar(s) {
+      const barEl = document.getElementById('map-dominance-bar');
+      if (!barEl || !s || !Array.isArray(s.nodes)) return;
+      const pf = s.playerFaction || 'arquebus';
+      const normalNodes = s.nodes.filter((n) => !n.isFinalNode);
+      const total = normalNodes.length || 1;
+      const counts = {};
+      normalNodes.forEach((n) => {
+        counts[n.owner] = (counts[n.owner] || 0) + 1;
+      });
+      const cbMode = !!(ACGame.settings && ACGame.settings.colorblindMode);
+      const cbColors = {
+        arquebus: '#4db8ff', balam: '#009e73', rlf: '#ffe44d', pca: '#8f9bff',
+        rad: '#ff8c24', institute: '#e05cff', allmind: '#56f2d4', coyotes: '#e69f00',
+        dosers_ash: '#ff70a6', rubicon_guild: '#88d4ff', ice_mercs: '#d4c98a'
+      };
+      const entries = Object.keys(counts)
+        .map((fk) => {
+          const fi = (ACGame.FACTION_INFO && ACGame.FACTION_INFO[fk]) || { name: fk, color: '#9ab' };
+          return {
+            key: fk,
+            name: fk === pf ? '自軍' : fi.name.replace(/・.*$|\/.*$/, '').slice(0, 6),
+            fullName: fi.name,
+            count: counts[fk],
+            pct: Math.round((counts[fk] / total) * 100),
+            color: cbMode ? (cbColors[fk] || fi.color) : fi.color
+          };
+        })
+        .sort((a, b) => (a.key === pf ? -1 : b.key === pf ? 1 : b.count - a.count));
+
+      const segsHtml = entries
+        .map((e) => `<span class="dom-seg" style="width:${(e.count / total) * 100}%;background:${e.color};" title="${e.fullName}: ${e.count}/${total}拠点 (${e.pct}%)"></span>`)
+        .join('');
+      const legendHtml = entries
+        .slice(0, 4)
+        .map((e) => `<span class="dom-leg-item"><i style="background:${e.color};"></i>${e.name} ${e.pct}%</span>`)
+        .join('');
+      barEl.innerHTML = `<div class="dom-track">${segsHtml}</div><div class="dom-legend">${legendHtml}</div>`;
+    }
+
     renderStrategyUI() {
       if (!this.state) return;
       const s = this.state;
+      this.renderMapDominanceBar(s);
 
       document.getElementById('hud-date').textContent = formatRubiconDate(s.day);
       const plantOpen = s.nodes.find((n) => n.id === 'vascular_plant').unlocked;
@@ -8026,9 +8282,11 @@
             ${
               isLocked
                 ? `<div class="unit-sub warn">解放条件: ${tpl.unlockHint || '作戦進行で解放'}</div>
-                   <div class="unit-sub">戦力:${tpl.power} / AP:${tpl.ap} 攻:${tpl.atk} 防:${tpl.def || 20} | 開発費:${costCoam.toLocaleString()}</div>`
+                   <div class="unit-sub">戦力:${tpl.power} / AP:${tpl.ap} 攻:${tpl.atk} 防:${tpl.def || 20} | 開発費:${costCoam.toLocaleString()}</div>
+                   ${this.renderUnitStatBarsHtml(tpl, true)}`
                 : `<div class="unit-sub">${costCoam.toLocaleString()} COAM / 物資${tpl.costSup} / 週維持:${tpl.upkeep.toLocaleString()}</div>
                    <div class="unit-sub">戦力:${tpl.power} / AP:${tpl.ap} 攻:${tpl.atk} 防:${tpl.def || 20} 移:${tpl.move || 3} 射:${tpl.range || 2}</div>
+                   ${this.renderUnitStatBarsHtml(tpl, true)}
                    ${tpl.skill ? `<div class="unit-skill-line">固有: ${tpl.skill.name}</div>` : ''}`
             }
           </div>

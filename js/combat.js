@@ -264,7 +264,7 @@
       this.units = [];
 
       // Spawn Player Allies on West side (cols 0-1)
-      const allySpots = this.findOpenSpawns(0, 1, 9);
+      const allySpots = this.findOpenSpawns(0, 1, 9).concat(this.findOpenSpawns(2, 2, 9));
       let defSpecCount = 0;
       (missionConfig.allies || []).forEach((uData, idx) => {
         const spot = allySpots[idx % allySpots.length] || { x: 0, y: idx % 9 };
@@ -282,6 +282,22 @@
         this.units.push(au);
         this.ammoExpense += uData.sortieCost || 2500;
       });
+
+      // Spawn Guaranteed Ally Guest Reinforcements (e.g., C4-621 Raven in Balam Gallia Dam Tutorial!)
+      if (Array.isArray(missionConfig.guestReinforcements) && missionConfig.guestReinforcements.length > 0) {
+        const usedSpots = new Set(this.units.map((u) => `${u.x},${u.y}`));
+        const guestPool = this.findOpenSpawns(0, 2, 24).filter((sp) => !usedSpots.has(`${sp.x},${sp.y}`));
+        missionConfig.guestReinforcements.forEach((gData, gIdx) => {
+          const sp = guestPool[gIdx] || { x: 1, y: Math.min(8, gIdx + 3) };
+          const gu = this.createUnit(gData, 'ally', sp.x, sp.y, 120 + gIdx);
+          gu.isGuestReinforcement = true;
+          this.units.push(gu);
+          usedSpots.add(`${sp.x},${sp.y}`);
+          const tc = this.tileCenter(sp.x, sp.y);
+          this.effects.push({ type: 'burst', x: tc.cx, y: tc.cy, color: '#5ce8ff', life: 26 });
+          this.addFloatText(sp.x, sp.y, '確定援軍!', '#5ce8ff', -18);
+        });
+      }
 
       // Handle Bribe Defection
       const enemyList = (missionConfig.enemies || []).slice();
@@ -406,6 +422,15 @@
       }
       if (missionConfig.softened) this.pushFeed('奇襲・事前工作成功！敵部隊の初動が乱れ弱体化している（AP-15% / 攻-10%）！');
       if (defectedName) this.pushFeed(`工作成功！敵の ${defectedName} が自軍へ寝返りました！`);
+      if (missionConfig.isTutorialDam) {
+        this.pushFeed('★ 確定援軍到着：独立傭兵 C4-621 [RAVEN] がレッドガン部隊へ合流しました！（出撃費0・初心者チュートリアル作戦）');
+        this.showCommsToast('G1 ミシガン', '「ようこそ遠足へ、G13レイヴン！ まずは手始めに解放戦線の多重ダムをブチ抜くぞ！」');
+        setTimeout(() => {
+          if (this.running && !this.finished) {
+            this.showCommsToast('ハンドラー・ウォルター', '「621、仕事だ。レッドガン部隊と連携してガリア多重ダムの防衛戦力を排除しろ」');
+          }
+        }, 1800);
+      }
       if (missionConfig.gimmickNotice) this.pushFeed(`警告: ${missionConfig.gimmickNotice}`);
 
       // Trigger Independent Mercenary Cut-In at Battle Start!
@@ -1889,8 +1914,12 @@
       }
 
       if (rem > 0) {
+        const wasAlreadyStaggered = !!unit.staggered;
         unit.ap = Math.max(0, unit.ap - rem);
         this.addFloatText(unit.x, unit.y, `-${rem}`, unit.side === 'enemy' ? '#f0c24b' : '#ff475e');
+        if (wasAlreadyStaggered && unit.side === 'enemy') {
+          this.addFloatText(unit.x, unit.y, 'DIRECT HIT!', '#fff0a6', -22);
+        }
         if (!unit.coralBarrier) {
           const effAcs = this.env && this.env.acsMult ? Math.round(acsGain * this.env.acsMult) : acsGain;
           unit.acs += effAcs;
@@ -1975,6 +2004,15 @@
         unit.alive = false;
         if (attacker && attacker.side === 'ally' && unit.side === 'enemy') {
           attacker.killsThisBattle = (attacker.killsThisBattle || 0) + 1;
+          if (attacker.killsThisBattle >= 2) {
+            const streakTxt = attacker.killsThisBattle === 2
+              ? 'DOUBLE KILL!'
+              : attacker.killsThisBattle === 3
+                ? 'TRIPLE KILL!'
+                : `ACE KILL x${attacker.killsThisBattle}!`;
+            this.addFloatText(attacker.x, attacker.y, streakTxt, '#5ce8ff', -20);
+            this.pushFeed(`★ ${streakTxt} ${attacker.name} が通算${attacker.killsThisBattle}機目を撃破！`);
+          }
         }
         const ckDef = this.getCharKey(unit);
         const qDef = ckDef && ACGame.CHARACTER_QUOTES && ACGame.CHARACTER_QUOTES[ckDef];
@@ -2944,6 +2982,7 @@
       try { ACGame.audio.confirm(); } catch (err) {}
       this.autoSelectNextReady();
       this.callbacks.onUiRefresh && this.callbacks.onUiRefresh();
+      this.callbacks.onTurnStart && this.callbacks.onTurnStart(this.turn);
     }
 
     abortBattle() {
@@ -3053,9 +3092,9 @@
       return new Promise((res) => setTimeout(res, dur));
     }
 
-    addFloatText(tx, ty, text, color) {
+    addFloatText(tx, ty, text, color, yOffset = -10) {
       const p = this.tileCenter(tx, ty);
-      this.effects.push({ type: 'text', x: p.cx, y: p.cy - 10, text, color, life: 44 });
+      this.effects.push({ type: 'text', x: p.cx, y: p.cy + yOffset, text, color, life: 44 });
     }
 
     pushFeed(msg) {
