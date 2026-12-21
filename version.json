@@ -1,5 +1,5 @@
 {
-  "version": "3.8.2",
+  "version": "3.8.3",
   "url": "https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases",
-  "notes": "敵ターン超高速5x、施設⇔守備隊の相互切替、部隊並び替え、次週予想収支HUD、敵HQ増援元ハイライト、熟練昇格カウントダウン、ED戦績ポスト、SOUND TEST連続再生を一挙実装"
+  "notes": "タイトル画面にゲーム内アップデート履歴（08 CHANGELOG）ボタン＆キーワード検索・全バージョン閲覧モーダルを追加（オフライン対応）"
 }

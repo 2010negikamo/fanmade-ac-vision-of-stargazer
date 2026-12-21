@@ -16,7 +16,7 @@
   const GALLERY_KEY = 'ac_vos_gallery_v1';
   const ACH_KEY = 'ac_vos_ach_v1';
   const STARGAZER_HINT_KEY = 'ac_vos_stargazer_hint_v1';
-  const APP_VERSION = ACGame.VERSION || '3.8.2';
+  const APP_VERSION = ACGame.VERSION || '3.8.3';
   const UPDATE_RELEASES_URL = 'https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases';
   const UPDATE_GITHUB_API_URL = 'https://api.github.com/repos/2010negikamo/fanmade-ac-vision-of-stargazer/releases/latest';
   const UPDATE_VERSION_JSON_URL = 'https://2010negikamo.github.io/fanmade-ac-vision-of-stargazer/version.json';
@@ -220,6 +220,8 @@
       this.lastBgmToastKey = null;
       this.lastBgmToastAt = 0;
       this.facilityNodeId = null;
+      this.changelogShowAll = false;
+      this.changelogEntriesCache = null;
 
       this.initUI();
       this.startTitleLoop();
@@ -231,8 +233,10 @@
       document.title = `ARMORED CORE: VISION OF STARGAZER // ver.${ver}`;
       const vTop = document.getElementById('game-version-top');
       const vFoot = document.getElementById('game-version-footer');
+      const vCl = document.getElementById('title-changelog-sub');
       if (vTop) vTop.textContent = `ALLMIND // TACTICAL SIMULATION — ver.${ver}`;
       if (vFoot) vFoot.textContent = `ARMORED CORE: VISION OF STARGAZER // ver.${ver} // 9×9 GRID STRATEGY`;
+      if (vCl) vCl.textContent = `更新履歴・パッチノート (ver.${ver})`;
 
       ACGame.sprites.renderEmblem(document.getElementById('title-emblem'), 'arquebus');
       ACGame.sprites.renderEmblem(document.getElementById('title-emblem-balam'), 'balam');
@@ -324,7 +328,7 @@
         document.getElementById('modal-unit-detail').classList.add('hidden');
       });
       [
-        'modal-unit-detail', 'modal-custom-battle', 'modal-settings', 'modal-gallery',
+        'modal-unit-detail', 'modal-custom-battle', 'modal-settings', 'modal-gallery', 'modal-changelog',
         'modal-assemble', 'modal-lore', 'modal-manual', 'modal-deploy', 'modal-garrison', 'modal-save-slots'
       ].forEach((mid) => {
         const mel = document.getElementById(mid);
@@ -339,6 +343,35 @@
           }
         });
       });
+
+      // In-Game Changelog Modal Controls
+      const btnTitleCl = document.getElementById('btn-title-changelog');
+      if (btnTitleCl) btnTitleCl.addEventListener('click', () => this.openChangelogModal());
+      const btnCloseCl = document.getElementById('btn-close-changelog');
+      if (btnCloseCl) {
+        btnCloseCl.addEventListener('click', () => {
+          ACGame.audio.click();
+          document.getElementById('modal-changelog').classList.add('hidden');
+        });
+      }
+      const clSearch = document.getElementById('changelog-search');
+      if (clSearch) clSearch.addEventListener('input', () => this.renderChangelogModal());
+      const btnClRecent = document.getElementById('btn-cl-recent');
+      const btnClAll = document.getElementById('btn-cl-all');
+      if (btnClRecent) {
+        btnClRecent.addEventListener('click', () => {
+          this.changelogShowAll = false;
+          ACGame.audio.click();
+          this.renderChangelogModal();
+        });
+      }
+      if (btnClAll) {
+        btnClAll.addEventListener('click', () => {
+          this.changelogShowAll = true;
+          ACGame.audio.click();
+          this.renderChangelogModal();
+        });
+      }
 
       // Custom Free Battle Simulator Modal Controls
       document.getElementById('btn-post-x').addEventListener('click', () => {
@@ -1157,7 +1190,7 @@
             this.combat.hideMercCutin();
             return;
           }
-          const closable = ['modal-unit-detail', 'modal-custom-battle', 'modal-save-slots', 'modal-settings', 'modal-gallery', 'modal-assemble', 'modal-lore', 'modal-manual', 'modal-deploy', 'modal-garrison', 'modal-facility'];
+          const closable = ['modal-unit-detail', 'modal-custom-battle', 'modal-save-slots', 'modal-settings', 'modal-gallery', 'modal-changelog', 'modal-assemble', 'modal-lore', 'modal-manual', 'modal-deploy', 'modal-garrison', 'modal-facility'];
           for (const id of closable) {
             const el = document.getElementById(id);
             if (el && !el.classList.contains('hidden')) {
@@ -1264,7 +1297,7 @@
       [
         'modal-confirm', 'modal-unit-detail', 'modal-custom-battle', 'modal-save-slots', 'modal-deploy',
         'modal-event', 'modal-result', 'modal-manual', 'modal-garrison', 'modal-facility',
-        'modal-intro', 'modal-lore', 'modal-settings', 'modal-assemble', 'modal-gallery'
+        'modal-intro', 'modal-lore', 'modal-settings', 'modal-assemble', 'modal-gallery', 'modal-changelog'
       ].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.classList.add('hidden');
@@ -1586,7 +1619,7 @@
     }
 
     isModalOpen() {
-      return ['modal-confirm', 'modal-unit-detail', 'modal-custom-battle', 'modal-save-slots', 'modal-deploy', 'modal-event', 'modal-result', 'modal-manual', 'modal-garrison', 'modal-facility', 'modal-intro', 'modal-lore', 'modal-settings', 'modal-disclaimer', 'modal-assemble', 'modal-gallery'].some(
+      return ['modal-confirm', 'modal-unit-detail', 'modal-custom-battle', 'modal-save-slots', 'modal-deploy', 'modal-event', 'modal-result', 'modal-manual', 'modal-garrison', 'modal-facility', 'modal-intro', 'modal-lore', 'modal-settings', 'modal-disclaimer', 'modal-assemble', 'modal-gallery', 'modal-changelog'].some(
         (id) => {
           const el = document.getElementById(id);
           return el && !el.classList.contains('hidden');
@@ -2756,7 +2789,7 @@
         [
           'modal-unit-detail', 'modal-custom-battle', 'modal-save-slots', 'modal-settings', 'modal-disclaimer', 'modal-deploy', 'modal-garrison', 'modal-facility',
           'modal-event', 'modal-result', 'modal-manual', 'modal-lore',
-          'modal-intro', 'modal-assemble', 'modal-gallery'
+          'modal-intro', 'modal-assemble', 'modal-gallery', 'modal-changelog'
         ].forEach((mid) => {
           const mel = document.getElementById(mid);
           if (mel) mel.classList.add('hidden');
@@ -3892,6 +3925,116 @@
         });
         listEl.appendChild(card);
       });
+    }
+
+    // ========== IN-GAME CHANGELOG VIEWER (ver.3.8.3) ==========
+    openChangelogModal() {
+      ACGame.audio.click();
+      const searchEl = document.getElementById('changelog-search');
+      if (searchEl) searchEl.value = '';
+      this.changelogShowAll = false;
+      this.renderChangelogModal();
+      const modal = document.getElementById('modal-changelog');
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    parseChangelogMarkdown(rawMd) {
+      if (this.changelogEntriesCache) return this.changelogEntriesCache;
+      const lines = String(rawMd || '').split(/\r?\n/);
+      const entries = [];
+      let cur = null;
+      lines.forEach((raw) => {
+        const h2 = raw.match(/^##\s+(.+)$/);
+        if (h2) {
+          cur = { heading: h2[1].trim(), items: [], rawText: h2[1].trim() };
+          entries.push(cur);
+          return;
+        }
+        if (!cur) return;
+        const subBullet = raw.match(/^\s{2,}[-*]\s+(.+)$/);
+        const topBullet = raw.match(/^[-*]\s+(.+)$/);
+        if (subBullet) {
+          cur.items.push({ level: 1, text: subBullet[1].trim() });
+          cur.rawText += '\n' + subBullet[1].trim();
+        } else if (topBullet) {
+          cur.items.push({ level: 0, text: topBullet[1].trim() });
+          cur.rawText += '\n' + topBullet[1].trim();
+        } else if (raw.trim() && !raw.startsWith('#')) {
+          cur.items.push({ level: 0, text: raw.trim() });
+          cur.rawText += '\n' + raw.trim();
+        }
+      });
+      this.changelogEntriesCache = entries;
+      return entries;
+    }
+
+    formatChangelogInline(str) {
+      const esc = String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+      return esc
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/\x60([^\x60]+)\x60/g, '<code>$1</code>');
+    }
+
+    renderChangelogModal() {
+      const listEl = document.getElementById('changelog-list');
+      const cntEl = document.getElementById('changelog-count');
+      const searchEl = document.getElementById('changelog-search');
+      const btnRecent = document.getElementById('btn-cl-recent');
+      const btnAll = document.getElementById('btn-cl-all');
+      if (!listEl) return;
+
+      const entries = this.parseChangelogMarkdown(ACGame.CHANGELOG_MD || '');
+      const query = searchEl ? searchEl.value.trim().toLowerCase() : '';
+
+      if (btnRecent) {
+        btnRecent.classList.toggle('active', !this.changelogShowAll && !query);
+        btnRecent.classList.toggle('cyan-outline', !this.changelogShowAll && !query);
+      }
+      if (btnAll) {
+        btnAll.classList.toggle('active', this.changelogShowAll || !!query);
+        btnAll.classList.toggle('cyan-outline', this.changelogShowAll || !!query);
+      }
+
+      const filtered = query
+        ? entries.filter((e) => e.rawText.toLowerCase().includes(query))
+        : (this.changelogShowAll ? entries : entries.slice(0, 5));
+
+      if (cntEl) {
+        cntEl.textContent = query
+          ? `該当: ${filtered.length} / 全${entries.length}バージョン`
+          : `表示中: ${filtered.length} / 全${entries.length}バージョン`;
+      }
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = '<div class="muted-note" style="padding:14px;text-align:center;">条件に一致する更新履歴は見つかりませんでした。</div>';
+        return;
+      }
+
+      listEl.innerHTML = filtered
+        .map((e, idx) => {
+          const isLatest = idx === 0 && !query;
+          const verMatch = e.heading.match(/^(ver\.[0-9.]+(?:\s*\([^\x29]+\))?)\s*(?:[—\-–]\s*(.+))?$/);
+          const verTag = verMatch ? verMatch[1] : e.heading;
+          const verTitle = verMatch && verMatch[2] ? verMatch[2] : '';
+          const bulletsHtml = e.items
+            .map((it) => `<li class="${it.level > 0 ? 'cl-sub-item' : 'cl-item'}">${this.formatChangelogInline(it.text)}</li>`)
+            .join('');
+          return `
+            <article class="changelog-entry ${isLatest ? 'latest' : ''}">
+              <div class="changelog-ver-head">
+                <span class="badge ${isLatest ? 'gold' : 'cyan'}">${this.formatChangelogInline(verTag)}</span>
+                ${isLatest ? '<span class="badge coral">LATEST</span>' : ''}
+                ${verTitle ? `<span class="changelog-ver-title">${this.formatChangelogInline(verTitle)}</span>` : ''}
+              </div>
+              <ul class="changelog-bullets">${bulletsHtml}</ul>
+            </article>
+          `;
+        })
+        .join('');
     }
 
     // ========== AC ASSEMBLE & MT FIELD MODIFICATION ==========
