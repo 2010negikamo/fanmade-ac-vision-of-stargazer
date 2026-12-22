@@ -384,6 +384,10 @@ canvas {
   color: var(--text-ice);
   letter-spacing: 0.06em;
   white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
 }
 .badge.gold { border-color: var(--gold); background: var(--gold-dim); color: #ffe28a; }
 .badge.cyan { border-color: var(--cyan); background: var(--cyan-dim); color: #9cf4ff; }
@@ -437,9 +441,11 @@ canvas {
 .prod-role-btn {
   appearance: none;
   font-family: inherit;
-  font-size: 11px;
+  font-size: clamp(9.5px, 0.78vw, 11px);
   font-weight: 700;
-  padding: 5px 3px;
+  padding: 4px 2px;
+  min-width: 0;
+  overflow: hidden;
   border: 1px solid var(--border-subtle);
   background: rgba(11, 18, 30, 0.85);
   color: var(--text-ice);
@@ -507,6 +513,9 @@ canvas {
   background: rgba(24, 34, 54, 0.94);
   border: 1px solid var(--border-bright);
   padding: 7px 12px;
+  max-width: 100%;
+  line-height: 1.25;
+  overflow-wrap: break-word;
   cursor: pointer;
   letter-spacing: 0.02em;
   transition: background 0.12s, border-color 0.12s, color 0.12s;
@@ -567,6 +576,9 @@ canvas {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  text-align: left;
 }
 /* High-visibility Hero Action Buttons (Deploy / Launch / End Turn) */
 .hero-btn {
@@ -1152,7 +1164,8 @@ select:focus-visible {
 .hud-clock-cluster {
   display: flex;
   align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 6px 10px;
   padding: 2px 12px;
   border-left: 1px solid var(--border-subtle);
   border-right: 1px solid var(--border-subtle);
@@ -1183,7 +1196,8 @@ select:focus-visible {
 }
 .hud-resources {
   display: flex;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 6px 14px;
   align-items: center;
 }
 .res-item {
@@ -1206,17 +1220,18 @@ select:focus-visible {
 }
 @media (max-width: 1380px) and (min-width: 901px) {
   .hud-topbar { padding: 5px 8px; gap: 4px 7px; }
-  .hud-clock-cluster { padding: 2px 8px; gap: 6px; }
-  .hud-resources { gap: 9px; }
+  .hud-clock-cluster { padding: 2px 8px; gap: 5px 6px; }
+  .hud-resources { gap: 4px 9px; }
   .hud-sys-btns .ac-btn.mini { padding: 4px 6px; font-size: 11px; }
-  .strategy-grid { grid-template-columns: 245px 1fr 295px; gap: 6px; padding: 6px; }
-  .map-actions { min-width: 235px; }
+  .strategy-grid { grid-template-columns: 238px 1fr 316px; gap: 6px; padding: 6px; }
+  .map-actions { min-width: 242px; }
+  .parts-rchip { padding: 2px 5px; font-size: 9px; }
 }
 @media (max-width: 1120px) and (min-width: 901px) {
-  .strategy-grid { grid-template-columns: 215px 1fr 265px; }
+  .strategy-grid { grid-template-columns: 212px 1fr 286px; }
 }
 @media (min-width: 1680px) {
-  .strategy-grid { grid-template-columns: 305px 1fr 365px; gap: 10px; padding: 10px; }
+  .strategy-grid { grid-template-columns: 305px 1fr 375px; gap: 10px; padding: 10px; }
   .combat-body { grid-template-columns: 1fr 370px; gap: 10px; padding: 10px; }
 }
 
@@ -1252,7 +1267,7 @@ select:focus-visible {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 285px 1fr 340px;
+  grid-template-columns: 280px 1fr 352px;
   gap: 8px;
   padding: 8px;
   background:
@@ -1317,6 +1332,8 @@ select:focus-visible {
   z-index: 10;
   max-width: 260px;
   line-height: 1.5;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .map-bottom-bar {
   display: flex;
@@ -1337,6 +1354,8 @@ select:focus-visible {
   font-size: 13px;
   color: var(--text-ice);
   min-height: 46px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .map-actions {
   display: grid;
@@ -1352,8 +1371,8 @@ select:focus-visible {
 }
 .map-actions #btn-garrison-node,
 .map-actions #btn-facility-node {
-  font-size: 11.5px;
-  padding: 7px 6px;
+  font-size: clamp(10.5px, 0.84vw, 11.5px);
+  padding: 6px 5px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1730,15 +1749,21 @@ body.hide-kbd-hints .kbd-hint {
 .unit-sub {
   font-size: 11.5px;
   color: var(--text-ice);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .unit-skill-line {
   font-size: 11px;
   color: #ffe28a;
   margin-top: 1px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .mini-stat-row {
   display: flex;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 8px;
   font-size: 12px;
   margin-top: 2px;
 }
@@ -1762,10 +1787,12 @@ body.hide-kbd-hints .kbd-hint {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .tab-bar.six .tab-btn {
-  font-size: 11px;
+  font-size: clamp(10px, 0.82vw, 11.5px);
   letter-spacing: -0.01em;
   white-space: nowrap;
-  padding: 7px 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 7px 2px;
   border-bottom: 1px solid var(--border-subtle);
 }
 .tab-bar.six .tab-btn:nth-child(3n) {
@@ -1896,7 +1923,8 @@ body.hide-kbd-hints .kbd-hint {
 .combat-title-wrap {
   display: flex;
   align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   min-width: 0;
   flex: 1 1 220px;
 }
@@ -2038,7 +2066,8 @@ body.hide-kbd-hints .kbd-hint {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   padding: 8px 12px;
   margin-bottom: 10px;
   background: rgba(14, 20, 34, 0.92);
@@ -2053,6 +2082,8 @@ body.hide-kbd-hints .kbd-hint {
   color: #ffe28a;
   background: rgba(240, 194, 75, 0.16);
   text-shadow: 0 0 14px rgba(240, 194, 75, 0.65);
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 .rank-stamp.rank-S { border-color: #ffe28a; color: #fff6c2; box-shadow: 0 0 18px rgba(240, 194, 75, 0.55); }
 .rank-stamp.rank-A { border-color: var(--cyan); color: var(--cyan); background: rgba(72, 229, 255, 0.14); }
@@ -2160,6 +2191,8 @@ body.hide-kbd-hints .kbd-hint {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   font-size: 13px;
   font-weight: 700;
   color: #fff;
@@ -2181,10 +2214,12 @@ body.hide-kbd-hints .kbd-hint {
   color: var(--text-ice);
   min-height: 62px;
   flex-shrink: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .cmd-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 5px;
   flex-shrink: 0;
 }
@@ -2194,10 +2229,13 @@ body.hide-kbd-hints .kbd-hint {
   align-items: center;
   justify-content: center;
   gap: 3px;
+  min-width: 0;
   min-height: 36px;
   padding: 5px 6px;
+  font-size: clamp(10.5px, 0.85vw, 12px);
   line-height: 1.25;
   white-space: normal;
+  overflow-wrap: anywhere;
   text-align: center;
 }
 #cmd-skill {
@@ -2212,7 +2250,9 @@ body.hide-kbd-hints .kbd-hint {
 .cmd-skill-name {
   font-size: 11px;
   font-weight: 700;
-  word-break: keep-all;
+  max-width: 100%;
+  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 #selected-unit-label {
   max-width: 175px;
@@ -2252,6 +2292,7 @@ body.hide-kbd-hints .kbd-hint {
   border: 1px solid var(--border-subtle);
   cursor: pointer;
   font-size: 12px;
+  overflow-wrap: anywhere;
   transition: border-color 0.12s, background 0.12s;
 }
 .combat-unit-row:hover {
@@ -2279,6 +2320,8 @@ body.hide-kbd-hints .kbd-hint {
   font-size: 12px;
   color: var(--text-ice);
   line-height: 1.45;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 /* ========== MODALS ========== */
@@ -2304,22 +2347,24 @@ body.hide-kbd-hints .kbd-hint {
   flex-direction: column;
   overflow: hidden;
 }
-.ac-modal.wide { width: 820px; }
+.ac-modal.wide { width: 880px; }
 .ac-modal.xwide { width: 920px; }
 
 /* Tutorial Modal Tabs & Structured Guide Tables */
 .tutorial-tab-bar {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   border-bottom: 1px solid var(--border-subtle);
   background: rgba(14, 20, 32, 0.96);
   flex-shrink: 0;
 }
 .tut-tab-btn {
   font-family: var(--font-ui);
-  font-size: 12.5px;
+  font-size: clamp(10.5px, 1.05vw, 12.5px);
   font-weight: 700;
-  padding: 10px 6px;
+  padding: 8px 4px;
+  min-width: 0;
+  line-height: 1.25;
   background: transparent;
   color: var(--text-muted);
   border: none;
@@ -2342,15 +2387,17 @@ body.hide-kbd-hints .kbd-hint {
 /* Lore Archive Modal (AC6 Newcomer Guide) */
 .lore-tab-bar {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   border-bottom: 1px solid var(--border-subtle);
   background: rgba(14, 20, 32, 0.96);
 }
 .lore-tab-btn {
   font-family: var(--font-ui);
-  font-size: 12.5px;
+  font-size: clamp(10.5px, 1.05vw, 12.5px);
   font-weight: 700;
-  padding: 10px 6px;
+  padding: 8px 4px;
+  min-width: 0;
+  line-height: 1.25;
   background: transparent;
   color: var(--text-muted);
   border: none;
@@ -2442,7 +2489,7 @@ body.hide-kbd-hints .kbd-hint {
 }
 .udetail-stats-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
   margin-bottom: 10px;
 }
@@ -2450,6 +2497,8 @@ body.hide-kbd-hints .kbd-hint {
   background: rgba(18, 26, 42, 0.9);
   border: 1px solid var(--border-subtle);
   padding: 6px 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .udetail-stat-k {
   font-size: 10.5px;
@@ -2508,12 +2557,18 @@ body.hide-kbd-hints .kbd-hint {
 .mod-chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  max-width: 100%;
   padding: 3px 8px;
   font-size: 11.5px;
   background: rgba(240, 194, 75, 0.16);
   border: 1px solid var(--gold);
   color: #ffe28a;
+}
+.mod-chip > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .mod-chip-empty {
   display: inline-flex;
@@ -2526,7 +2581,7 @@ body.hide-kbd-hints .kbd-hint {
 }
 .assemble-parts-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 .part-card {
@@ -2534,10 +2589,12 @@ body.hide-kbd-hints .kbd-hint {
   flex-direction: column;
   justify-content: space-between;
   gap: 8px;
+  min-width: 0;
   padding: 10px 12px;
   background: rgba(18, 26, 42, 0.88);
   border: 1px solid var(--border-subtle);
   border-left: 3px solid var(--cyan);
+  overflow-wrap: anywhere;
 }
 .part-card.installed {
   border-color: var(--gold);
@@ -2547,35 +2604,47 @@ body.hide-kbd-hints .kbd-hint {
 .part-head {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
-  gap: 6px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 4px 8px;
 }
 .part-name {
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 700;
   color: #ffffff;
+  line-height: 1.4;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .part-maker {
   font-family: var(--font-en);
   font-size: 9.5px;
   color: var(--cyan);
   white-space: nowrap;
+  flex-shrink: 0;
+  max-width: 100%;
 }
 .part-effect {
   font-size: 12px;
   color: #ffe28a;
   font-weight: 600;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .part-desc {
   font-size: 11.5px;
   color: var(--text-ice);
   line-height: 1.45;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .part-foot {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px 8px;
   margin-top: 4px;
   padding-top: 6px;
   border-top: 1px dashed rgba(164, 194, 244, 0.2);
@@ -2982,13 +3051,14 @@ body.hide-kbd-hints .kbd-hint {
 }
 .gallery-units-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 .gal-unit-card {
   display: flex;
   gap: 11px;
   align-items: flex-start;
+  min-width: 0;
   padding: 10px;
   background: rgba(18, 26, 42, 0.88);
   border: 1px solid var(--border-subtle);
@@ -3013,12 +3083,15 @@ body.hide-kbd-hints .kbd-hint {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 4px 6px;
 }
 .gal-unit-name {
   font-size: 13px;
   font-weight: 700;
   color: #ffffff;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .gal-unit-power {
   font-family: var(--font-en);
@@ -3054,13 +3127,16 @@ body.hide-kbd-hints .kbd-hint {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 4px 6px;
   margin-bottom: 4px;
 }
 .diplo-name {
   font-size: 13px;
   font-weight: 700;
   color: #ffffff;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .diplo-status {
   font-size: 11px;
@@ -3100,7 +3176,8 @@ body.hide-kbd-hints .kbd-hint {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 8px 14px;
   padding: 10px 12px;
   margin-top: 6px;
   background: rgba(18, 25, 40, 0.86);
@@ -3251,14 +3328,18 @@ body.hide-kbd-hints .kbd-hint {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px 8px;
   margin-bottom: 6px;
   flex-wrap: wrap;
+}
+.sub-title-row > .sub-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* Battle Result Modal & MVP Performance Table */
 .ac-modal.result-modal {
-  width: 640px;
+  width: 700px;
 }
 .result-mvp-section {
   margin-top: 10px;
@@ -3394,7 +3475,8 @@ body.hide-kbd-hints .kbd-hint {
   background: linear-gradient(90deg, rgba(46, 38, 16, 0.65), rgba(16, 28, 46, 0.85));
 }
 .volume-control {
-  min-width: 245px;
+  min-width: 0;
+  flex-wrap: wrap;
   justify-content: flex-end;
 }
 .ac-range {
@@ -3498,7 +3580,7 @@ body.hide-kbd-hints .kbd-hint {
 }
 .guide-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
   margin-top: 8px;
 }
@@ -3506,9 +3588,11 @@ body.hide-kbd-hints .kbd-hint {
   background: rgba(20, 28, 44, 0.85);
   border: 1px solid var(--border-subtle);
   padding: 10px;
+  min-width: 0;
   font-size: 12.5px;
   color: var(--text-ice);
   line-height: 1.55;
+  overflow-wrap: anywhere;
 }
 .guide-item .badge {
   margin-bottom: 6px;
@@ -3522,7 +3606,7 @@ body.hide-kbd-hints .kbd-hint {
 }
 .guide-row {
   display: grid;
-  grid-template-columns: 205px 1fr;
+  grid-template-columns: minmax(140px, 195px) minmax(0, 1fr);
   gap: 12px;
   align-items: start;
   padding: 7px 10px;
@@ -3530,6 +3614,7 @@ body.hide-kbd-hints .kbd-hint {
   border-left: 2px solid var(--border-bright);
   font-size: 13px;
   color: var(--text-ice);
+  overflow-wrap: anywhere;
 }
 .guide-key {
   font-weight: 700;
@@ -3595,7 +3680,7 @@ body.hide-kbd-hints .kbd-hint {
 }
 .intro-directives {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
 .intro-card {
@@ -3603,9 +3688,11 @@ body.hide-kbd-hints .kbd-hint {
   border: 1px solid var(--border-subtle);
   border-top: 2px solid var(--cyan);
   padding: 12px;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
+  overflow-wrap: anywhere;
 }
 .intro-card-tag {
   font-size: 11px;
@@ -3639,6 +3726,15 @@ body.hide-kbd-hints .kbd-hint {
   font-family: var(--font-en);
   font-size: 12px;
   color: #ffe28a;
+}
+.modal-header > span {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+.modal-header > button {
+  flex-shrink: 0;
 }
 .modal-body {
   flex: 1 1 auto;
@@ -3721,6 +3817,8 @@ body.hide-kbd-hints .kbd-hint {
   font-size: 13.5px;
   line-height: 1.8;
   color: var(--text-main);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .balance-table {
   margin-top: 10px;
@@ -3732,6 +3830,8 @@ body.hide-kbd-hints .kbd-hint {
 .balance-row {
   display: flex;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   padding: 2px 0;
 }
 .balance-row.total {
@@ -5547,11 +5647,14 @@ body.reduced-motion .sound-eq-bars i:nth-child(4) { transform: scaleY(0.82); }
 .reroll-result-banner {
   margin-bottom: 8px;
   padding: 6px 10px;
-  font-size: 12px;
+  font-size: 11.5px;
+  line-height: 1.45;
   color: #eef6ff;
   background: rgba(14, 24, 42, 0.92);
   border: 1px solid var(--border-bright);
   border-left: 4px solid var(--gold);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 body.reduced-motion .part-card.rarity-card-mythic,
 body.reduced-motion .scrap-drop-box.rarity-card-mythic,
@@ -5635,6 +5738,8 @@ body.reduced-motion .reroll-result-banner.rarity-card-mythic {
   font-size: 11px;
   line-height: 1.4;
   border-left: 2px solid var(--border-subtle);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .synergy-line.active {
   color: #ffe89e;
@@ -5697,15 +5802,25 @@ body.reduced-motion .reroll-result-banner.rarity-card-mythic {
   color: var(--text-muted);
   letter-spacing: 0.05em;
   margin-bottom: 3px;
+  overflow-wrap: anywhere;
 }
 .scrap-drop-main {
-  font-size: 13px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 4px;
+  font-size: 12.5px;
+  line-height: 1.45;
   color: #ffffff;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .scrap-drop-sub {
   font-size: 11.5px;
   color: #ffe28a;
   margin-top: 2px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .landmark-info-pill {
   margin-top: 5px;
@@ -5716,6 +5831,8 @@ body.reduced-motion .reroll-result-banner.rarity-card-mythic {
   font-size: 11.5px;
   line-height: 1.45;
   color: var(--text-ice);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .briefing-advice-line {
   display: flex;
@@ -5729,6 +5846,7 @@ body.reduced-motion .reroll-result-banner.rarity-card-mythic {
   border-left: 3px solid var(--cyan);
   font-size: 11.5px;
   line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 .briefing-advice-line.compact {
   margin-top: 5px;
@@ -5742,6 +5860,10 @@ body.reduced-motion .reroll-result-banner.rarity-card-mythic {
 }
 .advice-text {
   color: #eef6ff;
+  min-width: 0;
+  flex: 1 1 160px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .badge.rule-badge {
   border-color: var(--cyan);
@@ -5798,6 +5920,8 @@ body.reduced-motion .reroll-result-banner.rarity-card-mythic {
   display: flex;
   gap: 10px;
   align-items: flex-start;
+  min-width: 0;
+  overflow: hidden;
   padding: 10px;
   background: rgba(11, 20, 32, 0.92);
   border: 1px solid rgba(110, 165, 210, 0.30);
@@ -5855,6 +5979,7 @@ body.reduced-motion .reroll-result-banner.rarity-card-mythic {
   font-size: 9.5px;
   font-weight: 700;
   padding: 1px 5px;
+  max-width: 100%;
   background: rgba(72, 229, 255, 0.14);
   border: 1px solid rgba(72, 229, 255, 0.45);
   color: var(--cyan);
@@ -5869,6 +5994,8 @@ body.reduced-motion .reroll-result-banner.rarity-card-mythic {
   font-weight: 700;
   padding: 1px 5px;
   border-radius: 2px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 .arena-drop-pill.named {
   background: rgba(168, 85, 247, 0.20);
@@ -5911,6 +6038,11 @@ body.reduced-motion .reroll-result-banner.rarity-card-mythic {
 .arena-record-txt {
   font-size: 10.5px;
   color: var(--gold);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.arena-card-foot > .ac-btn {
+  flex-shrink: 0;
 }
 .arena-modal-footer {
   display: flex;
@@ -5946,10 +6078,10 @@ body.reduced-motion .reroll-result-banner.rarity-card-mythic {
   margin-bottom: 8px;
 }
 .parts-ops-row {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 5px;
+  gap: 5px 6px;
   margin-bottom: 6px;
 }
 .parts-ops-lbl {
@@ -5958,10 +6090,11 @@ body.reduced-motion .reroll-result-banner.rarity-card-mythic {
   white-space: nowrap;
 }
 .parts-mini-select {
-  font-size: 11px;
-  padding: 3px 6px;
+  width: 100%;
+  font-size: 10.5px;
+  padding: 3px 5px;
   min-width: 0;
-  flex: 1 1 86px;
+  max-width: 100%;
 }
 .parts-ops-actions {
   display: flex;
@@ -6035,18 +6168,25 @@ body.reduced-motion .reroll-result-banner.rarity-card-mythic {
 .parts-tab-card {
   padding: 8px 9px;
   gap: 5px;
+  min-width: 0;
+  overflow: hidden;
 }
 .parts-tab-card .part-name {
-  font-size: 12px;
-  line-height: 1.35;
+  font-size: 11.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
   word-break: break-word;
 }
 .parts-tab-card .part-effect {
   font-size: 11px;
-  line-height: 1.35;
+  line-height: 1.38;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .parts-tab-card .part-desc {
   font-size: 10.5px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .parts-tab-foot {
   display: block;
@@ -6059,10 +6199,18 @@ body.reduced-motion .reroll-result-banner.rarity-card-mythic {
   gap: 5px;
   min-width: 0;
 }
+.parts-equip-row > .ac-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
 .parts-unit-select {
-  flex: 1 1 auto;
+  flex: 1 1 0;
+  width: 0;
   min-width: 0;
-  font-size: 11px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 10.5px;
   padding: 3px 5px;
 }
 .parts-eq-badge {
@@ -6122,6 +6270,8 @@ body.reduced-motion .reroll-result-banner.rarity-card-mythic {
   background: rgba(56, 38, 12, 0.88);
   border: 1px solid rgba(245, 197, 66, 0.58);
   border-left: 3px solid var(--gold);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .parts-cap-warn.full {
   color: #ffd0d8;
@@ -6147,6 +6297,113 @@ body.reduced-motion .reroll-result-banner.rarity-card-mythic {
 }
 .arena-card.cleared {
   box-shadow: inset 0 0 0 1px rgba(94, 255, 163, 0.22);
+}
+
+/* ============================================================
+ * AC6 LORE-CONSISTENT MANUFACTURER ORIGIN & COMPATIBILITY TAGS
+ * ============================================================ */
+.origin-badge {
+  display: inline-block;
+  margin-right: 4px;
+  padding: 1px 4px;
+  font-family: var(--font-en);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  border-radius: 2px;
+  vertical-align: middle;
+  color: #cfe4f7;
+  background: rgba(130, 166, 204, 0.14);
+  border: 1px solid rgba(130, 166, 204, 0.42);
+}
+.origin-arquebus,
+.origin-schneider {
+  color: #8eeeff;
+  background: rgba(72, 229, 255, 0.13);
+  border-color: rgba(72, 229, 255, 0.46);
+}
+.origin-balam,
+.origin-dafeng,
+.origin-melinite {
+  color: #ffd38a;
+  background: rgba(245, 170, 66, 0.15);
+  border-color: rgba(245, 170, 66, 0.48);
+}
+.origin-elcano,
+.origin-baws {
+  color: #92ffbe;
+  background: rgba(94, 255, 163, 0.13);
+  border-color: rgba(94, 255, 163, 0.44);
+}
+.origin-furlong,
+.origin-takigawa {
+  color: #cde3ff;
+  background: rgba(140, 190, 255, 0.14);
+  border-color: rgba(140, 190, 255, 0.45);
+}
+.origin-rad {
+  color: #ffb88c;
+  background: rgba(255, 128, 64, 0.16);
+  border-color: rgba(255, 128, 64, 0.50);
+}
+.origin-rri_coral {
+  color: #ff9cb0;
+  background: rgba(255, 58, 94, 0.18);
+  border-color: rgba(255, 71, 108, 0.58);
+}
+.origin-allmind {
+  color: #dfb8ff;
+  background: rgba(188, 112, 255, 0.16);
+  border-color: rgba(200, 125, 255, 0.52);
+}
+.origin-pca {
+  color: #b2d7ff;
+  background: rgba(92, 168, 255, 0.16);
+  border-color: rgba(114, 186, 255, 0.52);
+}
+.assemble-compat-line {
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.part-incompat-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 5px;
+  margin-top: 3px;
+  padding: 3px 6px;
+  background: rgba(58, 16, 26, 0.78);
+  border: 1px solid rgba(255, 84, 112, 0.48);
+  border-left: 2px solid var(--coral);
+  font-size: 10.5px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.incompat-badge {
+  display: inline-block;
+  padding: 0 4px;
+  font-size: 9px;
+  font-weight: 700;
+  color: #ffd7df;
+  background: rgba(255, 71, 94, 0.28);
+  border: 1px solid rgba(255, 96, 118, 0.62);
+  border-radius: 2px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.incompat-reason {
+  color: #ffb9c5;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.part-card.incompat {
+  opacity: 0.86;
+  border-color: rgba(255, 84, 112, 0.36);
 }
 
 body.reduced-motion .arena-card {

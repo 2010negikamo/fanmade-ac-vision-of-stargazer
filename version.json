@@ -1,5 +1,5 @@
 {
-    "version":  "3.9.6",
+    "version":  "3.9.7",
     "url":  "https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases",
-    "notes":  "専用「パーツ管理」タブ新設・装備/ドロップ差分表示・倉庫180枠上限ガード・アリーナ制覇マーカー＆全画面UI重なり修正"
+    "notes":  "AC6原作準拠パーツメーカー規格・適合制限＆全画面UI文字はみ出し修正"
 }

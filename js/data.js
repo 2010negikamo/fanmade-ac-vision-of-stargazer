@@ -7,7 +7,7 @@
 (function () {
   const ACGame = (window.ACGame = window.ACGame || {});
 
-  ACGame.VERSION = '3.9.6';
+  ACGame.VERSION = '3.9.7';
 
   ACGame.FACTION_INFO = {
     arquebus: { name: 'アーキバス', color: '#48e5ff', accent: '#f0c24b' },
@@ -514,6 +514,27 @@
     return '初期解禁';
   };
 
+  // Manufacturer / Origin Tags (AC6 Lore-Consistent Compatibility Matrix)
+  ACGame.PART_ORIGINS = {
+    ARQUEBUS:  { key: 'ARQUEBUS',  label: 'ARQUEBUS',  jp: 'アーキバス社' },
+    SCHNEIDER: { key: 'SCHNEIDER', label: 'SCHNEIDER', jp: 'シュナイダー社' },
+    TAKIGAWA:  { key: 'TAKIGAWA',  label: 'TAKIGAWA',  jp: 'タキガワ' },
+    BALAM:     { key: 'BALAM',     label: 'BALAM',     jp: 'ベイラム社' },
+    DAFENG:    { key: 'DAFENG',    label: 'DAFENG',    jp: '大豊核心工業' },
+    MELINITE:  { key: 'MELINITE',  label: 'MELINITE',  jp: 'メリニット社' },
+    FURLONG:   { key: 'FURLONG',   label: 'FURLONG',   jp: 'ファーロン社' },
+    BAWS:      { key: 'BAWS',      label: 'BAWS',      jp: 'BAWS社' },
+    ELCANO:    { key: 'ELCANO',    label: 'ELCANO',    jp: 'エルカノ社' },
+    RAD:       { key: 'RAD',       label: 'RAD',       jp: 'RaD製' },
+    RRI_CORAL: { key: 'RRI_CORAL', label: 'RRI/CORAL', jp: '旧技研コーラル規格' },
+    PCA:       { key: 'PCA',       label: 'PCA',       jp: '惑星封鎖機構' },
+    ALLMIND:   { key: 'ALLMIND',   label: 'ALLMIND',   jp: 'オールマインド' }
+  };
+
+  ACGame.getPartOriginDef = function (originKey) {
+    return (originKey && ACGame.PART_ORIGINS[originKey]) || ACGame.PART_ORIGINS.BAWS;
+  };
+
   // AC-Standard Assembly Parts (Strictly AC-chassis ONLY, up to 2 slots — Shop Tiers: COMMON / UNCOMMON / RARE)
   ACGame.AC_PARTS = [
     {
@@ -521,6 +542,7 @@
       chassis: 'ac',
       rarity: 'common',
       unlockStage: 0,
+      origin: 'SCHNEIDER',
       maker: 'SCHNEIDER',
       name: 'ALULA/21E 高推力ブースター',
       costCoam: 18000,
@@ -531,10 +553,27 @@
       }
     },
     {
+      id: 'part_balam_booster',
+      chassis: 'ac',
+      rarity: 'common',
+      unlockStage: 0,
+      origin: 'FURLONG',
+      maker: 'FURLONG',
+      name: 'BST-G2/P04 汎用高推力ブースター',
+      costCoam: 18000,
+      costSup: 8,
+      effectText: '移動力 +1（最大6）＆ 防御+3',
+      apply(stats) {
+        stats.move = Math.min(6, stats.move + 1);
+        stats.def += 3;
+      }
+    },
+    {
       id: 'part_sensor',
       chassis: 'ac',
       rarity: 'common',
       unlockStage: 0,
+      origin: 'SCHNEIDER',
       maker: 'SCHNEIDER',
       name: 'KASUAR 広域光学スキャナー',
       costCoam: 16000,
@@ -547,10 +586,28 @@
       }
     },
     {
+      id: 'part_melander_frame',
+      chassis: 'ac',
+      rarity: 'common',
+      unlockStage: 0,
+      origin: 'BALAM',
+      maker: 'BALAM',
+      name: 'MELANDER 汎用複合補強フレーム',
+      costCoam: 16000,
+      costSup: 7,
+      effectText: '最大AP +14% ＆ 攻撃+6% ＆ 防御+4',
+      apply(stats) {
+        stats.ap = Math.round(stats.ap * 1.14);
+        stats.atk = Math.round(stats.atk * 1.06);
+        stats.def += 4;
+      }
+    },
+    {
       id: 'part_pa',
       chassis: 'ac',
       rarity: 'uncommon',
       unlockStage: 1,
+      origin: 'TAKIGAWA',
       maker: 'TAKIGAWA',
       name: '外付けパルスアーマー拡張パック',
       costCoam: 20000,
@@ -565,6 +622,7 @@
       chassis: 'ac',
       rarity: 'uncommon',
       unlockStage: 1,
+      origin: 'ARQUEBUS',
       maker: 'ARQUEBUS',
       name: 'VE-21B 長距離精密FCS',
       costCoam: 22000,
@@ -576,10 +634,28 @@
       }
     },
     {
+      id: 'part_baws_sensor',
+      chassis: 'ac',
+      rarity: 'uncommon',
+      unlockStage: 1,
+      origin: 'BAWS',
+      maker: 'BAWS',
+      name: 'BAWS 戦術索敵・射撃管制ユニット',
+      costCoam: 21000,
+      costSup: 9,
+      effectText: '射程 +1（最大6）＆ ステルス看破強化 ＆ 攻撃+6%',
+      apply(stats) {
+        stats.range = Math.min(6, stats.range + 1);
+        stats.reconBonus = true;
+        stats.atk = Math.round(stats.atk * 1.06);
+      }
+    },
+    {
       id: 'part_armor',
       chassis: 'ac',
       rarity: 'rare',
       unlockStage: 2,
+      origin: 'DAFENG',
       maker: 'DAFENG',
       name: 'TIAN-QIANG 増加装甲フレーム',
       costCoam: 24000,
@@ -595,6 +671,7 @@
       chassis: 'ac',
       rarity: 'rare',
       unlockStage: 2,
+      origin: 'ARQUEBUS',
       maker: 'ARQUEBUS ADD',
       name: 'VP-20S 補助サブジェネレーター増設',
       costCoam: 28000,
@@ -602,6 +679,23 @@
       effectText: '攻撃力 +15% ＆ 固有スキルCD -1（下限1）',
       apply(stats) {
         stats.atk = Math.round(stats.atk * 1.15);
+        stats.cdReduce = (stats.cdReduce || 0) + 1;
+      }
+    },
+    {
+      id: 'part_mingtang_gen',
+      chassis: 'ac',
+      rarity: 'rare',
+      unlockStage: 2,
+      origin: 'DAFENG',
+      maker: 'DAFENG',
+      name: 'MING-TANG 高循環内燃ジェネレーター',
+      costCoam: 27000,
+      costSup: 12,
+      effectText: '攻撃力 +14% ＆ 防御+5 ＆ 固有スキルCD -1（下限1）',
+      apply(stats) {
+        stats.atk = Math.round(stats.atk * 1.14);
+        stats.def += 5;
         stats.cdReduce = (stats.cdReduce || 0) + 1;
       }
     }
@@ -614,6 +708,7 @@
       chassis: 'mt',
       rarity: 'common',
       unlockStage: 0,
+      origin: 'BAWS',
       maker: '現地工廠',
       name: '溶接式・増加装甲プレート',
       costCoam: 9000,
@@ -629,6 +724,7 @@
       chassis: 'mt',
       rarity: 'uncommon',
       unlockStage: 1,
+      origin: 'FURLONG',
       maker: 'FURLONG / 現地',
       name: '簡易照準補助・測距センサー',
       costCoam: 10000,
@@ -644,6 +740,7 @@
       chassis: 'mt',
       rarity: 'rare',
       unlockStage: 2,
+      origin: 'BAWS',
       maker: 'BAWS / 現地',
       name: '外付け補助サブジェネレーター',
       costCoam: 11000,
@@ -664,6 +761,7 @@
     {
       id: 'salvage_ac_booster',
       chassis: 'ac',
+      origin: 'SCHNEIDER',
       maker: 'SCHNEIDER',
       name: 'ALULA/21E 戦場回収ブースター',
       tierRanges: {
@@ -675,6 +773,7 @@
     {
       id: 'salvage_ac_fcs',
       chassis: 'ac',
+      origin: 'ARQUEBUS',
       maker: 'ARQUEBUS',
       name: 'VE-21B 戦場回収精密FCS',
       tierRanges: {
@@ -686,6 +785,7 @@
     {
       id: 'salvage_ac_armor',
       chassis: 'ac',
+      origin: 'DAFENG',
       maker: 'DAFENG',
       name: 'TIAN-QIANG 戦場回収増加装甲',
       tierRanges: {
@@ -697,6 +797,7 @@
     {
       id: 'salvage_ac_pa',
       chassis: 'ac',
+      origin: 'TAKIGAWA',
       maker: 'TAKIGAWA',
       name: 'パルスアーマー戦場回収パック',
       tierRanges: {
@@ -708,6 +809,7 @@
     {
       id: 'salvage_ac_gen',
       chassis: 'ac',
+      origin: 'ARQUEBUS',
       maker: 'ARQUEBUS ADD',
       name: 'VP-20S 戦場回収ジェネレーター',
       tierRanges: {
@@ -719,6 +821,7 @@
     {
       id: 'salvage_ac_sensor',
       chassis: 'ac',
+      origin: 'SCHNEIDER',
       maker: 'SCHNEIDER',
       name: 'KASUAR 戦場回収光学スキャナー',
       tierRanges: {
@@ -727,11 +830,48 @@
         rare: { reconBonus: [1, 1], atkPct: [9, 14], defAdd: [6, 9], visionAdd: [1, 1] }
       }
     },
+    {
+      id: 'salvage_ac_balam_frame',
+      chassis: 'ac',
+      origin: 'BALAM',
+      maker: 'BALAM',
+      name: 'MELANDER 戦場回収補強フレーム',
+      tierRanges: {
+        common: { apPct: [9, 15], atkPct: [3, 6], defAdd: [2, 5] },
+        uncommon: { apPct: [14, 20], atkPct: [6, 10], defAdd: [4, 7] },
+        rare: { apPct: [18, 25], atkPct: [9, 14], defAdd: [6, 10] }
+      }
+    },
+    {
+      id: 'salvage_ac_baws_fcs',
+      chassis: 'ac',
+      origin: 'BAWS',
+      maker: 'BAWS',
+      name: 'BAWS 戦場回収射撃管制パック',
+      tierRanges: {
+        common: { rangeAdd: [1, 1], defAdd: [2, 4] },
+        uncommon: { rangeAdd: [1, 1], reconBonus: [1, 1], atkPct: [3, 7] },
+        rare: { rangeAdd: [1, 1], reconBonus: [1, 1], atkPct: [6, 11], defAdd: [4, 7] }
+      }
+    },
+    {
+      id: 'salvage_ac_rad_thruster',
+      chassis: 'ac',
+      origin: 'RAD',
+      maker: 'RaD',
+      name: 'RaD 戦場回収ジャンク過給パック',
+      tierRanges: {
+        common: { apPct: [10, 16], atkPct: [4, 8] },
+        uncommon: { apPct: [14, 20], atkPct: [8, 13], defAdd: [3, 6] },
+        rare: { apPct: [18, 25], atkPct: [11, 17], defAdd: [5, 9] }
+      }
+    },
     // === AC EPIC (試作特注 — Battlefield Drop Exclusive!) ===
     {
       id: 'scrap_ac_epic_booster',
       chassis: 'ac',
       rarity: 'epic',
+      origin: 'SCHNEIDER',
       maker: 'SCHNEIDER PROTOTYPE',
       name: 'GRIDWALKER-X 試作高機動ブースター',
       rollRanges: { moveAdd: [1, 1], atkPct: [8, 15], defAdd: [4, 8], paAdd: [0, 100] }
@@ -740,6 +880,7 @@
       id: 'scrap_ac_epic_fcs',
       chassis: 'ac',
       rarity: 'epic',
+      origin: 'FURLONG',
       maker: 'FURLONG PROTOTYPE',
       name: 'OCELLUS-PRO 試作統合火器FCS',
       rollRanges: { rangeAdd: [1, 1], visionAdd: [1, 2], atkPct: [10, 17], defAdd: [2, 6] }
@@ -748,6 +889,7 @@
       id: 'scrap_ac_epic_armor',
       chassis: 'ac',
       rarity: 'epic',
+      origin: 'ARQUEBUS',
       maker: 'ARQUEBUS ADD',
       name: 'VE-40X 試作複合増加装甲',
       rollRanges: { apPct: [23, 32], defAdd: [9, 15], paAdd: [120, 220] }
@@ -756,6 +898,7 @@
       id: 'scrap_ac_epic_gen',
       chassis: 'ac',
       rarity: 'epic',
+      origin: 'DAFENG',
       maker: 'DAFENG PROTOTYPE',
       name: 'SAN-TAI改 大容量試作ジェネレーター',
       rollRanges: { atkPct: [15, 23], cdReduce: [1, 1], paAdd: [140, 260] }
@@ -764,15 +907,53 @@
       id: 'scrap_ac_epic_pa',
       chassis: 'ac',
       rarity: 'epic',
+      origin: 'TAKIGAWA',
       maker: 'TAKIGAWA PROTOTYPE',
       name: 'PULSE-EX 試作多重パルス障壁',
       rollRanges: { paAdd: [340, 480], defAdd: [6, 11], apPct: [8, 15] }
     },
-    // === AC LEGEND (旧技研遺物 — Boss Drop Exclusive Ultra-Rare!) ===
+    {
+      id: 'scrap_ac_epic_melinite',
+      chassis: 'ac',
+      rarity: 'epic',
+      origin: 'MELINITE',
+      maker: 'MELINITE PROTOTYPE',
+      name: 'MELINITE 試作高圧弾頭管制モジュール',
+      rollRanges: { atkPct: [16, 24], rangeAdd: [1, 1], defAdd: [5, 10] }
+    },
+    {
+      id: 'scrap_ac_epic_elcano',
+      chassis: 'ac',
+      rarity: 'epic',
+      origin: 'ELCANO',
+      maker: 'ELCANO PROTOTYPE',
+      name: 'ALBA-X エルカノ試作高機動フレーム機構',
+      rollRanges: { moveAdd: [1, 1], atkPct: [12, 19], paAdd: [140, 240], defAdd: [4, 8] }
+    },
+    {
+      id: 'scrap_ac_epic_rad',
+      chassis: 'ac',
+      rarity: 'epic',
+      origin: 'RAD',
+      maker: 'RaD CUSTOM',
+      name: 'RaD 特注ジャンク過給コア',
+      rollRanges: { apPct: [22, 31], atkPct: [13, 21], defAdd: [8, 13] }
+    },
+    {
+      id: 'scrap_ac_epic_allmind',
+      chassis: 'ac',
+      rarity: 'epic',
+      origin: 'ALLMIND',
+      maker: 'ALLMIND PROTOTYPE',
+      name: 'ALLMIND 評価機用拡張制御コア',
+      rollRanges: { atkPct: [14, 22], paAdd: [200, 320], cdReduce: [1, 1], visionAdd: [1, 1] }
+    },
+    // === AC LEGEND (旧技研遺物＆各社極秘試作 — Boss Drop Exclusive Ultra-Rare!) ===
     {
       id: 'scrap_ac_legend_coral_gen',
       chassis: 'ac',
       rarity: 'legend',
+      origin: 'RRI_CORAL',
       maker: 'INSTITUTE RELIC',
       name: 'IB-C03G: NGI 000 コーラル・ジェネレーター',
       rollRanges: { atkPct: [22, 32], cdReduce: [1, 1], paAdd: [260, 420], moveAdd: [1, 1] }
@@ -781,6 +962,7 @@
       id: 'scrap_ac_legend_ibis_fcs',
       chassis: 'ac',
       rarity: 'legend',
+      origin: 'RRI_CORAL',
       maker: 'INSTITUTE RELIC',
       name: 'IA-C01F: WLT 001 技研統合火器管制',
       rollRanges: { rangeAdd: [1, 1], visionAdd: [1, 2], reconBonus: [1, 1], atkPct: [18, 27], defAdd: [8, 14] }
@@ -789,14 +971,61 @@
       id: 'scrap_ac_legend_hal_frame',
       chassis: 'ac',
       rarity: 'legend',
+      origin: 'RRI_CORAL',
       maker: 'INSTITUTE RELIC',
       name: 'IB-C03C: HAL 装甲コア拡張ユニット',
       rollRanges: { apPct: [30, 42], defAdd: [13, 20], paAdd: [240, 380], atkPct: [10, 17] }
+    },
+    {
+      id: 'scrap_ac_legend_arquebus_ve',
+      chassis: 'ac',
+      rarity: 'legend',
+      origin: 'ARQUEBUS',
+      maker: 'ARQUEBUS ADD',
+      name: 'VE-20X アーキバス先進開発局・極秘ENコア',
+      rollRanges: { atkPct: [21, 30], paAdd: [280, 440], defAdd: [10, 16], cdReduce: [1, 1] }
+    },
+    {
+      id: 'scrap_ac_legend_elcano_ortus',
+      chassis: 'ac',
+      rarity: 'legend',
+      origin: 'ELCANO',
+      maker: 'ELCANO',
+      name: 'EL-TC-10X エルカノ極秘高機動フレーム',
+      rollRanges: { moveAdd: [1, 1], atkPct: [20, 30], paAdd: [220, 360], defAdd: [8, 14] }
+    },
+    {
+      id: 'scrap_ac_legend_balam_liger',
+      chassis: 'ac',
+      rarity: 'legend',
+      origin: 'BALAM',
+      maker: 'BALAM / DAFENG',
+      name: 'BD-011X ベイラム重装旗艦・特注火器コア',
+      rollRanges: { apPct: [28, 40], atkPct: [19, 28], defAdd: [12, 19], cdReduce: [1, 1] }
+    },
+    {
+      id: 'scrap_ac_legend_rad_overseer',
+      chassis: 'ac',
+      rarity: 'legend',
+      origin: 'RAD',
+      maker: 'RaD OVERSEER',
+      name: 'RAD-X00 オーバーシアー特注過給ブースター',
+      rollRanges: { apPct: [26, 36], atkPct: [20, 29], moveAdd: [1, 1], defAdd: [10, 16] }
+    },
+    {
+      id: 'scrap_ac_legend_allmind_mind',
+      chassis: 'ac',
+      rarity: 'legend',
+      origin: 'ALLMIND',
+      maker: 'ALLMIND',
+      name: '07-061X MIND-OMEGA 統合神経インターフェース',
+      rollRanges: { atkPct: [20, 29], rangeAdd: [1, 1], paAdd: [240, 380], cdReduce: [1, 1] }
     },
     // === MT STANDARD SALVAGE ARCHETYPES (COMMON / UNCOMMON / RARE) ===
     {
       id: 'salvage_mt_armor',
       chassis: 'mt',
+      origin: 'BAWS',
       maker: '現地工廠',
       name: '溶接式・戦場回収装甲プレート',
       tierRanges: {
@@ -808,6 +1037,7 @@
     {
       id: 'salvage_mt_optics',
       chassis: 'mt',
+      origin: 'FURLONG',
       maker: 'FURLONG / 現地',
       name: '戦場回収・測距照準モジュール',
       tierRanges: {
@@ -819,6 +1049,7 @@
     {
       id: 'salvage_mt_subgen',
       chassis: 'mt',
+      origin: 'BAWS',
       maker: 'BAWS / 現地',
       name: '戦場回収・補助サブジェネレーター',
       tierRanges: {
@@ -832,6 +1063,7 @@
       id: 'scrap_mt_epic_kit',
       chassis: 'mt',
       rarity: 'epic',
+      origin: 'BAWS',
       maker: 'BAWS PROTOTYPE',
       name: 'BAWS試作・重装近接改修パッケージ',
       rollRanges: { apPct: [23, 32], atkPct: [14, 22], defAdd: [7, 13] }
@@ -840,6 +1072,7 @@
       id: 'scrap_mt_epic_fire',
       chassis: 'mt',
       rarity: 'epic',
+      origin: 'PCA',
       maker: 'PCA SALVAGE',
       name: '封鎖機構流用・精密火器管制モジュール',
       rollRanges: { rangeAdd: [1, 1], visionAdd: [1, 2], atkPct: [15, 23], cdReduce: [1, 1] }
@@ -848,9 +1081,19 @@
       id: 'scrap_mt_legend_core',
       chassis: 'mt',
       rarity: 'legend',
+      origin: 'RRI_CORAL',
       maker: 'INSTITUTE RELIC',
       name: '旧技研自律補助コア（MT規格換装型）',
       rollRanges: { apPct: [28, 40], atkPct: [21, 30], moveAdd: [1, 1], cdReduce: [1, 1] }
+    },
+    {
+      id: 'scrap_mt_legend_baws',
+      chassis: 'mt',
+      rarity: 'legend',
+      origin: 'BAWS',
+      maker: 'BAWS CUSTOM',
+      name: 'BAWS-X 重装MT特注統合コア',
+      rollRanges: { apPct: [28, 38], atkPct: [19, 28], defAdd: [10, 16], cdReduce: [1, 1] }
     }
   ];
 
@@ -864,7 +1107,7 @@
     // Balam
     { key: 'syn_michigan', chassis: 'ac', matchIds: ['balam_g1_michigan'], matchLabel: 'G1 ミシガン', bonusRolls: { apPct: 14, atkPct: 10 } },
     { key: 'syn_volta', chassis: 'ac', matchIds: ['balam_g4_volta'], matchLabel: 'G4 ヴォルタ', bonusRolls: { apPct: 16, defAdd: 10 } },
-    { key: 'syn_iguazu', chassis: 'ac', matchIds: ['balam_g5_iguazu', 'am_p_iguazu_gamma'], matchLabel: 'G5 イグアス', bonusRolls: { atkPct: 12, paAdd: 160 } },
+    { key: 'syn_iguazu', chassis: 'ac', matchIds: ['balam_g5_iguazu'], matchLabel: 'G5 イグアス', bonusRolls: { atkPct: 12, paAdd: 160 } },
     { key: 'syn_redgun', chassis: 'ac', matchIds: ['balam_g2_nile', 'balam_g3_wu', 'balam_g6_red'], matchLabel: 'レッドガン隊員', bonusRolls: { atkPct: 9, defAdd: 7 } },
     // RLF
     { key: 'syn_flatwell', chassis: 'ac', matchIds: ['rlf_flatwell'], matchLabel: 'ミドル・フラットウェル', bonusRolls: { moveAdd: 1, atkPct: 9 } },
@@ -874,6 +1117,7 @@
     // ALLMIND
     { key: 'syn_kate', chassis: 'ac', matchIds: ['am_p_kate'], matchLabel: 'ケイト・マークソン', bonusRolls: { rangeAdd: 1, atkPct: 9 } },
     { key: 'syn_mind', chassis: 'ac', matchIds: ['am_p_mind_alpha', 'am_p_mind_beta', 'am_p_ephemera'], matchLabel: 'ALLMIND評価機', bonusRolls: { atkPct: 10, paAdd: 160 } },
+    { key: 'syn_iguazu_gamma', chassis: 'ac', matchIds: ['am_p_iguazu_gamma'], matchLabel: 'MIND GAMMA イグアス', bonusRolls: { atkPct: 12, paAdd: 180 } },
     { key: 'syn_sulla', chassis: 'ac', matchIds: ['am_p_sulla_am'], matchLabel: 'スッラ', bonusRolls: { atkPct: 11, visionAdd: 1 } },
     // RaD / Overseer
     { key: 'syn_carla', chassis: 'ac', matchIds: ['rad_p_carla'], matchLabel: 'シンダー・カーラ', bonusRolls: { atkPct: 12, rangeAdd: 1 } },
@@ -888,8 +1132,155 @@
     { key: 'syn_mt_heavy', chassis: 'mt', matchSprites: ['mt_quad', 'armed_heli', 'drone_squad'], matchLabel: '四脚MT・航空支援機', bonusRolls: { atkPct: 14, moveAdd: 1 } }
   ];
 
+  // Resolve manufacturer/origin tag cleanly (100% backward compatible with legacy ACVOS1 saves!)
+  ACGame.resolvePartOrigin = function (partDef) {
+    if (!partDef) return 'BAWS';
+    if (partDef.origin && ACGame.PART_ORIGINS[partDef.origin]) return partDef.origin;
+    const pid = partDef.partId || partDef.id || '';
+    if (pid) {
+      const shopMatch = (ACGame.ALL_UPGRADE_PARTS || []).find((x) => x.id === pid);
+      if (shopMatch && shopMatch.origin) return shopMatch.origin;
+      const scrapMatch = (ACGame.SCRAP_PART_TEMPLATES || []).find((x) => x.id === pid);
+      if (scrapMatch && scrapMatch.origin) return scrapMatch.origin;
+    }
+    const mk = String(partDef.maker || '').toUpperCase();
+    if (mk.includes('INSTITUTE') || mk.includes('CORAL')) return 'RRI_CORAL';
+    if (mk.includes('ARQUEBUS')) return 'ARQUEBUS';
+    if (mk.includes('SCHNEIDER')) return 'SCHNEIDER';
+    if (mk.includes('TAKIGAWA')) return 'TAKIGAWA';
+    if (mk.includes('BALAM')) return 'BALAM';
+    if (mk.includes('DAFENG')) return 'DAFENG';
+    if (mk.includes('MELINITE')) return 'MELINITE';
+    if (mk.includes('FURLONG')) return 'FURLONG';
+    if (mk.includes('ELCANO')) return 'ELCANO';
+    if (mk.includes('ALLMIND')) return 'ALLMIND';
+    if (mk.includes('PCA')) return 'PCA';
+    if (mk.includes('RAD')) return 'RAD';
+    return 'BAWS';
+  };
+
+  // AC6 Lore-Consistent Pilot Manufacturer Compatibility Profiles
+  // allowed: null => Independent Mercenary / Unrestricted (full build freedom!)
+  ACGame.UNIT_ORIGIN_PROFILES = {
+    // Independent Mercenaries (Full Freedom)
+    raven_621:          { allowed: null, label: '独立傭兵（全メーカー規格適合）' },
+    balam_p_g13_621:    { allowed: null, label: '独立傭兵（全メーカー規格適合）' },
+    am_p_raven_621:     { allowed: null, label: '独立傭兵（全メーカー規格適合）' },
+    rad_p_621:          { allowed: null, label: '独立傭兵（全メーカー規格適合）' },
+    branch_p_nightfall: { allowed: null, label: '独立傭兵（全メーカー規格適合）' },
+    branch_p_king:      { allowed: null, label: '独立傭兵（全メーカー規格適合）' },
+    branch_p_chartreuse:{ allowed: null, label: '独立傭兵（全メーカー規格適合）' },
+    am_p_sulla_am:      { allowed: null, label: '独立傭兵（全メーカー規格適合）' },
+    // Arquebus / Vespers
+    vesper_snail:       { allowed: ['ARQUEBUS', 'SCHNEIDER', 'TAKIGAWA', 'FURLONG'], label: 'アーキバス幹部規格' },
+    vesper_rusty:       { allowed: ['SCHNEIDER', 'ELCANO', 'ARQUEBUS', 'FURLONG', 'TAKIGAWA', 'BAWS'], label: 'シュナイダー／エルカノ系規格' },
+    rlf_rusty_ortus:    { allowed: ['ELCANO', 'SCHNEIDER', 'ARQUEBUS', 'FURLONG', 'TAKIGAWA', 'BAWS'], label: 'エルカノ／シュナイダー系規格' },
+    vesper_freud:       { allowed: ['ARQUEBUS', 'SCHNEIDER', 'FURLONG', 'TAKIGAWA', 'MELINITE', 'BAWS'], label: 'ヴェスパー筆頭・非コーラル規格' },
+    vesper_pater:       { allowed: ['ARQUEBUS', 'SCHNEIDER', 'TAKIGAWA', 'FURLONG', 'BAWS'], label: 'アーキバス／ヴェスパー規格' },
+    vesper_swinburne:   { allowed: ['ARQUEBUS', 'SCHNEIDER', 'TAKIGAWA', 'FURLONG', 'BAWS'], label: 'アーキバス／ヴェスパー規格' },
+    vesper_maeterlinck: { allowed: ['ARQUEBUS', 'SCHNEIDER', 'TAKIGAWA', 'FURLONG', 'BAWS'], label: 'アーキバス／ヴェスパー規格' },
+    vesper_hawkins:     { allowed: ['ARQUEBUS', 'SCHNEIDER', 'TAKIGAWA', 'FURLONG', 'BAWS'], label: 'アーキバス／ヴェスパー規格' },
+    vesper_okeeffe:     { allowed: ['ARQUEBUS', 'SCHNEIDER', 'TAKIGAWA', 'FURLONG', 'BAWS'], label: 'アーキバス／ヴェスパー規格' },
+    arq_std_ac:         { allowed: ['ARQUEBUS', 'SCHNEIDER', 'TAKIGAWA', 'FURLONG', 'BAWS'], label: 'アーキバス量産規格' },
+    schneider_ac:       { allowed: ['SCHNEIDER', 'ARQUEBUS', 'TAKIGAWA', 'FURLONG', 'BAWS'], label: 'シュナイダー規格' },
+    arq_p_hal826:       { allowed: ['RRI_CORAL', 'ARQUEBUS', 'SCHNEIDER', 'TAKIGAWA', 'FURLONG'], label: '旧技研HAL／アーキバス規格' },
+    // Balam / Redguns
+    balam_g1_michigan:  { allowed: ['BALAM', 'DAFENG', 'MELINITE', 'FURLONG', 'BAWS', 'TAKIGAWA'], label: 'ベイラム／大豊／汎用規格' },
+    balam_g2_nile:      { allowed: ['BALAM', 'DAFENG', 'MELINITE', 'FURLONG', 'BAWS', 'TAKIGAWA'], label: 'ベイラム／大豊／汎用規格' },
+    balam_g3_wu:        { allowed: ['BALAM', 'DAFENG', 'MELINITE', 'FURLONG', 'BAWS', 'TAKIGAWA'], label: 'ベイラム／大豊／汎用規格' },
+    balam_g4_volta:     { allowed: ['BALAM', 'DAFENG', 'MELINITE', 'FURLONG', 'BAWS', 'TAKIGAWA'], label: 'ベイラム／大豊／汎用規格' },
+    balam_g5_iguazu:    { allowed: ['BALAM', 'DAFENG', 'MELINITE', 'FURLONG', 'BAWS', 'TAKIGAWA'], label: 'ベイラム／大豊／汎用規格' },
+    balam_g6_red:       { allowed: ['BALAM', 'DAFENG', 'MELINITE', 'FURLONG', 'BAWS', 'TAKIGAWA'], label: 'ベイラム／大豊／汎用規格' },
+    balam_melander_ac:  { allowed: ['BALAM', 'DAFENG', 'MELINITE', 'FURLONG', 'BAWS', 'TAKIGAWA'], label: 'ベイラム／大豊／汎用規格' },
+    // RLF
+    rlf_flatwell:       { allowed: ['ELCANO', 'BAWS', 'SCHNEIDER', 'FURLONG', 'TAKIGAWA'], label: 'エルカノ／BAWS系規格' },
+    rlf_dolmayan:       { allowed: ['BAWS', 'ELCANO', 'FURLONG', 'TAKIGAWA', 'MELINITE'], label: 'BAWS／エルカノ系規格' },
+    rlf_dunham:         { allowed: ['BAWS', 'ELCANO', 'FURLONG', 'TAKIGAWA', 'MELINITE'], label: 'BAWS／エルカノ系規格' },
+    rlf_ziyi:           { allowed: ['BAWS', 'ELCANO', 'FURLONG', 'TAKIGAWA', 'MELINITE'], label: 'BAWS／エルカノ系規格' },
+    rlf_freddie:        { allowed: ['BAWS', 'ELCANO', 'FURLONG', 'TAKIGAWA', 'MELINITE'], label: 'BAWS／エルカノ系規格' },
+    rlf_rokumonsen:     { allowed: ['BAWS', 'ELCANO', 'FURLONG', 'TAKIGAWA', 'MELINITE'], label: 'BAWS／エルカノ系規格' },
+    rlf_elcano_ac:      { allowed: ['ELCANO', 'BAWS', 'FURLONG', 'TAKIGAWA', 'MELINITE'], label: 'エルカノ／BAWS系規格' },
+    rlf_p_ayre_echo:    { allowed: ['RRI_CORAL', 'ELCANO', 'BAWS', 'TAKIGAWA', 'FURLONG'], label: '旧技研コーラル／解放戦線規格' },
+    // RaD / Overseer
+    rad_p_carla:        { allowed: ['RAD', 'MELINITE', 'FURLONG', 'BAWS', 'TAKIGAWA', 'BALAM', 'DAFENG'], label: 'RaD／汎用規格' },
+    rad_p_chatty:       { allowed: ['RAD', 'MELINITE', 'FURLONG', 'BAWS', 'TAKIGAWA', 'BALAM', 'DAFENG'], label: 'RaD／汎用規格' },
+    rad_p_rummy:        { allowed: ['RAD', 'MELINITE', 'FURLONG', 'BAWS', 'TAKIGAWA', 'BALAM', 'DAFENG'], label: 'RaD／汎用規格' },
+    rad_p_brute:        { allowed: ['RAD', 'MELINITE', 'FURLONG', 'BAWS', 'TAKIGAWA', 'BALAM', 'DAFENG'], label: 'RaD／汎用規格' },
+    rad_p_wrecker_ac:   { allowed: ['RAD', 'MELINITE', 'FURLONG', 'BAWS', 'TAKIGAWA', 'BALAM', 'DAFENG'], label: 'RaD／汎用規格' },
+    rad_p_walter:       { allowed: ['RRI_CORAL', 'RAD', 'FURLONG', 'TAKIGAWA', 'BAWS', 'MELINITE'], label: '旧技研HAL／オーバーシアー規格' },
+    // ALLMIND
+    am_p_ephemera:      { allowed: ['ALLMIND', 'RRI_CORAL', 'TAKIGAWA', 'FURLONG', 'ARQUEBUS', 'SCHNEIDER', 'BAWS'], label: 'ALLMIND／旧技研統合規格' },
+    am_p_mind_alpha:    { allowed: ['ALLMIND', 'RRI_CORAL', 'TAKIGAWA', 'FURLONG', 'ARQUEBUS', 'SCHNEIDER', 'BAWS'], label: 'ALLMIND／旧技研統合規格' },
+    am_p_mind_beta:     { allowed: ['ALLMIND', 'RRI_CORAL', 'TAKIGAWA', 'FURLONG', 'ARQUEBUS', 'SCHNEIDER', 'BAWS'], label: 'ALLMIND／旧技研統合規格' },
+    am_p_kate:          { allowed: ['ALLMIND', 'RRI_CORAL', 'TAKIGAWA', 'FURLONG', 'ARQUEBUS', 'SCHNEIDER', 'BAWS'], label: 'ALLMIND／旧技研統合規格' },
+    am_p_iguazu_gamma:  { allowed: ['ALLMIND', 'RRI_CORAL', 'TAKIGAWA', 'FURLONG', 'ARQUEBUS', 'SCHNEIDER', 'BAWS'], label: 'ALLMIND／旧技研統合規格' }
+  };
+
+  ACGame.getUnitOriginProfile = function (u) {
+    if (!u) return { allowed: null, label: '全規格適合' };
+    if (ACGame.getUnitChassisType(u) !== 'ac') {
+      return { allowed: null, label: 'MT現地改修（全MT規格適合）' };
+    }
+    if (u.isMerc) return { allowed: null, label: '独立傭兵（全メーカー規格適合）' };
+    const tid = u.templateId || u.id || '';
+    if (tid && ACGame.UNIT_ORIGIN_PROFILES[tid]) {
+      return ACGame.UNIT_ORIGIN_PROFILES[tid];
+    }
+    const fac = u.faction || (ACGame.UNIT_TEMPLATES && ACGame.UNIT_TEMPLATES[tid] && ACGame.UNIT_TEMPLATES[tid].faction) || '';
+    if (fac === 'arquebus') return { allowed: ['ARQUEBUS', 'SCHNEIDER', 'TAKIGAWA', 'FURLONG', 'BAWS'], label: 'アーキバス規格' };
+    if (fac === 'balam') return { allowed: ['BALAM', 'DAFENG', 'MELINITE', 'FURLONG', 'BAWS', 'TAKIGAWA'], label: 'ベイラム／大豊／汎用規格' };
+    if (fac === 'rlf') return { allowed: ['BAWS', 'ELCANO', 'FURLONG', 'TAKIGAWA', 'MELINITE'], label: 'BAWS／エルカノ系規格' };
+    if (fac === 'rad') return { allowed: ['RAD', 'MELINITE', 'FURLONG', 'BAWS', 'TAKIGAWA', 'BALAM', 'DAFENG'], label: 'RaD／汎用規格' };
+    if (fac === 'allmind') return { allowed: ['ALLMIND', 'RRI_CORAL', 'TAKIGAWA', 'FURLONG', 'ARQUEBUS', 'SCHNEIDER', 'BAWS'], label: 'ALLMIND統合規格' };
+    return { allowed: null, label: '独立傭兵（全メーカー規格適合）' };
+  };
+
+  ACGame.checkPartCompatibility = function (u, partDef) {
+    const origin = ACGame.resolvePartOrigin(partDef);
+    if (!u || !partDef) return { allowed: true, origin, reason: '' };
+    const ct = ACGame.getUnitChassisType(u);
+    if (partDef.chassis && partDef.chassis !== ct) {
+      return { allowed: false, origin, reason: '機体規格不一致' };
+    }
+    if (ct !== 'ac') return { allowed: true, origin, reason: '' };
+    const prof = ACGame.getUnitOriginProfile(u);
+    if (!prof.allowed) return { allowed: true, origin, reason: '' };
+    if (prof.allowed.includes(origin)) return { allowed: true, origin, reason: '' };
+
+    const tid = u.templateId || u.id || '';
+    const oDef = ACGame.getPartOriginDef(origin);
+    let reason = `${oDef.label}規格は装備不可`;
+    if (origin === 'RRI_CORAL') {
+      if (tid === 'vesper_rusty' || tid === 'rlf_rusty_ortus') reason = 'ラスティは旧技研コーラル規格を装備不可';
+      else if (tid === 'vesper_snail') reason = 'スネイルは旧技研コーラル規格を装備不可';
+      else reason = '旧技研コーラル規格は本機に非適合';
+    } else if (origin === 'RAD') {
+      reason = tid === 'vesper_snail' ? 'スネイルはRaDジャンク規格を装備不可' : 'RaD製ジャンク規格は本機に非適合';
+    } else if (origin === 'ARQUEBUS' || origin === 'SCHNEIDER') {
+      reason = 'アーキバス／シュナイダー系規格は装備不可';
+    } else if (origin === 'BALAM' || origin === 'DAFENG' || origin === 'MELINITE') {
+      reason = 'ベイラム系企業規格は本機に非適合';
+    } else if (origin === 'ALLMIND') {
+      reason = 'ALLMIND専用規格は本機に非適合';
+    } else if (origin === 'ELCANO') {
+      reason = 'エルカノ独自規格は本機に非適合';
+    }
+    return { allowed: false, origin, reason };
+  };
+
+  ACGame.isSynergyLegalForOrigin = function (syn, origin) {
+    if (!syn || !origin) return true;
+    if ((syn.chassis || 'ac') !== 'ac') return true;
+    if (!Array.isArray(syn.matchIds) || syn.matchIds.length === 0) return true;
+    return syn.matchIds.every((tid) => {
+      const dummy = { templateId: tid, sprite: 'ac_standard' };
+      return ACGame.checkPartCompatibility(dummy, { origin, chassis: 'ac' }).allowed;
+    });
+  };
+
   ACGame.isScrapSynergyActive = function (u, partDef) {
     if (!u || !partDef || !partDef.synergy) return false;
+    if (!ACGame.checkPartCompatibility(u, partDef).allowed) return false;
     const syn = partDef.synergy;
     const tid = u.templateId || u.id || '';
     if (Array.isArray(syn.matchIds) && syn.matchIds.includes(tid)) return true;
@@ -936,6 +1327,7 @@
     let pool = ACGame.SCRAP_PART_TEMPLATES.filter((t) => matchesTier(t) && (!preferredChassis || t.chassis === preferredChassis));
     if (pool.length === 0) pool = ACGame.SCRAP_PART_TEMPLATES.filter((t) => matchesTier(t));
     const tpl = pool[Math.floor(Math.random() * pool.length)];
+    const partOrigin = ACGame.resolvePartOrigin(tpl);
     const rangeDef = tpl.tierRanges ? tpl.tierRanges[baseTier] : tpl.rollRanges;
 
     // MH4G-Style Relic Stat Variance Roll + Normalized Quality Score (0-100)
@@ -960,12 +1352,14 @@
     const rollPct = scoreCnt > 0 ? Math.round((scoreSum / scoreCnt) * 100) : 50;
     const rollGrade = rollPct >= 88 ? '極上品' : rollPct >= 66 ? '逸品' : rollPct >= 38 ? '良品' : '標準個体';
 
-    // Rare Unit-Specific Synergy Roll (low chance, scaled up for EPIC / LEGEND!)
-    // MYTHIC Promotion: Any LEGEND drop or re-roll that rolls a unit-specific synergy promotes to MYTHIC!
+    // Rare Unit-Specific Synergy Roll (strictly validated against lore manufacturer compatibility!)
+    // MYTHIC Promotion: Any LEGEND drop or re-roll that rolls a legal unit-specific synergy promotes to MYTHIC!
     const synChances = { common: 0, uncommon: 0.04, rare: 0.10, epic: 0.24, legend: 0.40 };
     let synergy = null;
     if (Math.random() < (synChances[baseTier] || 0)) {
-      const chPool = ACGame.SCRAP_SYNERGY_POOL.filter((s) => s.chassis === tpl.chassis);
+      const chPool = ACGame.SCRAP_SYNERGY_POOL.filter(
+        (s) => s.chassis === tpl.chassis && ACGame.isSynergyLegalForOrigin(s, partOrigin)
+      );
       const rosterIds = Array.isArray(opts.rosterIds) ? opts.rosterIds : [];
       const rosterSprites = Array.isArray(opts.rosterSprites) ? opts.rosterSprites : [];
       const ownedPool = chPool.filter(
@@ -994,6 +1388,7 @@
       partId: tpl.id,
       chassis: tpl.chassis,
       rarity: finalTier,
+      origin: partOrigin,
       maker: tpl.maker,
       name: tpl.name,
       rolls,

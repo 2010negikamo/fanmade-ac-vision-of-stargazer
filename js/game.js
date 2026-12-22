@@ -19,7 +19,7 @@
   const ACH_KEY = 'ac_vos_ach_v1';
   const STARGAZER_HINT_KEY = 'ac_vos_stargazer_hint_v1';
   const UPDATE_SKIP_KEY = 'ac_vos_skip_update_ver_v1';
-  const APP_VERSION = ACGame.VERSION || '3.9.6';
+  const APP_VERSION = ACGame.VERSION || '3.9.7';
 
   // Single-source modal registries (add new modal IDs here once -> auto-wired everywhere!)
   const BACKDROP_CLOSABLE_MODALS = [
@@ -2916,7 +2916,9 @@
       if (!this.state.nodeFacilities || typeof this.state.nodeFacilities !== 'object') this.state.nodeFacilities = {};
       if (!Array.isArray(this.state.scrapInventory)) this.state.scrapInventory = [];
       this.state.scrapInventory.forEach((item) => {
-        if (item && item.rarity === 'mythic' && item.locked === undefined) item.locked = true;
+        if (!item) return;
+        if (item.rarity === 'mythic' && item.locked === undefined) item.locked = true;
+        if (!item.origin && ACGame.resolvePartOrigin) item.origin = ACGame.resolvePartOrigin(item);
       });
       if (!this.state.arenaUnlocked || typeof this.state.arenaUnlocked !== 'object') {
         this.state.arenaUnlocked = {};
@@ -2927,6 +2929,7 @@
 
       let refundedCoam = 0;
       let refundedSup = 0;
+      let returnedScrapCount = 0;
       (this.state.roster || []).forEach((u) => {
         if (!Array.isArray(u.mods)) u.mods = [];
         if (u.modDetails && typeof u.modDetails !== 'object') u.modDetails = {};
@@ -2937,12 +2940,20 @@
         const kept = [];
         u.mods.forEach((pid) => {
           const scrapDef = u.modDetails && u.modDetails[pid];
-          if (scrapDef && scrapDef.chassis === ct && kept.length < maxSlots) {
-            kept.push(pid);
+          if (scrapDef) {
+            if (!scrapDef.origin && ACGame.resolvePartOrigin) scrapDef.origin = ACGame.resolvePartOrigin(scrapDef);
+            const compat = ACGame.checkPartCompatibility ? ACGame.checkPartCompatibility(u, scrapDef) : { allowed: true };
+            if (scrapDef.chassis === ct && compat.allowed && kept.length < maxSlots) {
+              kept.push(pid);
+            } else {
+              this.state.scrapInventory.unshift(Object.assign({}, scrapDef));
+              returnedScrapCount++;
+            }
             return;
           }
           const pDef = ACGame.ALL_UPGRADE_PARTS.find((x) => x.id === pid);
-          if (pDef && pDef.chassis === ct && kept.length < maxSlots) {
+          const shopCompat = pDef && ACGame.checkPartCompatibility ? ACGame.checkPartCompatibility(u, pDef) : { allowed: true };
+          if (pDef && pDef.chassis === ct && shopCompat.allowed && kept.length < maxSlots) {
             kept.push(pid);
           } else if (pDef) {
             refundedCoam += pDef.costCoam || 0;
@@ -2964,10 +2975,13 @@
           u.garrisonMult = tpl.garrisonMult || 1.0;
         }
       });
-      if (refundedCoam > 0 || refundedSup > 0) {
+      if (refundedCoam > 0 || refundedSup > 0 || returnedScrapCount > 0) {
         this.state.coam = (this.state.coam || 0) + refundedCoam;
         this.state.supplies = (this.state.supplies || 0) + refundedSup;
-        this.addSitrep(`【工廠規格整理】非AC機体へ装備されていた互換外パーツを解除し、費用（+${refundedCoam.toLocaleString()} COAM / 物資+${refundedSup}）を全額返還しました。`, 'gold');
+        const msgs = [];
+        if (returnedScrapCount > 0) msgs.push(`回収品${returnedScrapCount}点を倉庫へ返却`);
+        if (refundedCoam > 0 || refundedSup > 0) msgs.push(`工廠費用 +${refundedCoam.toLocaleString()} COAM / 物資+${refundedSup} を返還`);
+        this.addSitrep(`【メーカー規格適合整理】規格外パーツを解除し、${msgs.join('・')}しました。`, 'gold');
       }
       const pfLoad = this.state.playerFaction || 'arquebus';
       if (pfLoad === 'pca') {
@@ -4591,6 +4605,13 @@
       return `<span class="rarity-badge rarity-${rKey}">${rDef.label}</span>`;
     }
 
+    renderOriginBadgeHtml(partDef) {
+      if (!partDef || !ACGame.resolvePartOrigin) return '';
+      const oKey = ACGame.resolvePartOrigin(partDef);
+      const oDef = ACGame.getPartOriginDef ? ACGame.getPartOriginDef(oKey) : { label: oKey };
+      return `<span class="origin-badge origin-${oKey.toLowerCase()}" title="メーカー／系譜規格: ${oDef.jp || oDef.label}">${oDef.label}</span>`;
+    }
+
     addScrapToInventory(item) {
       if (!this.state || !item) return { stored: false, autoSold: null, gain: 0 };
       if (!Array.isArray(this.state.scrapInventory)) this.state.scrapInventory = [];
@@ -4646,7 +4667,13 @@
     pickDiffReferenceUnit(partDef) {
       if (!this.state || !partDef) return null;
       const alive = (this.state.roster || []).filter(
-        (u) => !u.destroyed && !u.isMerc && !u.disableMods && ACGame.getUnitChassisType(u) === partDef.chassis && ACGame.getUnitMaxMods(u) > 0
+        (u) =>
+          !u.destroyed &&
+          !u.isMerc &&
+          !u.disableMods &&
+          ACGame.getUnitChassisType(u) === partDef.chassis &&
+          ACGame.getUnitMaxMods(u) > 0 &&
+          (!ACGame.checkPartCompatibility || ACGame.checkPartCompatibility(u, partDef).allowed)
       );
       if (alive.length === 0) return null;
       if (partDef.synergy && ACGame.isScrapSynergyActive) {
@@ -4754,8 +4781,16 @@
       }
       ACGame.sprites.renderUnitIcon(document.getElementById('assemble-unit-canvas'), u.sprite, u.factionPal);
       document.getElementById('assemble-unit-name').textContent = `${u.name}（${u.role} / ${isAc ? 'AC規格' : 'MT・量産規格'}）`;
+      const originProf = ACGame.getUnitOriginProfile ? ACGame.getUnitOriginProfile(u) : { allowed: null, label: '全規格適合' };
+      const compatLineHtml = isAc
+        ? `<div class="assemble-compat-line">${
+            originProf.allowed
+              ? `適合規格: <span class="cyan">${originProf.allowed.map((k) => (ACGame.getPartOriginDef(k) || {}).label || k).join(' / ')}</span>`
+              : `<span class="gold">★ ${originProf.label}</span>`
+          }</div>`
+        : '';
       document.getElementById('assemble-unit-stats').innerHTML =
-        `戦力:<strong class="gold">${eff.power}</strong> | AP:<strong class="cyan">${eff.ap}</strong> | 攻:<strong>${eff.atk}</strong> | 防:<strong>${eff.def}</strong> | 移:<strong>${eff.move}</strong> | 射:<strong>${eff.range}</strong> | PA:<strong>${eff.shieldMax}</strong>${eff.cdReduce ? ` | <span class="gold">CD-${eff.cdReduce}</span>` : ''}`;
+        `戦力:<strong class="gold">${eff.power}</strong> | AP:<strong class="cyan">${eff.ap}</strong> | 攻:<strong>${eff.atk}</strong> | 防:<strong>${eff.def}</strong> | 移:<strong>${eff.move}</strong> | 射:<strong>${eff.range}</strong> | PA:<strong>${eff.shieldMax}</strong>${eff.cdReduce ? ` | <span class="gold">CD-${eff.cdReduce}</span>` : ''}${compatLineHtml}`;
 
       const instRow = document.getElementById('assemble-installed-row');
       instRow.innerHTML = '';
@@ -4867,24 +4902,30 @@
             const isLocked = !!item.locked;
             const gradeCls = (item.rollPct || 0) >= 88 ? 'top' : (item.rollPct || 0) >= 66 ? 'high' : 'std';
             const gradeHtml = item.rollGrade ? `<span class="roll-grade-badge grade-${gradeCls}">${item.rollGrade}</span>` : '';
+            const compat = ACGame.checkPartCompatibility ? ACGame.checkPartCompatibility(u, item) : { allowed: true, reason: '' };
+            const originTag = this.renderOriginBadgeHtml(item);
             let synHtml = '';
             if (item.synergy) {
-              const synOn = ACGame.isScrapSynergyActive && ACGame.isScrapSynergyActive(u, item);
+              const synOn = compat.allowed && ACGame.isScrapSynergyActive && ACGame.isScrapSynergyActive(u, item);
               synHtml = synOn
                 ? `<div class="synergy-line active">★ 専用同調発動【${item.synergy.matchLabel}】：${item.synergy.bonusText}</div>`
                 : `<div class="synergy-line inactive">◇ 専用同調（${item.synergy.matchLabel}専用）：${item.synergy.bonusText}</div>`;
             }
-            const diffHtml = this.renderPartStatDiffHtml(u, item);
+            const diffHtml = compat.allowed ? this.renderPartStatDiffHtml(u, item) : '';
+            const incompatHtml = !compat.allowed
+              ? `<div class="part-incompat-row"><span class="incompat-badge">規格外</span><span class="incompat-reason">${compat.reason}</span></div>`
+              : '';
             const card = document.createElement('div');
-            card.className = `part-card scrap-card rarity-card-${item.rarity}`;
+            card.className = `part-card scrap-card rarity-card-${item.rarity}${compat.allowed ? '' : ' incompat'}`;
             card.innerHTML = `
               <div>
                 <div class="part-head">
-                  <span class="part-name">${this.renderRarityBadgeHtml(item.rarity)}${gradeHtml} ${item.name}</span>
+                  <span class="part-name">${this.renderRarityBadgeHtml(item.rarity)}${originTag}${gradeHtml} ${item.name}</span>
                   <span class="part-maker">${item.maker}</span>
                 </div>
                 <div class="part-effect">${item.effectText}</div>
                 ${diffHtml}
+                ${incompatHtml}
                 ${synHtml}
                 <div class="part-desc">回収元: ${item.obtainedFrom || '戦場残骸'}${item.slotLabel ? ` [${item.slotLabel}]` : ''}${isLocked ? ' <span class="gold">🔒保護中</span>' : ''}</div>
               </div>
@@ -4892,7 +4933,7 @@
                 <button class="ac-btn mini ${isLocked ? 'gold-outline' : ''}" data-act="toggle-lock" title="${isLocked ? '保護を解除します（解体・5→1再合成の対象になります）' : '保護ロックします（誤解体・5→1再合成から除外）'}">${isLocked ? '🔒 保護解除' : '🔓 保護'}</button>
                 <div style="display:flex;gap:5px;">
                   <button class="ac-btn mini danger" data-act="sell-scrap" ${isLocked ? 'disabled' : ''} title="${isLocked ? '保護中のため解体できません（先に保護解除してください）' : 'この回収パーツを解体売却してCOAMに換金します'}">${isLocked ? '保護中' : `解体 (+${sellVal.toLocaleString()})`}</button>
-                  <button class="ac-btn mini gold-outline" data-act="equip-scrap" ${full ? 'disabled' : ''}>${full ? `枠満杯(${maxSlots}/${maxSlots})` : '装備する'}</button>
+                  <button class="ac-btn mini gold-outline" data-act="equip-scrap" ${full || !compat.allowed ? 'disabled' : ''} title="${compat.allowed ? '' : compat.reason}">${!compat.allowed ? '規格外' : full ? `枠満杯(${maxSlots}/${maxSlots})` : '装備する'}</button>
                 </div>
               </div>
             `;
@@ -4913,20 +4954,26 @@
         const full = u.mods.length >= maxSlots;
         const reqStage = p.unlockStage || 0;
         const locked = !installed && reqStage > shopStage;
+        const compat = ACGame.checkPartCompatibility ? ACGame.checkPartCompatibility(u, p) : { allowed: true, reason: '' };
         const canAfford = this.state.coam >= p.costCoam && this.state.supplies >= p.costSup;
         const rKey = p.rarity || 'common';
         const lockHint = locked && ACGame.getShopUnlockHint ? ACGame.getShopUnlockHint(reqStage) : '';
-        const shopDiffHtml = !installed && !locked ? this.renderPartStatDiffHtml(u, p) : '';
+        const originTag = this.renderOriginBadgeHtml(p);
+        const shopDiffHtml = !installed && !locked && compat.allowed ? this.renderPartStatDiffHtml(u, p) : '';
+        const incompatHtml = !installed && !compat.allowed
+          ? `<div class="part-incompat-row"><span class="incompat-badge">規格外</span><span class="incompat-reason">${compat.reason}</span></div>`
+          : '';
         const card = document.createElement('div');
-        card.className = `part-card rarity-card-${rKey} ${installed ? 'installed' : ''} ${locked ? 'locked' : ''}`;
+        card.className = `part-card rarity-card-${rKey} ${installed ? 'installed' : ''} ${locked ? 'locked' : ''} ${!installed && !compat.allowed ? 'incompat' : ''}`;
         card.innerHTML = `
           <div>
             <div class="part-head">
-              <span class="part-name">${this.renderRarityBadgeHtml(rKey)} ${p.name}</span>
+              <span class="part-name">${this.renderRarityBadgeHtml(rKey)}${originTag} ${p.name}</span>
               <span class="part-maker">${p.maker}</span>
             </div>
             <div class="part-effect">${p.effectText}</div>
             ${shopDiffHtml}
+            ${incompatHtml}
             ${locked ? `<div class="part-desc coral">🔒 ${lockHint}</div>` : ''}
           </div>
           <div class="part-foot">
@@ -4934,15 +4981,17 @@
             ${
               installed
                 ? `<button class="ac-btn mini danger">換装解除 (+${Math.round(p.costCoam * 0.5).toLocaleString()})</button>`
-                : locked
-                  ? `<button class="ac-btn mini" disabled>未解禁</button>`
-                  : `<button class="ac-btn mini ${isAc ? 'gold-outline' : 'cyan-outline'}" ${full || !canAfford ? 'disabled' : ''}>${full ? `枠満杯(${maxSlots}/${maxSlots})` : '装備する'}</button>`
+                : !compat.allowed
+                  ? `<button class="ac-btn mini" disabled title="${compat.reason}">規格外</button>`
+                  : locked
+                    ? `<button class="ac-btn mini" disabled>未解禁</button>`
+                    : `<button class="ac-btn mini ${isAc ? 'gold-outline' : 'cyan-outline'}" ${full || !canAfford ? 'disabled' : ''}>${full ? `枠満杯(${maxSlots}/${maxSlots})` : '装備する'}</button>`
             }
           </div>
         `;
         card.querySelector('button').addEventListener('click', () => {
           if (installed) this.removePart(u.rosterUid, p.id);
-          else if (!locked) this.installPart(u.rosterUid, p.id);
+          else if (!locked && compat.allowed) this.installPart(u.rosterUid, p.id);
         });
         listEl.appendChild(card);
       });
@@ -4957,6 +5006,10 @@
       const maxSlots = ACGame.getUnitMaxMods(u);
       const p = ACGame.ALL_UPGRADE_PARTS.find((x) => x.id === partId && x.chassis === ct);
       if (!u || !p || u.destroyed || u.isMerc || u.disableMods || maxSlots <= 0) return;
+      if (ACGame.checkPartCompatibility && !ACGame.checkPartCompatibility(u, p).allowed) {
+        ACGame.audio.alert();
+        return;
+      }
       const shopStage = ACGame.getShopUnlockStage ? ACGame.getShopUnlockStage(this.state) : 2;
       if ((p.unlockStage || 0) > shopStage) {
         ACGame.audio.alert();
@@ -4991,7 +5044,7 @@
       const item = this.state.scrapInventory[idx];
       const ct = ACGame.getUnitChassisType(u);
       const maxSlots = ACGame.getUnitMaxMods(u);
-      if (item.chassis !== ct) {
+      if (item.chassis !== ct || (ACGame.checkPartCompatibility && !ACGame.checkPartCompatibility(u, item).allowed)) {
         ACGame.audio.alert();
         return;
       }
@@ -5404,6 +5457,7 @@
         const gradeCls = (item.rollPct || 0) >= 88 ? 'top' : (item.rollPct || 0) >= 66 ? 'high' : 'std';
         const gradeHtml = item.rollGrade ? `<span class="roll-grade-badge grade-${gradeCls}">${item.rollGrade}</span>` : '';
         const chTag = `<span class="parts-ch-tag">${(item.chassis || 'ac').toUpperCase()}</span>`;
+        const originTag = this.renderOriginBadgeHtml(item);
 
         let synHtml = '';
         if (item.synergy) {
@@ -5422,6 +5476,7 @@
         card.className = `part-card parts-tab-card rarity-card-${item.rarity}${eqUnit ? ' installed' : ''}`;
 
         let footerHtml = '';
+        let initialUnit = null;
         if (eqUnit) {
           footerHtml = `
             <div class="parts-equip-row">
@@ -5438,6 +5493,9 @@
             .filter((u) => ACGame.getUnitChassisType(u) === item.chassis)
             .slice()
             .sort((a, b) => {
+              const ca = !ACGame.checkPartCompatibility || ACGame.checkPartCompatibility(a, item).allowed ? 1 : 0;
+              const cb = !ACGame.checkPartCompatibility || ACGame.checkPartCompatibility(b, item).allowed ? 1 : 0;
+              if (cb !== ca) return cb - ca;
               const sa = item.synergy && ACGame.isScrapSynergyActive && ACGame.isScrapSynergyActive(a, item) ? 1 : 0;
               const sb = item.synergy && ACGame.isScrapSynergyActive && ACGame.isScrapSynergyActive(b, item) ? 1 : 0;
               if (sb !== sa) return sb - sa;
@@ -5446,23 +5504,41 @@
               if (fb !== fa) return fb - fa;
               return (b.power || 0) - (a.power || 0);
             });
+          initialUnit =
+            compatUnits.find(
+              (u) =>
+                (!ACGame.checkPartCompatibility || ACGame.checkPartCompatibility(u, item).allowed) &&
+                (u.mods || []).length < ACGame.getUnitMaxMods(u)
+            ) ||
+            compatUnits.find((u) => !ACGame.checkPartCompatibility || ACGame.checkPartCompatibility(u, item).allowed) ||
+            compatUnits[0] ||
+            null;
           const optionsHtml = compatUnits.length > 0
             ? compatUnits.map((u) => {
                 const maxS = ACGame.getUnitMaxMods(u);
                 const usedS = (u.mods || []).length;
-                const synMark = item.synergy && ACGame.isScrapSynergyActive && ACGame.isScrapSynergyActive(u, item) ? '★' : '';
-                const fullMark = usedS >= maxS ? ' [満杯]' : ` (${usedS}/${maxS})`;
-                return `<option value="${u.rosterUid}" ${usedS >= maxS ? 'disabled' : ''}>${synMark}${u.name}${fullMark}</option>`;
+                const cRes = ACGame.checkPartCompatibility ? ACGame.checkPartCompatibility(u, item) : { allowed: true };
+                const synMark = cRes.allowed && item.synergy && ACGame.isScrapSynergyActive && ACGame.isScrapSynergyActive(u, item) ? '★' : '';
+                const stateMark = !cRes.allowed ? ' [規格外]' : usedS >= maxS ? ' [満杯]' : ` (${usedS}/${maxS})`;
+                const selAttr = initialUnit && initialUnit.rosterUid === u.rosterUid ? ' selected' : '';
+                return `<option value="${u.rosterUid}"${selAttr}>${synMark}${u.name}${stateMark}</option>`;
               }).join('')
             : '<option value="">適合機体なし</option>';
-          const hasFreeUnit = compatUnits.some((u) => (u.mods || []).length < ACGame.getUnitMaxMods(u));
-          const initialUnit = compatUnits.find((u) => (u.mods || []).length < ACGame.getUnitMaxMods(u)) || compatUnits[0] || null;
-          const initialDiffHtml = initialUnit ? this.renderPartStatDiffHtml(initialUnit, item) : '';
+          const initCompat = initialUnit && ACGame.checkPartCompatibility ? ACGame.checkPartCompatibility(initialUnit, item) : { allowed: true, reason: '' };
+          const initFull = initialUnit ? (initialUnit.mods || []).length >= ACGame.getUnitMaxMods(initialUnit) : true;
+          const initCanEquip = !!(initialUnit && initCompat.allowed && !initFull);
+          const initSlotHtml = !initialUnit
+            ? ''
+            : !initCompat.allowed
+              ? `<div class="part-incompat-row"><span class="incompat-badge">規格外</span><span class="incompat-reason">${initCompat.reason}</span></div>`
+              : this.renderPartStatDiffHtml(initialUnit, item);
+          const initBtnLabel = !initialUnit ? '装備' : !initCompat.allowed ? '規格外' : initFull ? '満杯' : '装備';
+          if (initialUnit && !initCompat.allowed) card.classList.add('incompat');
           footerHtml = `
-            <div class="parts-diff-slot">${initialDiffHtml}</div>
+            <div class="parts-diff-slot">${initSlotHtml}</div>
             <div class="parts-equip-row">
               <select class="ac-select parts-unit-select" data-pact="unit-sel" aria-label="装備先機体">${optionsHtml}</select>
-              <button type="button" class="ac-btn mini gold-outline" data-pact="equip" ${hasFreeUnit ? '' : 'disabled'}>装備</button>
+              <button type="button" class="ac-btn mini gold-outline" data-pact="equip" ${initCanEquip ? '' : 'disabled'} title="${initCompat.allowed ? '' : initCompat.reason}">${initBtnLabel}</button>
             </div>
             <div class="parts-card-btns" style="margin-top:4px;justify-content:space-between;">
               <button type="button" class="ac-btn mini ${isLocked ? 'gold-outline' : ''}" data-pact="lock" title="${isLocked ? '保護を解除します' : '保護ロック（誤解体・再合成から除外）'}">${isLocked ? '🔒 保護中' : '🔓 保護'}</button>
@@ -5474,7 +5550,7 @@
         card.innerHTML = `
           <div>
             <div class="part-head">
-              <span class="part-name">${this.renderRarityBadgeHtml(item.rarity)}${gradeHtml}${chTag} ${item.name}</span>
+              <span class="part-name">${this.renderRarityBadgeHtml(item.rarity)}${originTag}${gradeHtml}${chTag} ${item.name}</span>
             </div>
             <div class="part-effect">${item.effectText}</div>
             ${synHtml}
@@ -5500,7 +5576,35 @@
           if (selEl && diffSlot) {
             selEl.addEventListener('change', () => {
               const targetU = aliveOwned.find((u) => u.rosterUid === selEl.value);
-              diffSlot.innerHTML = targetU ? this.renderPartStatDiffHtml(targetU, item) : '';
+              if (!targetU) {
+                diffSlot.innerHTML = '';
+                card.classList.remove('incompat');
+                if (eqBtn) {
+                  eqBtn.disabled = true;
+                  eqBtn.textContent = '装備';
+                  eqBtn.title = '';
+                }
+                return;
+              }
+              const cRes = ACGame.checkPartCompatibility ? ACGame.checkPartCompatibility(targetU, item) : { allowed: true, reason: '' };
+              const isFull = (targetU.mods || []).length >= ACGame.getUnitMaxMods(targetU);
+              if (!cRes.allowed) {
+                diffSlot.innerHTML = `<div class="part-incompat-row"><span class="incompat-badge">規格外</span><span class="incompat-reason">${cRes.reason}</span></div>`;
+                card.classList.add('incompat');
+                if (eqBtn) {
+                  eqBtn.disabled = true;
+                  eqBtn.textContent = '規格外';
+                  eqBtn.title = cRes.reason;
+                }
+              } else {
+                diffSlot.innerHTML = this.renderPartStatDiffHtml(targetU, item);
+                card.classList.remove('incompat');
+                if (eqBtn) {
+                  eqBtn.disabled = isFull;
+                  eqBtn.textContent = isFull ? '満杯' : '装備';
+                  eqBtn.title = '';
+                }
+              }
             });
           }
           if (eqBtn && selEl) {
@@ -8825,7 +8929,7 @@
                     const refU = this.pickDiffReferenceUnit(p);
                     const diffLine = refU ? this.renderPartStatDiffHtml(refU, p, { showUnitName: true }) : '';
                     return `<div class="scrap-slot-row rarity-row-${p.rarity}">
-                      <div class="scrap-drop-main"><span class="scrap-slot-tag">${p.slotLabel || '報酬枠'}</span>${this.renderRarityBadgeHtml(p.rarity)}${gTag} <strong>${p.name}</strong> <span class="badge">${p.chassis === 'ac' ? 'AC' : 'MT'}</span></div>
+                      <div class="scrap-drop-main"><span class="scrap-slot-tag">${p.slotLabel || '報酬枠'}</span>${this.renderRarityBadgeHtml(p.rarity)}${this.renderOriginBadgeHtml(p)}${gTag} <strong>${p.name}</strong> <span class="badge">${p.chassis === 'ac' ? 'AC' : 'MT'}</span></div>
                       <div class="scrap-drop-sub">${p.effectText}</div>
                       ${diffLine}
                       ${synLine}
@@ -9190,7 +9294,7 @@
                   const refU = this.pickDiffReferenceUnit(p);
                   const diffLine = refU ? this.renderPartStatDiffHtml(refU, p, { showUnitName: true }) : '';
                   return `<div class="scrap-slot-row rarity-row-${p.rarity}">
-                    <div class="scrap-drop-main"><span class="scrap-slot-tag">${p.slotLabel || '報酬枠'}</span>${this.renderRarityBadgeHtml(p.rarity)}${gTag} <strong>${p.name}</strong> <span class="badge">${p.chassis === 'ac' ? 'AC' : 'MT'}</span></div>
+                    <div class="scrap-drop-main"><span class="scrap-slot-tag">${p.slotLabel || '報酬枠'}</span>${this.renderRarityBadgeHtml(p.rarity)}${this.renderOriginBadgeHtml(p)}${gTag} <strong>${p.name}</strong> <span class="badge">${p.chassis === 'ac' ? 'AC' : 'MT'}</span></div>
                     <div class="scrap-drop-sub">${p.effectText}</div>
                     ${diffLine}
                     ${synLine}
