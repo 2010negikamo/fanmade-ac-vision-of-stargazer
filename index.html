@@ -10,7 +10,7 @@
   <meta property="og:description" content="AC6非公式ファンメイド二次創作ストラテジーゲーム（非営利・無料・PC/スマホ対応）。全6勢力・9×9戦術バトル・オリジナルシンセBGM搭載。制作：葱鴨　草餅 (@Negi_kamo1020)" />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary" />
-  <title>ARMORED CORE: VISION OF STARGAZER // ver.3.9.3</title>
+  <title>ARMORED CORE: VISION OF STARGAZER // ver.3.9.4</title>
   <link rel="icon" href="assets/icon.ico?v=5" sizes="any" />
   <link rel="icon" type="image/png" href="assets/icon.png?v=5" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -30,7 +30,7 @@
     </div>
     <div class="title-hud">
       <div class="title-top-bar">
-        <span id="game-version-top">ALLMIND // TACTICAL SIMULATION — ver.3.9.3</span>
+        <span id="game-version-top">ALLMIND // TACTICAL SIMULATION — ver.3.9.4</span>
         <span class="title-live-pill"><span class="live-dot"></span> RUBICON III ORBITAL UPLINK : ACTIVE</span>
       </div>
 
@@ -128,7 +128,7 @@
             <button id="btn-title-changelog" class="ac-btn cyan-outline title-changelog-btn" title="アップデート履歴（パッチノート）を確認します">
               <span class="btn-tag">08</span>
               <span class="title-cl-main">CHANGELOG</span>
-              <span class="title-cl-sub" id="title-changelog-sub">更新履歴・パッチノート (ver.3.9.3)</span>
+              <span class="title-cl-sub" id="title-changelog-sub">更新履歴・パッチノート (ver.3.9.4)</span>
             </button>
             <button id="btn-post-x" class="ac-btn title-x-btn" title="X (Twitter) の投稿画面を開きます">
               <span class="x-logo-badge">𝕏</span>
@@ -155,7 +155,7 @@
       </div>
 
       <div class="title-footer">
-        <span id="game-version-footer">ARMORED CORE: VISION OF STARGAZER // ver.3.9.3 // 9×9 GRID STRATEGY</span>
+        <span id="game-version-footer">ARMORED CORE: VISION OF STARGAZER // ver.3.9.4 // 9×9 GRID STRATEGY</span>
         <span>UNOFFICIAL FAN-MADE STRATEGY // CREATED BY 葱鴨　草餅 (@Negi_kamo1020)</span>
       </div>
     </div>
@@ -432,6 +432,7 @@
         <span id="combat-phase-badge" class="badge cyan">PLAYER PHASE</span>
         <span id="combat-mission-name" class="combat-mission-name">OPERATION</span>
         <span id="combat-env-badge" class="badge env-badge hidden" title=""></span>
+        <span id="combat-rule-badge" class="badge rule-badge hidden" title=""></span>
       </div>
       <div class="combat-metrics">
         <span>TURN <strong id="combat-turn" class="gold">1</strong></span>
@@ -1110,7 +1111,7 @@
           </div>
         </div>
         <div id="cb-role-filters" class="cb-role-filters" role="tablist" aria-label="戦術ロール絞り込み"></div>
-        <div class="muted-note" style="margin-bottom:6px;">※下の機体をクリックで追加、<strong>右クリックで詳細スペック表示</strong>。キャンペーンのセーブデータには一切影響しません。</div>
+        <div class="muted-note" style="margin-bottom:6px;">※下の機体をクリックで追加、<strong>右クリックで詳細スペック表示</strong>。カスタム演習（フリーバトル）ではバランス維持のため<strong>AC/MTパーツ装備は無効（基本スペック固定）</strong>となり、キャンペーンのセーブデータには一切影響しません。</div>
         <div id="cb-catalog" class="cb-catalog-grid"></div>
       </div>
       <div class="modal-footer">
@@ -1162,6 +1163,17 @@
             <div id="assemble-unit-stats" class="unit-sub" style="margin-top:4px;"></div>
             <div id="assemble-installed-row" class="assemble-installed-row"></div>
           </div>
+        </div>
+        <div id="assemble-scrap-section" class="assemble-scrap-section hidden">
+          <div class="assemble-scrap-head">
+            <div id="assemble-scrap-subtitle" class="sub-title" style="margin:0;">戦場回収スクラップパーツ倉庫（個体値ランダム・着脱無料）</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button id="btn-reroll-scrap" class="ac-btn mini gold-outline hidden">🔄 5→1 再合成リロール</button>
+              <button id="btn-sell-common-scrap" class="ac-btn mini danger hidden">COMMON一括解体</button>
+            </div>
+          </div>
+          <div id="assemble-reroll-result" class="reroll-result-banner hidden"></div>
+          <div id="assemble-scrap-list" class="assemble-parts-grid"></div>
         </div>
         <div id="assemble-parts-subtitle" class="sub-title" style="margin:12px 0 8px;">換装可能パーツ一覧（機体規格に応じて表示）</div>
         <div id="assemble-parts-list" class="assemble-parts-grid"></div>
@@ -1413,7 +1425,7 @@
           <div class="sub-title">アップデート確認 [UPDATE CHECKER — GitHub Releases連携]</div>
           <div class="setting-row">
             <div class="setting-info">
-              <div class="setting-label">現在のバージョン：<span id="set-current-version" class="gold">ver.3.9.3</span></div>
+              <div class="setting-label">現在のバージョン：<span id="set-current-version" class="gold">ver.3.9.4</span></div>
               <div id="set-update-status" class="setting-desc">起動時に自動で最新版をチェックし、新バージョンがあればポップアップでお知らせします（オフライン時はスキップ）。</div>
             </div>
             <div class="setting-control" style="gap:6px;flex-wrap:wrap;justify-content:flex-end;">
@@ -1444,7 +1456,7 @@
     </div>
   </div>
 
-  <!-- ========== IN-GAME CHANGELOG MODAL (ver.3.9.3) ========== -->
+  <!-- ========== IN-GAME CHANGELOG MODAL (ver.3.9.4) ========== -->
   <div id="modal-changelog" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="changelog-modal-title">
     <div class="ac-modal xwide changelog-modal">
       <div class="modal-header">
@@ -1497,12 +1509,12 @@
         <div class="update-ver-compare">
           <div class="update-ver-box">
             <span class="update-ver-label">現在</span>
-            <strong id="update-modal-cur-ver">ver.3.9.3</strong>
+            <strong id="update-modal-cur-ver">ver.3.9.4</strong>
           </div>
           <span class="update-ver-arrow">▶</span>
           <div class="update-ver-box latest">
             <span class="update-ver-label">最新</span>
-            <strong id="update-modal-new-ver" class="gold">ver.3.9.3</strong>
+            <strong id="update-modal-new-ver" class="gold">ver.3.9.4</strong>
           </div>
         </div>
         <div id="update-modal-notes" class="briefing-box" style="margin-top:10px;"></div>

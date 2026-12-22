@@ -73,6 +73,9 @@
       this.doctorApMult = 1.0;
       this.ammoExpense = 0;
       this.shakeTimer = 0;
+      this.hitstopUntil = 0;
+      this.juiceOverlay = null;
+      this.raidRule = null;
       this.feedMessages = [];
       this.mission = null;
       this.busy = false;
@@ -250,6 +253,9 @@
       this.hardMode = !!missionConfig.hardMode;
       this.overseerPressure = !!missionConfig.overseerPressure;
       this.isRaidDefense = !!missionConfig.isRaidDefense;
+      this.raidRule = missionConfig.raidRule || null;
+      this.hitstopUntil = 0;
+      this.juiceOverlay = null;
       this.rivalPairsFired = new Set();
       this.commsLaneIdx = 0;
       this.hideCommsToast();
@@ -280,6 +286,13 @@
         if (this.facilityBuffs.dockPa > 0) {
           au.shieldMax += this.facilityBuffs.dockPa;
           au.shield += this.facilityBuffs.dockPa;
+        }
+        if (this.facilityBuffs.landmarkPa > 0) {
+          au.shieldMax += this.facilityBuffs.landmarkPa;
+          au.shield += this.facilityBuffs.landmarkPa;
+        }
+        if (this.facilityBuffs.landmarkDef > 0) {
+          au.def += this.facilityBuffs.landmarkDef;
         }
         this.units.push(au);
         this.ammoExpense += uData.sortieCost || 2500;
@@ -500,6 +513,16 @@
         this.hideMercCutin();
       }
 
+      if (this.facilityBuffs && Array.isArray(this.facilityBuffs.landmarkNotes) && this.facilityBuffs.landmarkNotes.length > 0) {
+        this.pushFeed(`❖ 固有ランドマーク効果稼働：${this.facilityBuffs.landmarkNotes.join(' / ')}`);
+      }
+      if (this.raidRule && ACGame.getRaidSpecialRule) {
+        const rDef = ACGame.getRaidSpecialRule(this.raidRule);
+        if (rDef) {
+          this.pushFeed(`🛡 防衛特別規則【${rDef.name}】：${rDef.shortDesc}`);
+        }
+      }
+
       // Auto-select first ally (or launch AI Watch CPU Ally Phase!)
       if (this.aiWatch) {
         this.busy = true;
@@ -562,7 +585,9 @@
         desc: data.desc || '',
         power: eff ? eff.power : (data.power || 30),
         sortieCost: data.sortieCost || 0,
-        mods: Array.isArray(data.mods) ? data.mods.slice() : [],
+        mods: !data.disableMods && Array.isArray(data.mods) ? data.mods.slice() : [],
+        modDetails: !data.disableMods && data.modDetails ? Object.assign({}, data.modDetails) : null,
+        disableMods: !!data.disableMods,
         bossSkill: data.bossSkill || null,
         gimmickHint: data.gimmickHint || null,
         isMerc: !!data.isMerc,
@@ -1408,6 +1433,10 @@
         atk *= (1 + this.facilityBuffs.radarAtkBonus);
         notes.push(`レーダー+${Math.round(this.facilityBuffs.radarAtkBonus * 100)}%`);
       }
+      if (attacker.side === 'ally' && this.facilityBuffs && this.facilityBuffs.landmarkAtkBonus > 0) {
+        atk *= (1 + this.facilityBuffs.landmarkAtkBonus);
+        notes.push(`拠点+${Math.round(this.facilityBuffs.landmarkAtkBonus * 100)}%`);
+      }
       if (attacker.side === 'ally' && this.scanBuffTurns > 0) atk *= 1.25;
       if (attacker.side === 'ally' && this.assaultBuffTurns > 0) atk *= 1.35;
       if (attacker.side === 'ally' && this.rlfBuffTurns > 0) atk *= 1.25;
@@ -1921,6 +1950,7 @@
         this.addFloatText(unit.x, unit.y, `-${rem}`, unit.side === 'enemy' ? '#f0c24b' : '#ff475e');
         if (wasAlreadyStaggered && unit.side === 'enemy') {
           this.addFloatText(unit.x, unit.y, 'DIRECT HIT!', '#fff0a6', -22);
+          this.triggerImpactJuice('direct', unit.x, unit.y);
         }
         if (!unit.coralBarrier) {
           const effAcs = this.env && this.env.acsMult ? Math.round(acsGain * this.env.acsMult) : acsGain;
@@ -2024,6 +2054,7 @@
           this.pushFeed(`阻止成功！${unit.name} を撃破し予告攻撃を完全に無力化！`);
         }
         this.shakeTimer = unit.isBoss ? 22 : 10;
+        this.triggerImpactJuice(unit.isBoss || unit.isFinalBoss ? 'boss_kill' : 'kill', unit.x, unit.y);
         const pos = this.tileCenter(unit.x, unit.y);
         this.effects.push({ type: 'burst', x: pos.cx, y: pos.cy, color: '#ff475e', life: 22 });
         ACGame.audio.explosion();
@@ -2689,6 +2720,17 @@
         }
       }
 
+      // Special Defense Rule: 5-Turn Survival Victory! (Triggers at start of Turn 6 after surviving 5 full enemy phases)
+      if (this.raidRule === 'survive_5' && this.turn > 5) {
+        const aliveAllies = this.units.filter((u) => u.side === 'ally' && u.alive && !u.escaped);
+        if (aliveAllies.length > 0) {
+          this.showBanner('DEFENSE COMPLETE // 友軍増援到着・5ターン耐久防衛達成！', 2.2);
+          this.pushFeed('★ 防衛特別規則【5ターン耐久防衛】達成！友軍増援の到着により襲撃部隊は撤退した！');
+          this.conclude('victory');
+          return;
+        }
+      }
+
       // Reset all ally action flags FIRST so no mid-turn event can ever leave player units locked!
       const cdBoostActive = !!(this.env && this.env.evenTurnCdBoost && this.turn % 2 === 0);
       let cdBoostedCount = 0;
@@ -3062,6 +3104,16 @@
         .filter((u) => u.side === 'enemy' && u.isEnemyMerc && !u.alive)
         .map((u) => ({ name: u.name, rank: u.mercRank || 'B' }));
 
+      const namedMercTemplateIds = new Set([
+        'sulla', 'nightfall', 'branch_king', 'branch_chartreuse',
+        'merc_rummy', 'merc_nosaac', 'merc_freddie', 'merc_rokumonsen',
+        'merc_sulla', 'merc_coldcall', 'merc_nightfall', 'boss_621_enemy'
+      ]);
+      const namedMercSlain = this.units
+        .filter((u) => u.side === 'enemy' && !u.alive && (u.isEnemyMerc || namedMercTemplateIds.has(u.templateId)))
+        .map((u) => u.name);
+      const bossesDefeated = this.units.filter((u) => u.side === 'enemy' && !u.alive && (u.isBoss || u.isFinalBoss)).length;
+
       const realAllies = this.units.filter((u) => u.side === 'ally' && !u.defector);
       const summary = {
         outcome,
@@ -3071,6 +3123,8 @@
         repairExpense: repairCost,
         allies: alliesOut,
         enemyMercDefeated,
+        namedMercSlain,
+        bossesDefeated,
         hadBoss: this.units.some((u) => u.side === 'enemy' && u.isBoss),
         icewormSlain: this.units.some((u) => u.side === 'enemy' && u.templateId === 'iceworm' && !u.alive),
         nineballSlain: this.units.some((u) => u.side === 'enemy' && u.templateId === 'boss_nineball' && !u.alive),
@@ -3141,8 +3195,113 @@
       bar.textContent = txt;
     }
 
+    triggerImpactJuice(kind, tx, ty) {
+      const st = ACGame.settings || {};
+      if (st.reducedMotion) return;
+      const spd = st.enemyTurnSpeed !== undefined ? Number(st.enemyTurnSpeed) : (st.fastEnemyTurn ? 2.5 : 1);
+      const fastScale = spd >= 5 ? 0.5 : 1.0;
+      const pos = this.tileCenter(tx, ty);
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      let hitstopMs = 155;
+      let durMs = 240;
+      let shake = 7;
+      let color = '#ffe28a';
+
+      if (kind === 'boss_kill') {
+        hitstopMs = 420;
+        durMs = 460;
+        shake = 22;
+        color = '#ff475e';
+      } else if (kind === 'kill') {
+        hitstopMs = 210;
+        durMs = 300;
+        shake = 11;
+        color = '#ff6b81';
+      }
+      hitstopMs = Math.round(hitstopMs * fastScale);
+      durMs = Math.round(durMs * fastScale);
+      if (now + hitstopMs > this.hitstopUntil) {
+        this.hitstopUntil = now + hitstopMs;
+      }
+      if (st.screenShake !== false) {
+        this.shakeTimer = Math.max(this.shakeTimer, shake);
+      }
+      // Prioritize stronger impact overlay (boss_kill > kill > direct)
+      const rank = { direct: 1, kill: 2, boss_kill: 3 };
+      if (!this.juiceOverlay || (rank[kind] || 1) >= (rank[this.juiceOverlay.kind] || 0) || now - this.juiceOverlay.startMs >= this.juiceOverlay.durationMs) {
+        this.juiceOverlay = { kind, cx: pos.cx, cy: pos.cy, color, startMs: now, durationMs: durMs };
+      }
+    }
+
+    drawImpactJuice(ctx) {
+      if (!this.juiceOverlay) return;
+      const st = ACGame.settings || {};
+      if (st.reducedMotion) {
+        this.juiceOverlay = null;
+        return;
+      }
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const ov = this.juiceOverlay;
+      const t = (now - ov.startMs) / Math.max(1, ov.durationMs);
+      if (t >= 1) {
+        this.juiceOverlay = null;
+        return;
+      }
+      const easeOut = 1 - t;
+      const isBoss = ov.kind === 'boss_kill';
+      const isKill = ov.kind === 'kill' || isBoss;
+
+      ctx.save();
+      // Subtle focus edge vignette
+      const edgeAlpha = (isBoss ? 0.22 : isKill ? 0.14 : 0.10) * easeOut;
+      ctx.strokeStyle = isBoss ? `rgba(255, 71, 94, ${edgeAlpha * 1.8})` : `rgba(240, 194, 75, ${edgeAlpha * 1.5})`;
+      ctx.lineWidth = isBoss ? 14 : 8;
+      ctx.strokeRect(0, 0, this.W, this.H);
+
+      // Snappy radiating speed-lines converging toward impact tile
+      const lineCount = isBoss ? 22 : isKill ? 16 : 12;
+      const innerR = (isBoss ? 34 : 26) + t * 18;
+      const outerR = Math.hypot(this.W, this.H) * 0.65;
+      ctx.strokeStyle = ov.color;
+      ctx.globalAlpha = (isBoss ? 0.52 : isKill ? 0.38 : 0.30) * easeOut;
+      ctx.lineWidth = isBoss ? 1.6 : 1.1;
+      ctx.beginPath();
+      for (let i = 0; i < lineCount; i++) {
+        const ang = (i / lineCount) * Math.PI * 2 + (isBoss ? 0.11 : 0.05);
+        const jitter = (i % 3) * 14;
+        const r0 = innerR + jitter;
+        const r1 = outerR;
+        ctx.moveTo(ov.cx + Math.cos(ang) * r0, ov.cy + Math.sin(ang) * r0);
+        ctx.lineTo(ov.cx + Math.cos(ang) * r1, ov.cy + Math.sin(ang) * r1);
+      }
+      ctx.stroke();
+
+      // Crisp focus ring centered on target tile
+      const ringR = 12 + t * (isBoss ? 36 : 22);
+      ctx.globalAlpha = (isBoss ? 0.72 : 0.55) * easeOut;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = isBoss ? 2.2 : 1.5;
+      ctx.beginPath();
+      ctx.arc(ov.cx, ov.cy, ringR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     loop() {
       if (!this.running) return;
+      const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const inHitstop = nowMs < this.hitstopUntil && !(ACGame.settings && ACGame.settings.reducedMotion);
+      if (inHitstop) {
+        if (this.shakeTimer > 0 && this.tick % 2 === 0) this.shakeTimer--;
+        try {
+          this.render();
+        } catch (err) {
+          console.error('Combat render error:', err);
+        }
+        this.rafId = requestAnimationFrame(() => this.loop());
+        return;
+      }
+
       this.tick++;
       if (this.shakeTimer > 0) this.shakeTimer--;
 
@@ -3810,6 +3969,11 @@
             ctx.fillText(chipText, cx + 3, cy + 8.5);
           });
         }
+      }
+
+      // 6. Snappy Kill / DIRECT HIT! Speed-Lines & Focus Overlay (auto-disabled when reducedMotion is ON)
+      if (this.juiceOverlay && !rm) {
+        this.drawImpactJuice(ctx);
       }
 
       ctx.restore();

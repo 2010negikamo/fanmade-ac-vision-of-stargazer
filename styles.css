@@ -5419,3 +5419,288 @@ body.reduced-motion .sound-eq-bars i:nth-child(4) { transform: scaleY(0.82); }
     max-width: 100%;
   }
 }
+
+/* ========== ver.3.9.4: 5-Tier Part Rarity, Scrap Recovery, Landmarks, Briefing Advice & Defense Rules ========== */
+.rarity-badge {
+  display: inline-block;
+  padding: 1px 5px;
+  margin-right: 4px;
+  font-family: var(--font-en);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  border-radius: 2px;
+  border: 1px solid rgba(154, 180, 204, 0.45);
+  background: rgba(154, 180, 204, 0.14);
+  color: #b4cbe0;
+  vertical-align: middle;
+}
+.rarity-badge.rarity-common {
+  border-color: rgba(154, 180, 204, 0.45);
+  background: rgba(154, 180, 204, 0.14);
+  color: #b4cbe0;
+}
+.rarity-badge.rarity-uncommon {
+  border-color: rgba(94, 255, 163, 0.50);
+  background: rgba(94, 255, 163, 0.13);
+  color: #7effb6;
+}
+.rarity-badge.rarity-rare {
+  border-color: rgba(72, 229, 255, 0.55);
+  background: rgba(72, 229, 255, 0.14);
+  color: #7eeeff;
+}
+.rarity-badge.rarity-epic {
+  border-color: rgba(200, 125, 255, 0.65);
+  background: rgba(200, 125, 255, 0.17);
+  color: #ddb0ff;
+}
+.rarity-badge.rarity-legend {
+  border-color: rgba(245, 197, 66, 0.78);
+  background: linear-gradient(90deg, rgba(245, 197, 66, 0.24), rgba(255, 148, 56, 0.18));
+  color: #ffe89e;
+}
+.rarity-badge.rarity-mythic {
+  border-color: #ff6b9d;
+  background: linear-gradient(95deg, rgba(255, 79, 139, 0.34), rgba(245, 197, 66, 0.28), rgba(200, 125, 255, 0.28));
+  color: #fff2c6;
+  box-shadow: 0 0 8px rgba(255, 95, 152, 0.45);
+}
+@keyframes mythicGlowPulse {
+  0%, 100% { box-shadow: 0 0 10px rgba(255, 92, 148, 0.32), inset 0 0 8px rgba(245, 197, 66, 0.12); }
+  50% { box-shadow: 0 0 18px rgba(255, 92, 148, 0.56), inset 0 0 12px rgba(255, 214, 102, 0.22); }
+}
+.part-card.rarity-card-mythic,
+.scrap-drop-box.rarity-card-mythic,
+.reroll-result-banner.rarity-card-mythic {
+  border-color: rgba(255, 107, 157, 0.85);
+  border-left-color: #ff5c94;
+  background: linear-gradient(135deg, rgba(52, 16, 36, 0.94), rgba(44, 28, 16, 0.92));
+  animation: mythicGlowPulse 2.6s ease-in-out infinite;
+}
+.mod-chip.rarity-chip-mythic {
+  border-color: #ff6b9d;
+  background: linear-gradient(95deg, rgba(255, 79, 139, 0.26), rgba(245, 197, 66, 0.20));
+  color: #fff2cc;
+  box-shadow: 0 0 8px rgba(255, 95, 152, 0.36);
+}
+.scrap-slot-row.rarity-row-mythic {
+  border-left-color: #ff5c94;
+  background: linear-gradient(95deg, rgba(56, 16, 38, 0.85), rgba(38, 24, 14, 0.82));
+  box-shadow: inset 0 0 10px rgba(255, 107, 157, 0.18);
+}
+.synergy-line.mythic {
+  color: #fff2b8;
+  background: linear-gradient(90deg, rgba(255, 79, 139, 0.24), rgba(245, 197, 66, 0.18));
+  border-left-color: #ff6b9d;
+  font-weight: 700;
+}
+.reroll-result-banner {
+  margin-bottom: 8px;
+  padding: 6px 10px;
+  font-size: 12px;
+  color: #eef6ff;
+  background: rgba(14, 24, 42, 0.92);
+  border: 1px solid var(--border-bright);
+  border-left: 4px solid var(--gold);
+}
+body.reduced-motion .part-card.rarity-card-mythic,
+body.reduced-motion .scrap-drop-box.rarity-card-mythic,
+body.reduced-motion .reroll-result-banner.rarity-card-mythic {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .part-card.rarity-card-mythic,
+  .scrap-drop-box.rarity-card-mythic,
+  .reroll-result-banner.rarity-card-mythic {
+    animation: none;
+  }
+}
+.part-card.rarity-card-uncommon {
+  border-left-color: #5effa3;
+}
+.part-card.rarity-card-rare {
+  border-left-color: #48e5ff;
+}
+.part-card.rarity-card-epic {
+  border-left-color: #c87dff;
+  background: rgba(34, 20, 52, 0.88);
+}
+.part-card.rarity-card-legend {
+  border-left-color: #f5c542;
+  border-color: rgba(245, 197, 66, 0.55);
+  background: rgba(42, 32, 14, 0.90);
+}
+.part-card.locked {
+  opacity: 0.70;
+}
+.mod-chip.rarity-chip-epic {
+  border-color: #c87dff;
+  background: rgba(200, 125, 255, 0.16);
+  color: #e6c6ff;
+}
+.mod-chip.rarity-chip-legend {
+  border-color: #f5c542;
+  background: rgba(245, 197, 66, 0.22);
+  color: #fff0b3;
+}
+.assemble-scrap-section {
+  margin-top: 10px;
+  margin-bottom: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed rgba(200, 125, 255, 0.35);
+}
+.assemble-scrap-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.roll-grade-badge {
+  display: inline-block;
+  padding: 1px 4px;
+  margin-right: 4px;
+  font-size: 9px;
+  font-weight: 700;
+  border-radius: 2px;
+  vertical-align: middle;
+  border: 1px solid rgba(154, 180, 204, 0.38);
+  background: rgba(154, 180, 204, 0.12);
+  color: #c5d9ec;
+}
+.roll-grade-badge.grade-high {
+  border-color: rgba(72, 229, 255, 0.55);
+  background: rgba(72, 229, 255, 0.14);
+  color: #8ef0ff;
+}
+.roll-grade-badge.grade-top {
+  border-color: rgba(245, 197, 66, 0.72);
+  background: rgba(245, 197, 66, 0.22);
+  color: #ffe89e;
+}
+.synergy-line {
+  margin-top: 3px;
+  padding: 2px 6px;
+  font-size: 11px;
+  line-height: 1.4;
+  border-left: 2px solid var(--border-subtle);
+}
+.synergy-line.active {
+  color: #ffe89e;
+  background: rgba(245, 197, 66, 0.14);
+  border-left-color: #f5c542;
+  font-weight: 700;
+}
+.synergy-line.inactive {
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.03);
+}
+.scrap-slot-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+}
+.scrap-slot-row {
+  padding: 5px 8px;
+  background: rgba(9, 15, 27, 0.72);
+  border-left: 3px solid var(--border-subtle);
+}
+.scrap-slot-row.rarity-row-uncommon { border-left-color: #5effa3; }
+.scrap-slot-row.rarity-row-rare { border-left-color: #48e5ff; }
+.scrap-slot-row.rarity-row-epic { border-left-color: #c87dff; }
+.scrap-slot-row.rarity-row-legend { border-left-color: #f5c542; }
+.scrap-slot-tag {
+  display: inline-block;
+  margin-right: 5px;
+  padding: 1px 5px;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--cyan);
+  background: rgba(72, 229, 255, 0.12);
+  border: 1px solid rgba(72, 229, 255, 0.35);
+  border-radius: 2px;
+  vertical-align: middle;
+}
+.scrap-drop-box {
+  margin-top: 8px;
+  padding: 8px 10px;
+  background: rgba(14, 22, 38, 0.92);
+  border: 1px solid var(--border-subtle);
+  border-left: 4px solid var(--cyan);
+}
+.scrap-drop-box.rarity-card-epic {
+  border-color: rgba(200, 125, 255, 0.55);
+  border-left-color: #c87dff;
+  background: rgba(30, 18, 46, 0.92);
+}
+.scrap-drop-box.rarity-card-legend {
+  border-color: rgba(245, 197, 66, 0.70);
+  border-left-color: #f5c542;
+  background: rgba(40, 30, 12, 0.94);
+}
+.scrap-drop-kicker {
+  font-family: var(--font-en);
+  font-size: 9.5px;
+  color: var(--text-muted);
+  letter-spacing: 0.05em;
+  margin-bottom: 3px;
+}
+.scrap-drop-main {
+  font-size: 13px;
+  color: #ffffff;
+}
+.scrap-drop-sub {
+  font-size: 11.5px;
+  color: #ffe28a;
+  margin-top: 2px;
+}
+.landmark-info-pill {
+  margin-top: 5px;
+  padding: 4px 8px;
+  background: rgba(10, 20, 32, 0.85);
+  border: 1px solid rgba(130, 180, 220, 0.28);
+  border-left: 3px solid var(--gold);
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-ice);
+}
+.briefing-advice-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin-top: 6px;
+  padding: 5px 8px;
+  background: rgba(12, 22, 36, 0.88);
+  border: 1px solid rgba(72, 229, 255, 0.30);
+  border-left: 3px solid var(--cyan);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+.briefing-advice-line.compact {
+  margin-top: 5px;
+  padding: 4px 7px;
+  font-size: 11px;
+}
+.advice-speaker {
+  font-weight: 700;
+  color: var(--cyan);
+  white-space: nowrap;
+}
+.advice-text {
+  color: #eef6ff;
+}
+.badge.rule-badge {
+  border-color: var(--cyan);
+  color: var(--cyan);
+  background: rgba(10, 24, 38, 0.9);
+  font-weight: 700;
+}
+@media (max-width: 900px) {
+  .assemble-parts-grid {
+    grid-template-columns: 1fr;
+  }
+}

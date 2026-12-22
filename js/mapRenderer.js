@@ -709,6 +709,21 @@
           ctx.fillRect(node.x + 8, node.y + 4, 4, 4);
         }
 
+        // Strategic Landmark Pip (tiny gold diamond at top-left of node symbol; never collides with badges/labels)
+        if (node.unlocked && ACGame.getNodeLandmark && ACGame.getNodeLandmark(node.id)) {
+          const lm = ACGame.getNodeLandmark(node.id);
+          ctx.save();
+          ctx.fillStyle = lm.color || '#f0c24b';
+          ctx.beginPath();
+          ctx.moveTo(node.x - 10, node.y - 1);
+          ctx.lineTo(node.x - 7.5, node.y - 3.5);
+          ctx.lineTo(node.x - 5, node.y - 1);
+          ctx.lineTo(node.x - 7.5, node.y + 1.5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+
         // Constructed Node Facility Badge (owned bases only; shifts to bottom-right in CUD mode to avoid faction tag)
         if (node.owner === pf && state.nodeFacilities && state.nodeFacilities[node.id]) {
           const facDef = ACGame.getNodeFacilityDef ? ACGame.getNodeFacilityDef(state.nodeFacilities[node.id]) : null;

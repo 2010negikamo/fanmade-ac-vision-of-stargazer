@@ -7,7 +7,7 @@
 (function () {
   const ACGame = (window.ACGame = window.ACGame || {});
 
-  ACGame.VERSION = '3.9.3';
+  ACGame.VERSION = '3.9.4';
 
   ACGame.FACTION_INFO = {
     arquebus: { name: 'アーキバス', color: '#48e5ff', accent: '#f0c24b' },
@@ -478,11 +478,46 @@
     }
   };
 
-  // AC-Standard Assembly Parts (Strictly AC-chassis ONLY, up to 2 slots — 100% Save-Safe!)
+  // 6-Tier Part Rarity System (Shop: COMMON/UNCOMMON/RARE, Drops & 5->1 Reroll ONLY: EPIC/LEGEND/MYTHIC)
+  ACGame.PART_RARITIES = {
+    common: { key: 'common', label: 'COMMON', jp: '一般規格', order: 1, color: '#9ab4cc', powerBonus: 0, sellCoam: 4000 },
+    uncommon: { key: 'uncommon', label: 'UNCOMMON', jp: '改良規格', order: 2, color: '#5effa3', powerBonus: 2, sellCoam: 8000 },
+    rare: { key: 'rare', label: 'RARE', jp: '精鋭規格', order: 3, color: '#48e5ff', powerBonus: 4, sellCoam: 14000 },
+    epic: { key: 'epic', label: 'EPIC', jp: '試作特注', order: 4, color: '#c87dff', powerBonus: 7, sellCoam: 22000 },
+    legend: { key: 'legend', label: 'LEGEND', jp: '旧技研遺物', order: 5, color: '#f5c542', powerBonus: 11, sellCoam: 38000 },
+    mythic: { key: 'mythic', label: 'MYTHIC', jp: '神話級遺物', order: 6, color: '#ff6b9d', powerBonus: 15, sellCoam: 65000 }
+  };
+
+  ACGame.getPartRarityDef = function (key) {
+    return ACGame.PART_RARITIES[key] || ACGame.PART_RARITIES.common;
+  };
+
+  // Dynamic Shop Unlock Stage (0: COMMON only, 1: +UNCOMMON, 2: +RARE) — NEVER unlocks EPIC/LEGEND!
+  ACGame.getShopUnlockStage = function (state) {
+    if (!state) return 0;
+    const pf = state.playerFaction || 'arquebus';
+    const owned = Array.isArray(state.nodes) ? state.nodes.filter((n) => !n.isFinalNode && n.owner === pf).length : 0;
+    const iceOpen = !!(state.revealedRegions && state.revealedRegions.ice);
+    const day = state.day || 0;
+    const wins = state.battlesWon || 0;
+    if (iceOpen || owned >= 6 || day >= 50 || wins >= 5) return 2;
+    if (owned >= 3 || day >= 21 || wins >= 2) return 1;
+    return 0;
+  };
+
+  ACGame.getShopUnlockHint = function (stage) {
+    if (stage === 1) return '戦況進展（自軍3拠点以上 / 2勝 / 21日目以降）で工廠解禁';
+    if (stage === 2) return '戦況進展（中央氷原進出 / 6拠点以上 / 5勝）で工廠解禁';
+    return '初期解禁';
+  };
+
+  // AC-Standard Assembly Parts (Strictly AC-chassis ONLY, up to 2 slots — Shop Tiers: COMMON / UNCOMMON / RARE)
   ACGame.AC_PARTS = [
     {
       id: 'part_booster',
       chassis: 'ac',
+      rarity: 'common',
+      unlockStage: 0,
       maker: 'SCHNEIDER',
       name: 'ALULA/21E 高推力ブースター',
       costCoam: 18000,
@@ -493,8 +528,40 @@
       }
     },
     {
+      id: 'part_sensor',
+      chassis: 'ac',
+      rarity: 'common',
+      unlockStage: 0,
+      maker: 'SCHNEIDER',
+      name: 'KASUAR 広域光学スキャナー',
+      costCoam: 16000,
+      costSup: 6,
+      effectText: 'ステルス看破強化 ＆ 攻撃+8% ＆ 防御+5',
+      apply(stats) {
+        stats.reconBonus = true;
+        stats.atk = Math.round(stats.atk * 1.08);
+        stats.def += 5;
+      }
+    },
+    {
+      id: 'part_pa',
+      chassis: 'ac',
+      rarity: 'uncommon',
+      unlockStage: 1,
+      maker: 'TAKIGAWA',
+      name: '外付けパルスアーマー拡張パック',
+      costCoam: 20000,
+      costSup: 9,
+      effectText: '最大パルスアーマー(PA) +280',
+      apply(stats) {
+        stats.shieldMax += 280;
+      }
+    },
+    {
       id: 'part_fcs',
       chassis: 'ac',
+      rarity: 'uncommon',
+      unlockStage: 1,
       maker: 'ARQUEBUS',
       name: 'VE-21B 長距離精密FCS',
       costCoam: 22000,
@@ -506,20 +573,10 @@
       }
     },
     {
-      id: 'part_pa',
-      chassis: 'ac',
-      maker: 'TAKIGAWA',
-      name: '外付けパルスアーマー拡張パック',
-      costCoam: 20000,
-      costSup: 9,
-      effectText: '最大パルスアーマー(PA) +280',
-      apply(stats) {
-        stats.shieldMax += 280;
-      }
-    },
-    {
       id: 'part_armor',
       chassis: 'ac',
+      rarity: 'rare',
+      unlockStage: 2,
       maker: 'DAFENG',
       name: 'TIAN-QIANG 増加装甲フレーム',
       costCoam: 24000,
@@ -533,6 +590,8 @@
     {
       id: 'part_gen',
       chassis: 'ac',
+      rarity: 'rare',
+      unlockStage: 2,
       maker: 'ARQUEBUS ADD',
       name: 'VP-20S 補助サブジェネレーター増設',
       costCoam: 28000,
@@ -542,28 +601,16 @@
         stats.atk = Math.round(stats.atk * 1.15);
         stats.cdReduce = (stats.cdReduce || 0) + 1;
       }
-    },
-    {
-      id: 'part_sensor',
-      chassis: 'ac',
-      maker: 'SCHNEIDER',
-      name: 'KASUAR 広域光学スキャナー',
-      costCoam: 16000,
-      costSup: 6,
-      effectText: 'ステルス看破強化 ＆ 攻撃+8% ＆ 防御+5',
-      apply(stats) {
-        stats.reconBonus = true;
-        stats.atk = Math.round(stats.atk * 1.08);
-        stats.def += 5;
-      }
     }
   ];
 
-  // MT / Mass-Produced Field Modification Kits (MT/Drone/Heli/Turret ONLY, up to 1 slot — NO AC Parts!)
+  // MT / Mass-Produced Field Modification Kits (MT/Drone/Heli/Turret ONLY, up to 1 slot — Shop Tiers: COMMON / UNCOMMON / RARE)
   ACGame.MT_PARTS = [
     {
       id: 'mt_armor',
       chassis: 'mt',
+      rarity: 'common',
+      unlockStage: 0,
       maker: '現地工廠',
       name: '溶接式・増加装甲プレート',
       costCoam: 9000,
@@ -575,21 +622,10 @@
       }
     },
     {
-      id: 'mt_subgen',
-      chassis: 'mt',
-      maker: 'BAWS / 現地',
-      name: '外付け補助サブジェネレーター',
-      costCoam: 11000,
-      costSup: 6,
-      effectText: '攻撃力 +12% ＆ 固有スキルCD -1（下限1）',
-      apply(stats) {
-        stats.atk = Math.round(stats.atk * 1.12);
-        stats.cdReduce = (stats.cdReduce || 0) + 1;
-      }
-    },
-    {
       id: 'mt_optics',
       chassis: 'mt',
+      rarity: 'uncommon',
+      unlockStage: 1,
       maker: 'FURLONG / 現地',
       name: '簡易照準補助・測距センサー',
       costCoam: 10000,
@@ -599,8 +635,382 @@
         stats.range = Math.min(4, stats.range + 1);
         stats.vision = Math.min(6, stats.vision + 1);
       }
+    },
+    {
+      id: 'mt_subgen',
+      chassis: 'mt',
+      rarity: 'rare',
+      unlockStage: 2,
+      maker: 'BAWS / 現地',
+      name: '外付け補助サブジェネレーター',
+      costCoam: 11000,
+      costSup: 6,
+      effectText: '攻撃力 +12% ＆ 固有スキルCD -1（下限1）',
+      apply(stats) {
+        stats.atk = Math.round(stats.atk * 1.12);
+        stats.cdReduce = (stats.cdReduce || 0) + 1;
+      }
     }
   ];
+
+  // Battlefield Scrap Recovery Templates (MH4G-Style Relic Stat Variance!)
+  // - Standard Drop Archetypes: COMMON / UNCOMMON / RARE (with rarity-scaled randomized stat rolls)
+  // - Exclusive High-Tier Archetypes: EPIC / LEGEND ONLY (NEVER craftable/purchasable in shop!)
+  ACGame.SCRAP_PART_TEMPLATES = [
+    // === AC STANDARD SALVAGE ARCHETYPES (COMMON / UNCOMMON / RARE with MH4G stat variance) ===
+    {
+      id: 'salvage_ac_booster',
+      chassis: 'ac',
+      maker: 'SCHNEIDER',
+      name: 'ALULA/21E 戦場回収ブースター',
+      tierRanges: {
+        common: { moveAdd: [1, 1], defAdd: [0, 3], atkPct: [0, 3] },
+        uncommon: { moveAdd: [1, 1], atkPct: [2, 6], defAdd: [2, 5] },
+        rare: { moveAdd: [1, 1], atkPct: [5, 10], defAdd: [4, 7] }
+      }
+    },
+    {
+      id: 'salvage_ac_fcs',
+      chassis: 'ac',
+      maker: 'ARQUEBUS',
+      name: 'VE-21B 戦場回収精密FCS',
+      tierRanges: {
+        common: { rangeAdd: [1, 1], visionAdd: [0, 1], atkPct: [0, 3] },
+        uncommon: { rangeAdd: [1, 1], visionAdd: [1, 1], atkPct: [3, 7] },
+        rare: { rangeAdd: [1, 1], visionAdd: [1, 2], atkPct: [6, 11] }
+      }
+    },
+    {
+      id: 'salvage_ac_armor',
+      chassis: 'ac',
+      maker: 'DAFENG',
+      name: 'TIAN-QIANG 戦場回収増加装甲',
+      tierRanges: {
+        common: { apPct: [10, 16], defAdd: [3, 6] },
+        uncommon: { apPct: [15, 21], defAdd: [5, 9] },
+        rare: { apPct: [20, 26], defAdd: [7, 11], paAdd: [40, 100] }
+      }
+    },
+    {
+      id: 'salvage_ac_pa',
+      chassis: 'ac',
+      maker: 'TAKIGAWA',
+      name: 'パルスアーマー戦場回収パック',
+      tierRanges: {
+        common: { paAdd: [160, 240], defAdd: [0, 3] },
+        uncommon: { paAdd: [240, 320], defAdd: [2, 6] },
+        rare: { paAdd: [300, 380], defAdd: [4, 8], apPct: [4, 9] }
+      }
+    },
+    {
+      id: 'salvage_ac_gen',
+      chassis: 'ac',
+      maker: 'ARQUEBUS ADD',
+      name: 'VP-20S 戦場回収ジェネレーター',
+      tierRanges: {
+        common: { atkPct: [6, 11], paAdd: [40, 100] },
+        uncommon: { atkPct: [10, 15], cdReduce: [0, 1], paAdd: [80, 140] },
+        rare: { atkPct: [13, 18], cdReduce: [1, 1], paAdd: [100, 180] }
+      }
+    },
+    {
+      id: 'salvage_ac_sensor',
+      chassis: 'ac',
+      maker: 'SCHNEIDER',
+      name: 'KASUAR 戦場回収光学スキャナー',
+      tierRanges: {
+        common: { reconBonus: [1, 1], atkPct: [3, 7], defAdd: [2, 5] },
+        uncommon: { reconBonus: [1, 1], atkPct: [6, 10], defAdd: [4, 7], visionAdd: [0, 1] },
+        rare: { reconBonus: [1, 1], atkPct: [9, 14], defAdd: [6, 9], visionAdd: [1, 1] }
+      }
+    },
+    // === AC EPIC (試作特注 — Battlefield Drop Exclusive!) ===
+    {
+      id: 'scrap_ac_epic_booster',
+      chassis: 'ac',
+      rarity: 'epic',
+      maker: 'SCHNEIDER PROTOTYPE',
+      name: 'GRIDWALKER-X 試作高機動ブースター',
+      rollRanges: { moveAdd: [1, 1], atkPct: [8, 15], defAdd: [4, 8], paAdd: [0, 100] }
+    },
+    {
+      id: 'scrap_ac_epic_fcs',
+      chassis: 'ac',
+      rarity: 'epic',
+      maker: 'FURLONG PROTOTYPE',
+      name: 'OCELLUS-PRO 試作統合火器FCS',
+      rollRanges: { rangeAdd: [1, 1], visionAdd: [1, 2], atkPct: [10, 17], defAdd: [2, 6] }
+    },
+    {
+      id: 'scrap_ac_epic_armor',
+      chassis: 'ac',
+      rarity: 'epic',
+      maker: 'ARQUEBUS ADD',
+      name: 'VE-40X 試作複合増加装甲',
+      rollRanges: { apPct: [23, 32], defAdd: [9, 15], paAdd: [120, 220] }
+    },
+    {
+      id: 'scrap_ac_epic_gen',
+      chassis: 'ac',
+      rarity: 'epic',
+      maker: 'DAFENG PROTOTYPE',
+      name: 'SAN-TAI改 大容量試作ジェネレーター',
+      rollRanges: { atkPct: [15, 23], cdReduce: [1, 1], paAdd: [140, 260] }
+    },
+    {
+      id: 'scrap_ac_epic_pa',
+      chassis: 'ac',
+      rarity: 'epic',
+      maker: 'TAKIGAWA PROTOTYPE',
+      name: 'PULSE-EX 試作多重パルス障壁',
+      rollRanges: { paAdd: [340, 480], defAdd: [6, 11], apPct: [8, 15] }
+    },
+    // === AC LEGEND (旧技研遺物 — Boss Drop Exclusive Ultra-Rare!) ===
+    {
+      id: 'scrap_ac_legend_coral_gen',
+      chassis: 'ac',
+      rarity: 'legend',
+      maker: 'INSTITUTE RELIC',
+      name: 'IB-C03G: NGI 000 コーラル・ジェネレーター',
+      rollRanges: { atkPct: [22, 32], cdReduce: [1, 1], paAdd: [260, 420], moveAdd: [1, 1] }
+    },
+    {
+      id: 'scrap_ac_legend_ibis_fcs',
+      chassis: 'ac',
+      rarity: 'legend',
+      maker: 'INSTITUTE RELIC',
+      name: 'IA-C01F: WLT 001 技研統合火器管制',
+      rollRanges: { rangeAdd: [1, 1], visionAdd: [1, 2], reconBonus: [1, 1], atkPct: [18, 27], defAdd: [8, 14] }
+    },
+    {
+      id: 'scrap_ac_legend_hal_frame',
+      chassis: 'ac',
+      rarity: 'legend',
+      maker: 'INSTITUTE RELIC',
+      name: 'IB-C03C: HAL 装甲コア拡張ユニット',
+      rollRanges: { apPct: [30, 42], defAdd: [13, 20], paAdd: [240, 380], atkPct: [10, 17] }
+    },
+    // === MT STANDARD SALVAGE ARCHETYPES (COMMON / UNCOMMON / RARE) ===
+    {
+      id: 'salvage_mt_armor',
+      chassis: 'mt',
+      maker: '現地工廠',
+      name: '溶接式・戦場回収装甲プレート',
+      tierRanges: {
+        common: { apPct: [10, 16], defAdd: [3, 6] },
+        uncommon: { apPct: [15, 21], defAdd: [5, 8] },
+        rare: { apPct: [20, 26], defAdd: [7, 10] }
+      }
+    },
+    {
+      id: 'salvage_mt_optics',
+      chassis: 'mt',
+      maker: 'FURLONG / 現地',
+      name: '戦場回収・測距照準モジュール',
+      tierRanges: {
+        common: { rangeAdd: [1, 1], atkPct: [2, 5] },
+        uncommon: { rangeAdd: [1, 1], visionAdd: [1, 1], atkPct: [4, 9] },
+        rare: { rangeAdd: [1, 1], visionAdd: [1, 2], atkPct: [8, 13] }
+      }
+    },
+    {
+      id: 'salvage_mt_subgen',
+      chassis: 'mt',
+      maker: 'BAWS / 現地',
+      name: '戦場回収・補助サブジェネレーター',
+      tierRanges: {
+        common: { atkPct: [6, 11], defAdd: [1, 4] },
+        uncommon: { atkPct: [10, 15], cdReduce: [0, 1] },
+        rare: { atkPct: [12, 18], cdReduce: [1, 1], apPct: [5, 11] }
+      }
+    },
+    // === MT EPIC & LEGEND (Drop Exclusive!) ===
+    {
+      id: 'scrap_mt_epic_kit',
+      chassis: 'mt',
+      rarity: 'epic',
+      maker: 'BAWS PROTOTYPE',
+      name: 'BAWS試作・重装近接改修パッケージ',
+      rollRanges: { apPct: [23, 32], atkPct: [14, 22], defAdd: [7, 13] }
+    },
+    {
+      id: 'scrap_mt_epic_fire',
+      chassis: 'mt',
+      rarity: 'epic',
+      maker: 'PCA SALVAGE',
+      name: '封鎖機構流用・精密火器管制モジュール',
+      rollRanges: { rangeAdd: [1, 1], visionAdd: [1, 2], atkPct: [15, 23], cdReduce: [1, 1] }
+    },
+    {
+      id: 'scrap_mt_legend_core',
+      chassis: 'mt',
+      rarity: 'legend',
+      maker: 'INSTITUTE RELIC',
+      name: '旧技研自律補助コア（MT規格換装型）',
+      rollRanges: { apPct: [28, 40], atkPct: [21, 30], moveAdd: [1, 1], cdReduce: [1, 1] }
+    }
+  ];
+
+  // Rare Unit-Specific Synergy Pool (low chance on dropped parts, especially EPIC / LEGEND!)
+  ACGame.SCRAP_SYNERGY_POOL = [
+    // Arquebus
+    { key: 'syn_snail', chassis: 'ac', matchIds: ['vesper_snail'], matchLabel: 'V.II スネイル', bonusRolls: { paAdd: 180, atkPct: 8 } },
+    { key: 'syn_rusty', chassis: 'ac', matchIds: ['vesper_rusty', 'rlf_rusty_ortus'], matchLabel: 'V.IV ラスティ', bonusRolls: { moveAdd: 1, atkPct: 10 } },
+    { key: 'syn_freud', chassis: 'ac', matchIds: ['vesper_freud'], matchLabel: 'V.I フロイト', bonusRolls: { atkPct: 12, defAdd: 6 } },
+    { key: 'syn_vesper', chassis: 'ac', matchIds: ['vesper_pater', 'vesper_swinburne', 'vesper_maeterlinck', 'vesper_hawkins', 'vesper_okeeffe'], matchLabel: 'ヴェスパー中核隊員', bonusRolls: { apPct: 10, paAdd: 140 } },
+    // Balam
+    { key: 'syn_michigan', chassis: 'ac', matchIds: ['balam_g1_michigan'], matchLabel: 'G1 ミシガン', bonusRolls: { apPct: 14, atkPct: 10 } },
+    { key: 'syn_volta', chassis: 'ac', matchIds: ['balam_g4_volta'], matchLabel: 'G4 ヴォルタ', bonusRolls: { apPct: 16, defAdd: 10 } },
+    { key: 'syn_iguazu', chassis: 'ac', matchIds: ['balam_g5_iguazu', 'am_p_iguazu_gamma'], matchLabel: 'G5 イグアス', bonusRolls: { atkPct: 12, paAdd: 160 } },
+    { key: 'syn_redgun', chassis: 'ac', matchIds: ['balam_g2_nile', 'balam_g3_wu', 'balam_g6_red'], matchLabel: 'レッドガン隊員', bonusRolls: { atkPct: 9, defAdd: 7 } },
+    // RLF
+    { key: 'syn_flatwell', chassis: 'ac', matchIds: ['rlf_flatwell'], matchLabel: 'ミドル・フラットウェル', bonusRolls: { moveAdd: 1, atkPct: 9 } },
+    { key: 'syn_dolmayan', chassis: 'ac', matchIds: ['rlf_dolmayan'], matchLabel: 'サム・ドルマヤン', bonusRolls: { paAdd: 200, atkPct: 10 } },
+    { key: 'syn_rlf_ac', chassis: 'ac', matchIds: ['rlf_ziyi', 'rlf_dunham', 'rlf_freddie', 'rlf_rokumonsen'], matchLabel: '解放戦線AC', bonusRolls: { apPct: 12, defAdd: 7 } },
+    { key: 'syn_ayre', chassis: 'ac', matchIds: ['rlf_p_ayre_echo'], matchLabel: 'エア [ECHO]', bonusRolls: { paAdd: 220, cdReduce: 1 } },
+    // ALLMIND
+    { key: 'syn_kate', chassis: 'ac', matchIds: ['am_p_kate'], matchLabel: 'ケイト・マークソン', bonusRolls: { rangeAdd: 1, atkPct: 9 } },
+    { key: 'syn_mind', chassis: 'ac', matchIds: ['am_p_mind_alpha', 'am_p_mind_beta', 'am_p_ephemera'], matchLabel: 'ALLMIND評価機', bonusRolls: { atkPct: 10, paAdd: 160 } },
+    { key: 'syn_sulla', chassis: 'ac', matchIds: ['am_p_sulla_am'], matchLabel: 'スッラ', bonusRolls: { atkPct: 11, visionAdd: 1 } },
+    // RaD / Overseer
+    { key: 'syn_carla', chassis: 'ac', matchIds: ['rad_p_carla'], matchLabel: 'シンダー・カーラ', bonusRolls: { atkPct: 12, rangeAdd: 1 } },
+    { key: 'syn_chatty', chassis: 'ac', matchIds: ['rad_p_chatty'], matchLabel: 'チャティ', bonusRolls: { apPct: 14, atkPct: 8 } },
+    { key: 'syn_walter', chassis: 'ac', matchIds: ['rad_p_walter', 'arq_p_hal826'], matchLabel: 'ウォルター [HAL 826]', bonusRolls: { atkPct: 13, paAdd: 180 } },
+    { key: 'syn_rad_ac', chassis: 'ac', matchIds: ['rad_p_rummy', 'rad_p_brute'], matchLabel: 'RaDドーザーAC', bonusRolls: { apPct: 14, defAdd: 8 } },
+    // Independent / Universal
+    { key: 'syn_621', chassis: 'ac', matchIds: ['raven_621', 'balam_p_g13_621', 'am_p_raven_621', 'rad_p_621'], matchLabel: 'C4-621 [RAVEN]', bonusRolls: { atkPct: 12, defAdd: 8 } },
+    { key: 'syn_branch', chassis: 'ac', matchIds: ['branch_p_nightfall', 'branch_p_king', 'branch_p_chartreuse'], matchLabel: 'ブランチAC', bonusRolls: { atkPct: 11, paAdd: 160 } },
+    // MT Specific Synergies
+    { key: 'syn_mt_guard', chassis: 'mt', matchSprites: ['mt_shield', 'turret_battery'], matchLabel: '防盾MT・固定砲台', bonusRolls: { apPct: 15, defAdd: 8 } },
+    { key: 'syn_mt_heavy', chassis: 'mt', matchSprites: ['mt_quad', 'armed_heli', 'drone_squad'], matchLabel: '四脚MT・航空支援機', bonusRolls: { atkPct: 14, moveAdd: 1 } }
+  ];
+
+  ACGame.isScrapSynergyActive = function (u, partDef) {
+    if (!u || !partDef || !partDef.synergy) return false;
+    const syn = partDef.synergy;
+    const tid = u.templateId || u.id || '';
+    if (Array.isArray(syn.matchIds) && syn.matchIds.includes(tid)) return true;
+    if (Array.isArray(syn.matchSprites) && syn.matchSprites.includes(u.sprite || '')) return true;
+    return false;
+  };
+
+  ACGame.formatScrapRollText = function (rolls, chassis) {
+    if (!rolls) return '';
+    const maxMove = chassis === 'ac' ? 6 : 5;
+    const maxRange = chassis === 'ac' ? 6 : 5;
+    const parts = [];
+    if (rolls.apPct) parts.push(`最大AP +${rolls.apPct}%`);
+    if (rolls.atkPct) parts.push(`攻撃力 +${rolls.atkPct}%`);
+    if (rolls.defAdd) parts.push(`防御力 +${rolls.defAdd}`);
+    if (rolls.paAdd) parts.push(`最大PA +${rolls.paAdd}`);
+    if (rolls.moveAdd) parts.push(`移動力 +${rolls.moveAdd}（最大${maxMove}）`);
+    if (rolls.rangeAdd) parts.push(`射程 +${rolls.rangeAdd}（最大${maxRange}）`);
+    if (rolls.visionAdd) parts.push(`索敵視界 +${rolls.visionAdd}`);
+    if (rolls.reconBonus) parts.push('ステルス看破強化');
+    if (rolls.cdReduce) parts.push(`固有スキルCD -${rolls.cdReduce}`);
+    return parts.join(' ＆ ');
+  };
+
+  ACGame.applyScrapRolls = function (stats, rolls, chassis) {
+    if (!rolls || !stats) return;
+    const maxMove = chassis === 'ac' ? 6 : 5;
+    const maxRange = chassis === 'ac' ? 6 : 5;
+    if (rolls.apPct) stats.ap = Math.round(stats.ap * (1 + rolls.apPct / 100));
+    if (rolls.atkPct) stats.atk = Math.round(stats.atk * (1 + rolls.atkPct / 100));
+    if (rolls.defAdd) stats.def += rolls.defAdd;
+    if (rolls.paAdd) stats.shieldMax += rolls.paAdd;
+    if (rolls.moveAdd) stats.move = Math.min(maxMove, stats.move + rolls.moveAdd);
+    if (rolls.rangeAdd) stats.range = Math.min(maxRange, stats.range + rolls.rangeAdd);
+    if (rolls.visionAdd) stats.vision = Math.min(7, stats.vision + rolls.visionAdd);
+    if (rolls.reconBonus) stats.reconBonus = true;
+    if (rolls.cdReduce) stats.cdReduce = (stats.cdReduce || 0) + rolls.cdReduce;
+  };
+
+  ACGame.rollScrapPart = function (rarityKey, preferredChassis = null, sourceName = '', day = 0, opts = {}) {
+    const validTiers = ['common', 'uncommon', 'rare', 'epic', 'legend'];
+    const baseTier = validTiers.includes(rarityKey) ? rarityKey : 'common';
+    const matchesTier = (t) => (t.tierRanges ? !!t.tierRanges[baseTier] : t.rarity === baseTier);
+    let pool = ACGame.SCRAP_PART_TEMPLATES.filter((t) => matchesTier(t) && (!preferredChassis || t.chassis === preferredChassis));
+    if (pool.length === 0) pool = ACGame.SCRAP_PART_TEMPLATES.filter((t) => matchesTier(t));
+    const tpl = pool[Math.floor(Math.random() * pool.length)];
+    const rangeDef = tpl.tierRanges ? tpl.tierRanges[baseTier] : tpl.rollRanges;
+
+    // MH4G-Style Relic Stat Variance Roll + Normalized Quality Score (0-100)
+    const rolls = {};
+    let scoreSum = 0;
+    let scoreCnt = 0;
+    Object.keys(rangeDef).forEach((k) => {
+      const [lo, hi] = rangeDef[k];
+      let val = lo;
+      if (hi > lo) {
+        if (k === 'paAdd') {
+          const steps = Math.max(1, Math.floor((hi - lo) / 20));
+          val = lo + Math.floor(Math.random() * (steps + 1)) * 20;
+        } else {
+          val = lo + Math.floor(Math.random() * (hi - lo + 1));
+        }
+        scoreSum += (val - lo) / Math.max(1, hi - lo);
+        scoreCnt++;
+      }
+      if (val > 0) rolls[k] = val;
+    });
+    const rollPct = scoreCnt > 0 ? Math.round((scoreSum / scoreCnt) * 100) : 50;
+    const rollGrade = rollPct >= 88 ? '極上品' : rollPct >= 66 ? '逸品' : rollPct >= 38 ? '良品' : '標準個体';
+
+    // Rare Unit-Specific Synergy Roll (low chance, scaled up for EPIC / LEGEND!)
+    // MYTHIC Promotion: Any LEGEND drop or re-roll that rolls a unit-specific synergy promotes to MYTHIC!
+    const synChances = { common: 0, uncommon: 0.04, rare: 0.10, epic: 0.24, legend: 0.40 };
+    let synergy = null;
+    if (Math.random() < (synChances[baseTier] || 0)) {
+      const chPool = ACGame.SCRAP_SYNERGY_POOL.filter((s) => s.chassis === tpl.chassis);
+      const rosterIds = Array.isArray(opts.rosterIds) ? opts.rosterIds : [];
+      const rosterSprites = Array.isArray(opts.rosterSprites) ? opts.rosterSprites : [];
+      const ownedPool = chPool.filter(
+        (s) =>
+          (Array.isArray(s.matchIds) && s.matchIds.some((id) => rosterIds.includes(id))) ||
+          (Array.isArray(s.matchSprites) && s.matchSprites.some((sp) => rosterSprites.includes(sp)))
+      );
+      const pickPool = ownedPool.length > 0 && Math.random() < 0.78 ? ownedPool : chPool;
+      if (pickPool.length > 0) {
+        const picked = pickPool[Math.floor(Math.random() * pickPool.length)];
+        synergy = {
+          key: picked.key,
+          matchIds: picked.matchIds ? picked.matchIds.slice() : null,
+          matchSprites: picked.matchSprites ? picked.matchSprites.slice() : null,
+          matchLabel: picked.matchLabel,
+          bonusRolls: Object.assign({}, picked.bonusRolls),
+          bonusText: ACGame.formatScrapRollText(picked.bonusRolls, tpl.chassis)
+        };
+      }
+    }
+
+    const finalTier = baseTier === 'legend' && synergy ? 'mythic' : baseTier;
+    const uidStr = `scrap_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    return {
+      uid: uidStr,
+      partId: tpl.id,
+      chassis: tpl.chassis,
+      rarity: finalTier,
+      maker: tpl.maker,
+      name: tpl.name,
+      rolls,
+      rollPct,
+      rollGrade,
+      synergy,
+      locked: finalTier === 'mythic',
+      slotLabel: opts.slotLabel || '',
+      effectText: ACGame.formatScrapRollText(rolls, tpl.chassis),
+      obtainedFrom: sourceName || '戦場残骸回収',
+      day: day || 0,
+      isScrap: true
+    };
+  };
+
+  ACGame.resolveUnitPartDef = function (u, pid) {
+    if (!pid) return null;
+    if (u && u.modDetails && u.modDetails[pid]) return u.modDetails[pid];
+    return ACGame.ALL_UPGRADE_PARTS.find((x) => x.id === pid) || null;
+  };
 
   ACGame.ALL_UPGRADE_PARTS = ACGame.AC_PARTS.concat(ACGame.MT_PARTS);
 
@@ -853,12 +1263,24 @@
     };
     const ct = ACGame.getUnitChassisType(u);
     const maxSlots = ACGame.getUnitMaxMods(u);
-    const mods = Array.isArray(u.mods) ? u.mods.slice(0, maxSlots) : [];
+    const mods = !u.disableMods && Array.isArray(u.mods) ? u.mods.slice(0, maxSlots) : [];
     mods.forEach((pid) => {
+      const scrapDef = u.modDetails && u.modDetails[pid];
+      if (scrapDef && scrapDef.chassis === ct && scrapDef.rolls) {
+        ACGame.applyScrapRolls(stats, scrapDef.rolls, ct);
+        const rDef = ACGame.getPartRarityDef(scrapDef.rarity);
+        stats.power += (ct === 'ac' ? 5 : 3) + (rDef ? rDef.powerBonus : 2);
+        if (ACGame.isScrapSynergyActive && ACGame.isScrapSynergyActive(u, scrapDef) && scrapDef.synergy && scrapDef.synergy.bonusRolls) {
+          ACGame.applyScrapRolls(stats, scrapDef.synergy.bonusRolls, ct);
+          stats.power += 4;
+        }
+        return;
+      }
       const pDef = ACGame.ALL_UPGRADE_PARTS.find((x) => x.id === pid && x.chassis === ct);
       if (pDef) {
         pDef.apply(stats);
-        stats.power += (ct === 'ac' ? 5 : 3);
+        const rDef = ACGame.getPartRarityDef(pDef.rarity);
+        stats.power += (ct === 'ac' ? 5 : 3) + Math.floor((rDef ? rDef.powerBonus : 0) * 0.5);
       }
     });
     const vet = ACGame.getUnitVetTier(u);
@@ -5398,5 +5820,288 @@
   ACGame.getNodeFacilityDef = function (facId) {
     if (!facId) return null;
     return ACGame.NODE_FACILITIES.find((f) => f.id === facId) || null;
+  };
+
+  // ========== STRATEGIC LANDMARK EFFECTS (FIXED INNATE NODE BUFFS, SEPARATE FROM 4 BUILDABLE FACILITIES) ==========
+  ACGame.NODE_LANDMARKS = {
+    the_wall: {
+      icon: '🏰',
+      name: '難攻不落の巨大防壁',
+      color: '#f0c24b',
+      shortDesc: '防衛戦 味方PA+180・防御+8 / 駐留守備力+20%',
+      effects: { raidPa: 180, raidDef: 8, garrisonMult: 1.20 }
+    },
+    gallia_dam: {
+      icon: '⚡',
+      name: '水力発電ダム網',
+      color: '#48e5ff',
+      shortDesc: '週次COAM収入+15% / 週次物資+2',
+      effects: { coamMult: 1.15, supAdd: 2 }
+    },
+    belius_depot: {
+      icon: '📦',
+      name: '前線鉱山補給倉',
+      color: '#5effa3',
+      shortDesc: '週次物資生産+4',
+      effects: { supAdd: 4 }
+    },
+    dafeng_depot: {
+      icon: '📦',
+      name: '大豊兵站補給廠',
+      color: '#5effa3',
+      shortDesc: '週次物資生産+4 / 現地・隣接出撃の補給費-10%',
+      effects: { supAdd: 4, expenseDiscount: 0.10 }
+    },
+    baws_2: {
+      icon: '⚙',
+      name: '地下量産工廠ライン',
+      color: '#48e5ff',
+      shortDesc: '週次物資生産+5 / 機体生産費-6%',
+      effects: { supAdd: 5, prodDiscount: 0.06 }
+    },
+    grid086: {
+      icon: '🚀',
+      name: '大陸間カーゴ射出施設',
+      color: '#ff9f43',
+      shortDesc: '週次COAM収入+15% / 隣接作戦 味方火力+4%',
+      effects: { coamMult: 1.15, adjAtkBonus: 0.04 }
+    },
+    wp_delta: {
+      icon: '◈',
+      name: 'コーラル井戸監視中枢',
+      color: '#ff6b81',
+      shortDesc: '週次COAM収入+18% / 諜報察知率+6%',
+      effects: { coamMult: 1.18, intelAdd: 6 }
+    },
+    bertram_port: {
+      icon: '🛰',
+      name: '軌道降下宇宙港湾',
+      color: '#48e5ff',
+      shortDesc: '週次COAM収入+15% / 現地・隣接作戦 開幕PA+100',
+      effects: { coamMult: 1.15, adjPa: 100 }
+    },
+    hjalmar_mine: {
+      icon: '⛏',
+      name: '氷原重工業鉱脈',
+      color: '#5effa3',
+      shortDesc: '週次物資生産+6',
+      effects: { supAdd: 6 }
+    },
+    jorgen_fuel: {
+      icon: '⛽',
+      name: '氷原最大燃料備蓄庫',
+      color: '#5effa3',
+      shortDesc: '週次物資生産+7 / 隣接出撃 補給費-12%',
+      effects: { supAdd: 7, expenseDiscount: 0.12 }
+    },
+    east_ice_tower: {
+      icon: '📡',
+      name: '高高度衛星通信塔',
+      color: '#f0c24b',
+      shortDesc: '諜報察知率+10% / 隣接作戦 味方火力+5%',
+      effects: { intelAdd: 10, adjAtkBonus: 0.05 }
+    },
+    wp_alpha: {
+      icon: '❖',
+      name: '旧技研都市・集積コーラル',
+      color: '#ff475e',
+      shortDesc: '週次COAM収入+25% / 全戦線 味方火力+5%',
+      effects: { coamMult: 1.25, globalAtkBonus: 0.05 }
+    },
+    xylem_city: {
+      icon: '🏛',
+      name: '浮上巨大移民船中枢',
+      color: '#f0c24b',
+      shortDesc: '防衛戦 味方PA+200・防御+10 / 駐留守備力+25%',
+      effects: { raidPa: 200, raidDef: 10, garrisonMult: 1.25 }
+    },
+    loc_station31: {
+      icon: '🛰',
+      name: '軌道封鎖衛星管制',
+      color: '#c87dff',
+      shortDesc: '諜報察知率+12% / 全戦線 開幕PA+80',
+      effects: { intelAdd: 12, globalPa: 80 }
+    }
+  };
+
+  ACGame.getNodeLandmark = function (nodeId) {
+    if (!nodeId) return null;
+    return ACGame.NODE_LANDMARKS[nodeId] || null;
+  };
+
+  // ========== SPECIAL DEFENSE BATTLE RULES (RAID VARIANTS) ==========
+  ACGame.RAID_SPECIAL_RULES = {
+    survive_5: {
+      id: 'survive_5',
+      badge: '耐久防衛 (5T)',
+      name: '5ターン耐久防衛',
+      color: '#48e5ff',
+      shortDesc: '5ターン経過まで味方1機以上が生存すれば防衛勝利（敵全滅でも即勝利）＋特別報奨 +18,000 COAM',
+      bonusCoam: 18000,
+      bonusSup: 0,
+      bonusTrust: 2
+    },
+    no_loss_bonus: {
+      id: 'no_loss_bonus',
+      badge: '無損耗報奨',
+      name: '完全無損耗防衛',
+      color: '#5effa3',
+      shortDesc: '味方大破0機で防衛成功すると特別報奨 +25,000 COAM ＆ 物資+6',
+      bonusCoam: 25000,
+      bonusSup: 6,
+      bonusTrust: 2
+    },
+    blitz_intercept: {
+      id: 'blitz_intercept',
+      badge: '迅速迎撃 (4T)',
+      name: '4ターン迅速迎撃',
+      color: '#f0c24b',
+      shortDesc: '4ターン以内に襲撃部隊を撃滅すると特別報奨 +22,000 COAM ＆ 評価+4',
+      bonusCoam: 22000,
+      bonusSup: 0,
+      bonusTrust: 4
+    }
+  };
+
+  ACGame.getRaidSpecialRule = function (ruleId) {
+    if (!ruleId) return null;
+    return ACGame.RAID_SPECIAL_RULES[ruleId] || null;
+  };
+
+  // ========== SHORT BRIEFING ADVICE (1-LINE FACTION-TONED TACTICAL HINT) ==========
+  ACGame.getBriefingAdvice = function (factionId, ctx = {}) {
+    const pf = factionId || 'arquebus';
+    const speakers = {
+      arquebus: 'アーキバス作戦司令',
+      balam: 'G1ミシガン',
+      rlf: 'ミドル・フラットウェル',
+      pca: '封鎖機構・戦術管制',
+      allmind: 'オールマインド',
+      rad: 'シンダー・カーラ'
+    };
+    const enemies = Array.isArray(ctx.enemies) ? ctx.enemies : [];
+    const tpls = enemies.map((id) => ACGame.UNIT_TEMPLATES && ACGame.UNIT_TEMPLATES[id]).filter(Boolean);
+    const hasIceworm = enemies.includes('iceworm');
+    const hasHealer = tpls.some((t) => t.isHealer);
+    const hasFrontArmor = tpls.some((t) => t.frontArmor);
+    const hasStealth = tpls.some((t) => t.stealth);
+    const hasBoss = tpls.some((t) => t.isBoss || t.isFinalBoss);
+    const rule = ctx.raidRule || null;
+    const hqSup = ctx.hqSupportCount || 0;
+    const terrain = ctx.terrain || 'grid';
+
+    let topic = 'default';
+    if (ctx.isRaid && rule === 'survive_5') topic = 'raid_survive';
+    else if (ctx.isRaid && rule === 'no_loss_bonus') topic = 'raid_noloss';
+    else if (ctx.isRaid && rule === 'blitz_intercept') topic = 'raid_blitz';
+    else if (hasIceworm) topic = 'iceworm';
+    else if (hasHealer) topic = 'healer';
+    else if (hasFrontArmor) topic = 'front_armor';
+    else if (hasStealth) topic = 'stealth';
+    else if (hqSup > 0) topic = 'hq_support';
+    else if (hasBoss) topic = 'boss';
+    else if (terrain === 'city' || terrain === 'underground') topic = 'cover';
+    else if (terrain === 'coral_city' || terrain === 'watchpoint') topic = 'coral';
+    else if (terrain === 'desert' || terrain === 'ice') topic = 'open';
+
+    // Strict AC6 character tones (authentic per-faction voices; zero spoilers)
+    const lines = {
+      arquebus: {
+        raid_survive: '「無理な突撃は不要です。遮蔽と防御待機で5ターン耐え切りなさい」',
+        raid_noloss: '「一機たりとも損耗は許されません。パルスアーマーで手堅く迎撃するのです」',
+        raid_blitz: '「速やかな殲滅が求められます。初手から固有スキルを集中させなさい」',
+        iceworm: '「コーラル防壁にはオーバードレールキャノンが必須です。照射に合わせて畳み掛けなさい」',
+        healer: '「敵に修理支援機が確認されています。放置は愚策、最優先で排除しなさい」',
+        front_armor: '「正面装甲への愚直な射撃は無意味です。側面へ回り込み、弱点を突くのです」',
+        stealth: '「光学迷彩機の反応あり。索敵スキャンで炙り出してから各個撃破しなさい」',
+        hq_support: '「周辺拠点からの敵増援が予測されます。可能なら先に外周拠点を落とすのが賢明です」',
+        boss: '「高脅威目標を確認。ACS負荷を蓄積し、スタッガーで予告攻撃を封じなさい」',
+        cover: '「遮蔽物の多い戦域です。遮蔽を背に構えつつ、ミサイル系スキルで敵を崩しなさい」',
+        coral: '「コーラル噴出孔の踏破は厳禁です。高所を確保して有利に戦いなさい」',
+        open: '「見通しの良い戦場です。長射程機体と高機動ACの連携で先手を取りなさい」',
+        default: '「アーキバスの名に恥じぬよう、敵危険範囲を確認し最小損耗で制圧しなさい」'
+      },
+      balam: {
+        raid_survive: '「ガキども！ 無理に前へ出るな、遮蔽に張り付いて5ターン死守しろ！」',
+        raid_noloss: '「全機無傷で追い返せば特別ボーナスだ！ 前に出る奴は防御を忘れるな！」',
+        raid_blitz: '「4ターン以内のスピード決着だ！ 総突撃号令で一気にブッ潰せ！」',
+        iceworm: '「あのクソデカいミミズは防壁が硬い！ レールキャノンで穴を開けてから撃ち込め！」',
+        healer: '「敵に回復機が混ざってるぞ！ 放っておくと面倒だ、最優先でブッ潰せ！」',
+        front_armor: '「正面の硬い奴に正面から突っ込むバカはいるか！？ 横っ腹かパイルでブチ抜け！」',
+        stealth: '「隠れてやがるコソ泥がいるぞ！ スキャンを焚いて片っ端から引きずり出せ！」',
+        hq_support: '「敵の本拠地だ、周りから増援が湧くぞ！ きつければ先に周りの拠点を潰しておけ！」',
+        boss: '「大物のお出ましだ！ 集中砲火でスタッガーさせてDIRECT HITを叩き込め！」',
+        cover: '「遮蔽だらけの狭い戦場だ！ 位置取りで有利を取って確実に仕留めろ！」',
+        coral: '「赤い噴出孔の上に乗るなよ！ 焼かれたくなきゃ足元をよく見て動け！」',
+        open: '「遮蔽が少ない開けた戦場だ！ 危険範囲を見て一気に間合いを詰めろ！」',
+        default: '「よし野郎ども、出撃だ！ 危険範囲を確認して各個撃破で押し切れ！」'
+      },
+      rlf: {
+        raid_survive: '「焦るな。地の利と防御待機を活かし、救援到着までの5ターンを耐え抜くのだ」',
+        raid_noloss: '「同胞の命を一つも散らしてはならぬ。負傷機は後退させ、手堅く守り抜け」',
+        raid_blitz: '「敵の体勢が整う前に叩く。4ターン以内の速攻で奴らを退けるぞ」',
+        iceworm: '「コーラル防壁は通常火器を阻む。レールキャノンで障壁を砕いた隙を逃すな」',
+        healer: '「敵の修理機を放置すれば長期戦となる。真っ先に狙い撃て」',
+        front_armor: '「正面の厚い装甲は無理に抜くな。側面へ展開し、死角から貫くのだ」',
+        stealth: '「暗闇に潜む敵影がある。索敵スキャンで位置を暴き、確実に仕留めよ」',
+        hq_support: '「周囲の支援拠点が生きている限り敵増援が来る。先に周囲を切り崩すのも一手だ」',
+        boss: '「強敵が待ち受けている。スタッガーを狙い、予告攻撃を中断させるのだ」',
+        cover: '「遮蔽が多い地形は我らの味方だ。壁を盾にして敵の弾幕を凌げ」',
+        coral: '「コーラル噴出孔には近づくな。高台から戦場を制するのだ」',
+        open: '「開けた戦場では孤立が命取りとなる。隊列を崩さず前進せよ」',
+        default: '「コーラルと共にあれ。地形を味方につけ、着実に戦線を押し上げよう」'
+      },
+      pca: {
+        raid_survive: '「規定確認：5ターン間の拠点保持で防衛完了。防御陣形を優先せよ」',
+        raid_noloss: '「損耗ゼロ達成で追加評価を付与。過剰突出を禁じ、迎撃線を維持せよ」',
+        raid_blitz: '「4ターン以内の迅速鎮圧を推奨。高出力兵装を初動より投入せよ」',
+        iceworm: '「高密度コーラル防壁を確認。専用レールキャノンによる障壁破壊が必須」',
+        healer: '「敵修復ユニットを検知。戦力維持阻止のため最優先排除対象に指定」',
+        front_armor: '「正面装甲による70%減衰を確認。側面・背面からの包囲射撃を推奨」',
+        stealth: '「光学迷彩個体を検知。索敵スキャン実行による可視化を優先せよ」',
+        hq_support: '「敵支援拠点群からの増援経路が生存中。外周拠点の先行無力化を推奨」',
+        boss: '「高脅威個体を検知。ACS過負荷を誘発し、予告攻撃を強制中断せよ」',
+        cover: '「遮蔽率の高い戦域。遮蔽無視兵装の活用と射線管理を徹底せよ」',
+        coral: '「コーラル噴出帯を検知。危険区画への進入を回避し高所を確保せよ」',
+        open: '「広域開豁地形。敵射程外からの先制攻撃と射程優位を維持せよ」',
+        default: '「戦術評価完了。敵危険範囲を把握し、規定手順にて目標を排除せよ」'
+      },
+      allmind: {
+        raid_survive: '「5ターン生存による防衛達成が可能です。遮蔽と防御待機を優先してください」',
+        raid_noloss: '「無損耗防衛により追加報奨が発生します。被弾分散と支援スキルの活用を推奨します」',
+        raid_blitz: '「4ターン以内の殲滅で追加評価が得られます。高火力ACによる集中攻撃を推奨します」',
+        iceworm: '「コーラル防壁は通常攻撃を大幅軽減します。レールキャノンとの連携が最適です」',
+        healer: '「敵修理ユニットを確認しました。戦闘効率低下を防ぐため最優先撃破を推奨します」',
+        front_armor: '「対象は正面防御に特化しています。側面回り込みまたはパイルバンカーが有効です」',
+        stealth: '「ステルス機体の潜伏を確認しました。索敵スキャンを先行させてください」',
+        hq_support: '「敵支援拠点が残存しており増援が発生します。先に周辺拠点を制圧すると有利です」',
+        boss: '「高出力目標を確認しました。スタッガー状態への移行とDIRECT HITを狙ってください」',
+        cover: '「遮蔽物の多いマップです。壁無視スキルや高機動機による側面展開が有効です」',
+        coral: '「コーラル噴出孔は毎ターン損傷を招きます。進路選択にご注意ください」',
+        open: '「見通しの良い戦域です。長射程ユニットと危険範囲表示を併用してください」',
+        default: '「戦況データを解析しました。ACS蓄積と各個撃破で効率的に制圧してください」'
+      },
+      rad: {
+        raid_survive: '「無理に突っ込むことはないさ。遮蔽に隠れて5ターン耐え切ればこっちの勝ちだよ」',
+        raid_noloss: '「一機も落とされずに追い払えば臨時ボーナスだね。無茶せず堅実にいきな」',
+        raid_blitz: '「4ターン以内で片付ければ儲けものだよ。最初から派手にぶっ放してやろうか」',
+        iceworm: '「あのでかいミミズにはうちのレールキャノンが一番さ。防壁を割ってから畳み掛けな」',
+        healer: '「おや、敵に修理屋が混じってるね。長引くと厄介だよ、真っ先に潰しておきな」',
+        front_armor: '「正面の硬いのが混じってるね。馬鹿正直に正面から撃たず、横っ腹へ回り込みな」',
+        stealth: '「姿を隠してる連中がいるみたいだね。スキャンを焚いて引きずり出してやろうか」',
+        hq_support: '「敵の本拠地だからね、周りから増援が飛んでくるよ。きついなら先に外周を掃除しな」',
+        boss: '「大物のお出ましだね。スタッガーを取って予告攻撃を潰せば、あとは楽勝さ」',
+        cover: '「遮蔽だらけの狭い場所だね。壁をうまく使って、ミサイルで上から叩いてやりな」',
+        coral: '「赤い噴出孔の上で突っ立ってると焼かれるよ。足元には気をつけな、ビジター」',
+        open: '「ずいぶん見晴らしがいいね。敵の射程をよく見て、撃たれる前に先手を取りな」',
+        default: '「さあ、仕事の時間だよ。敵の危険範囲をよく見て、スマートに片付けてきな」'
+      }
+    };
+
+    const table = lines[pf] || lines.arquebus;
+    return {
+      speaker: speakers[pf] || speakers.arquebus,
+      line: table[topic] || table.default
+    };
   };
 })();

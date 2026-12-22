@@ -19,7 +19,7 @@
   const ACH_KEY = 'ac_vos_ach_v1';
   const STARGAZER_HINT_KEY = 'ac_vos_stargazer_hint_v1';
   const UPDATE_SKIP_KEY = 'ac_vos_skip_update_ver_v1';
-  const APP_VERSION = ACGame.VERSION || '3.9.3';
+  const APP_VERSION = ACGame.VERSION || '3.9.4';
 
   // Single-source modal registries (add new modal IDs here once -> auto-wired everywhere!)
   const BACKDROP_CLOSABLE_MODALS = [
@@ -2334,6 +2334,7 @@
         interceptedPlots: [],
         activeRaid: null,
         diplomacy: this.createInitialDiplomacy(factionId),
+        scrapInventory: [],
         logs: [],
         latestSitrep: isBalam
           ? '【ベイラム司令部】G1ミシガン率いるレッドガン部隊がベリウス南東岸へ展開！時間経過と共に戦況が動きます。'
@@ -2802,6 +2803,10 @@
       if (!this.state.firedEvents) this.state.firedEvents = {};
       if (!this.state.bribedNodes) this.state.bribedNodes = {};
       if (!this.state.nodeFacilities || typeof this.state.nodeFacilities !== 'object') this.state.nodeFacilities = {};
+      if (!Array.isArray(this.state.scrapInventory)) this.state.scrapInventory = [];
+      this.state.scrapInventory.forEach((item) => {
+        if (item && item.rarity === 'mythic' && item.locked === undefined) item.locked = true;
+      });
       if (!this.state.interceptedPlots) this.state.interceptedPlots = [];
       if (!this.state.logs) this.state.logs = [];
       if (!this.state.mercPool) this.state.mercPool = [];
@@ -2810,12 +2815,18 @@
       let refundedSup = 0;
       (this.state.roster || []).forEach((u) => {
         if (!Array.isArray(u.mods)) u.mods = [];
+        if (u.modDetails && typeof u.modDetails !== 'object') u.modDetails = {};
         if (typeof u.kills !== 'number') u.kills = 0;
         if (typeof u.sorties !== 'number') u.sorties = 0;
         const ct = ACGame.getUnitChassisType(u);
         const maxSlots = ACGame.getUnitMaxMods(u);
         const kept = [];
         u.mods.forEach((pid) => {
+          const scrapDef = u.modDetails && u.modDetails[pid];
+          if (scrapDef && scrapDef.chassis === ct && kept.length < maxSlots) {
+            kept.push(pid);
+            return;
+          }
           const pDef = ACGame.ALL_UPGRADE_PARTS.find((x) => x.id === pid);
           if (pDef && pDef.chassis === ct && kept.length < maxSlots) {
             kept.push(pid);
@@ -2825,6 +2836,11 @@
           }
         });
         u.mods = kept;
+        if (u.modDetails) {
+          Object.keys(u.modDetails).forEach((k) => {
+            if (!kept.includes(k)) delete u.modDetails[k];
+          });
+        }
         if (!u.isMerc && u.templateId && ACGame.UNIT_TEMPLATES[u.templateId]) {
           const tpl = ACGame.UNIT_TEMPLATES[u.templateId];
           if (tpl.skill) u.skill = Object.assign({}, tpl.skill);
@@ -3509,6 +3525,8 @@
           currentAp: tpl.ap,
           skill: fallbackSkill,
           mods: [],
+          modDetails: null,
+          disableMods: true,
           kills: 0,
           sorties: 0
         });
@@ -3539,6 +3557,8 @@
       else ACGame.audio.playRandomCombatBgm();
       document.getElementById('combat-mission-name').textContent = this.pendingMission.title;
       this.updateCombatEnvBadge(terrain);
+      const cbRuleBadge = document.getElementById('combat-rule-badge');
+      if (cbRuleBadge) cbRuleBadge.classList.add('hidden');
 
       const bossTpl = enemyIds.map((id) => ACGame.UNIT_TEMPLATES[id]).find((t) => t && t.gimmickHint);
       this.combat.start({
@@ -3716,13 +3736,28 @@
           .join('') +
         `<div class="udetail-bars-wrap">${this.renderUnitStatBarsHtml({ ap: maxAp, atk, def, move, range }, false)}</div>`;
 
-      // Installed Mods
+      // Installed Mods (Strictly disabled in Free Battle / Custom Exercise)
       const modsBox = document.getElementById('udetail-mods');
-      const mods = Array.isArray(u.mods) ? u.mods : [];
-      if (mods.length > 0) {
+      const isCustomInspect = !!u.disableMods || (typeof contextLabel === 'string' && contextLabel.includes('演習')) || (this.pendingMission && this.pendingMission.mode === 'custom' && this.combat && this.combat.running);
+      const mods = !isCustomInspect && Array.isArray(u.mods) ? u.mods : [];
+      if (isCustomInspect && (ct === 'ac' || ct === 'mt')) {
+        modsBox.innerHTML = '<div class="sub-title" style="margin-bottom:2px;">搭載パーツ / 現地改修</div><span class="muted-note">カスタム演習（フリーバトル）ではバランス維持のためパーツ装備は無効（基本スペック固定）です。</span>';
+        modsBox.classList.remove('hidden');
+      } else if (mods.length > 0) {
         const modLines = mods.map((pid) => {
-          const pDef = ACGame.ALL_UPGRADE_PARTS && ACGame.ALL_UPGRADE_PARTS.find((x) => x.id === pid);
-          return pDef ? `・<strong>${pDef.name}</strong>（${pDef.effectText}）` : `・${pid}`;
+          const pDef = ACGame.resolveUnitPartDef ? ACGame.resolveUnitPartDef(u, pid) : (ACGame.ALL_UPGRADE_PARTS && ACGame.ALL_UPGRADE_PARTS.find((x) => x.id === pid));
+          const rKey = (pDef && pDef.rarity) || 'common';
+          const rDef = ACGame.getPartRarityDef ? ACGame.getPartRarityDef(rKey) : { label: 'COMMON' };
+          const rTag = `<span class="rarity-badge rarity-${rKey}">${rDef.label}</span>`;
+          const gradeTag = pDef && pDef.rollGrade ? ` <span class="roll-grade-badge grade-${(pDef.rollPct || 0) >= 88 ? 'top' : (pDef.rollPct || 0) >= 66 ? 'high' : 'std'}">${pDef.rollGrade}</span>` : '';
+          let synTag = '';
+          if (pDef && pDef.synergy) {
+            const synOn = ACGame.isScrapSynergyActive && ACGame.isScrapSynergyActive(u, pDef);
+            synTag = synOn
+              ? `<br><span class="gold" style="margin-left:12px;font-size:11px;">★ 専用同調発動【${pDef.synergy.matchLabel}】：${pDef.synergy.bonusText}</span>`
+              : `<br><span class="muted-note" style="margin-left:12px;font-size:10.5px;">◇ 専用同調（${pDef.synergy.matchLabel}専用・未発動）</span>`;
+          }
+          return pDef ? `・${rTag}${gradeTag} <strong>${pDef.name}</strong>（${pDef.effectText}）${synTag}` : `・${pid}`;
         });
         modsBox.innerHTML = `<div class="sub-title" style="margin-bottom:4px;">搭載パーツ / 現地改修 (${mods.length})</div>${modLines.join('<br>')}`;
         modsBox.classList.remove('hidden');
@@ -4432,12 +4467,20 @@
         .join('');
     }
 
-    // ========== AC ASSEMBLE & MT FIELD MODIFICATION ==========
+    // ========== AC ASSEMBLE & MT FIELD MODIFICATION (5-TIER RARITY + SCRAP INVENTORY) ==========
+    renderRarityBadgeHtml(rarityKey) {
+      const rKey = rarityKey || 'common';
+      const rDef = ACGame.getPartRarityDef ? ACGame.getPartRarityDef(rKey) : { label: 'COMMON' };
+      return `<span class="rarity-badge rarity-${rKey}">${rDef.label}</span>`;
+    }
+
     openAssembleModal(rosterUid) {
+      if (this.pendingMission && this.pendingMission.mode === 'custom' && this.combat && this.combat.running) return;
       const u = this.state && this.state.roster.find((x) => x.rosterUid === rosterUid);
-      if (!u || u.destroyed || u.isMerc || ACGame.getUnitMaxMods(u) <= 0) return;
+      if (!u || u.destroyed || u.isMerc || u.disableMods || ACGame.getUnitMaxMods(u) <= 0) return;
       this.setGameSpeed(0);
       this.assembleUnitUid = rosterUid;
+      this.lastRerollPart = null;
       this.renderAssembleModal();
       document.getElementById('modal-assemble').classList.remove('hidden');
       ACGame.audio.click();
@@ -4448,11 +4491,14 @@
       const u = this.state.roster.find((x) => x.rosterUid === this.assembleUnitUid);
       if (!u) return;
       if (!Array.isArray(u.mods)) u.mods = [];
+      if (!Array.isArray(this.state.scrapInventory)) this.state.scrapInventory = [];
       const ct = ACGame.getUnitChassisType(u);
       const maxSlots = ACGame.getUnitMaxMods(u);
       const availParts = ACGame.getPartsForUnit(u);
       const isAc = ct === 'ac';
       const eff = ACGame.getUnitEffectiveStats(u);
+      const shopStage = ACGame.getShopUnlockStage ? ACGame.getShopUnlockStage(this.state) : 2;
+      const stageLabel = shopStage >= 2 ? 'COMMON / UNCOMMON / RARE 工廠解禁済' : shopStage === 1 ? 'COMMON / UNCOMMON 解禁済（RAREは中央氷原進出等で解禁）' : 'COMMON 解禁済（戦況進展でUNCOMMON / RARE解禁）';
 
       document.getElementById('assemble-modal-title').textContent = isAc
         ? `GARAGE // ACパーツ換装 — ${u.name}`
@@ -4460,8 +4506,8 @@
       const subEl = document.getElementById('assemble-parts-subtitle');
       if (subEl) {
         subEl.textContent = isAc
-          ? '換装可能ACパーツ一覧（AC規格機体専用・最大2枠まで装備可能）'
-          : 'MT・量産兵器 現地改修キット一覧（最大1枠まで／AC専用パーツは規格外のため搭載不可）';
+          ? `工廠パーツ一覧（${stageLabel} ※EPIC/LEGEND/MYTHICは回収・再合成限定）`
+          : `MT現地改修キット（${stageLabel} ※EPIC/LEGEND/MYTHICは回収・再合成限定）`;
       }
       ACGame.sprites.renderUnitIcon(document.getElementById('assemble-unit-canvas'), u.sprite, u.factionPal);
       document.getElementById('assemble-unit-name').textContent = `${u.name}（${u.role} / ${isAc ? 'AC規格' : 'MT・量産規格'}）`;
@@ -4473,10 +4519,12 @@
       for (let i = 0; i < maxSlots; i++) {
         const pid = u.mods[i];
         if (pid) {
-          const pDef = ACGame.ALL_UPGRADE_PARTS.find((p) => p.id === pid);
+          const pDef = ACGame.resolveUnitPartDef ? ACGame.resolveUnitPartDef(u, pid) : ACGame.ALL_UPGRADE_PARTS.find((p) => p.id === pid);
+          const rKey = (pDef && pDef.rarity) || 'common';
+          const synOn = pDef && pDef.synergy && ACGame.isScrapSynergyActive && ACGame.isScrapSynergyActive(u, pDef);
           const chip = document.createElement('span');
-          chip.className = 'mod-chip';
-          chip.innerHTML = `<span>SLOT ${i + 1}: ${pDef ? pDef.name : pid}</span><button class="ac-btn mini danger" style="padding:1px 5px;font-size:10px;">外す</button>`;
+          chip.className = `mod-chip rarity-chip-${rKey}`;
+          chip.innerHTML = `${this.renderRarityBadgeHtml(rKey)}<span>SLOT ${i + 1}: ${pDef ? pDef.name : pid}${synOn ? ' ★同調' : ''}</span><button class="ac-btn mini danger" style="padding:1px 5px;font-size:10px;">外す</button>`;
           chip.querySelector('button').addEventListener('click', () => this.removePart(u.rosterUid, pid));
           instRow.appendChild(chip);
         } else {
@@ -4487,40 +4535,164 @@
         }
       }
 
+      // Battlefield Scrap Recovery Inventory (6-Tier Rarity + MH4G Variance + 5->1 Reroll + MYTHIC Protection!)
+      const scrapSec = document.getElementById('assemble-scrap-section');
+      const scrapListEl = document.getElementById('assemble-scrap-list');
+      const scrapSubEl = document.getElementById('assemble-scrap-subtitle');
+      const bulkSellBtn = document.getElementById('btn-sell-common-scrap');
+      const rerollBtn = document.getElementById('btn-reroll-scrap');
+      const rerollResEl = document.getElementById('assemble-reroll-result');
+      if (scrapSec && scrapListEl) {
+        const compatScrap = this.state.scrapInventory
+          .filter((item) => item && item.chassis === ct)
+          .slice()
+          .sort((a, b) => {
+            const oa = (ACGame.getPartRarityDef(a.rarity) || {}).order || 0;
+            const ob = (ACGame.getPartRarityDef(b.rarity) || {}).order || 0;
+            if (ob !== oa) return ob - oa;
+            const sa = ACGame.isScrapSynergyActive && ACGame.isScrapSynergyActive(u, a) ? 1 : 0;
+            const sb = ACGame.isScrapSynergyActive && ACGame.isScrapSynergyActive(u, b) ? 1 : 0;
+            if (sb !== sa) return sb - sa;
+            return (b.rollPct || 0) - (a.rollPct || 0);
+          });
+        // Strictly exclude MYTHIC & locked items from accidental bulk salvage or 5->1 reroll!
+        const commonUnlocked = compatScrap.filter((x) => x.rarity === 'common' && !x.locked);
+        const rerollPool = compatScrap
+          .filter((x) => !x.locked && x.rarity !== 'mythic')
+          .slice()
+          .sort((a, b) => {
+            const oa = (ACGame.getPartRarityDef(a.rarity) || {}).order || 0;
+            const ob = (ACGame.getPartRarityDef(b.rarity) || {}).order || 0;
+            if (oa !== ob) return oa - ob;
+            return (a.rollPct || 0) - (b.rollPct || 0);
+          });
+        if (rerollBtn) {
+          if (compatScrap.length > 0) {
+            rerollBtn.classList.remove('hidden');
+            rerollBtn.disabled = rerollPool.length < 5;
+            rerollBtn.textContent = rerollPool.length >= 5
+              ? `🔄 5→1 再合成リロール (素材可:${rerollPool.length})`
+              : `🔄 5→1 再合成 (あと${5 - rerollPool.length}点)`;
+            rerollBtn.title = '保護対象・MYTHICを除く下位5点の回収パーツを消費して、上位レアリティ抽選の1点を再合成します（LEGEND＋同調でMYTHIC昇格！）';
+            rerollBtn.onclick = () => this.rerollScrapParts(ct);
+          } else {
+            rerollBtn.classList.add('hidden');
+          }
+        }
+        if (bulkSellBtn) {
+          if (commonUnlocked.length >= 2) {
+            const totalGain = commonUnlocked.length * ((ACGame.getPartRarityDef('common') || {}).sellCoam || 4000);
+            bulkSellBtn.classList.remove('hidden');
+            bulkSellBtn.textContent = `COMMON一括解体 (${commonUnlocked.length}点 / +${totalGain.toLocaleString()})`;
+            bulkSellBtn.onclick = () => this.sellCommonScraps(ct);
+          } else {
+            bulkSellBtn.classList.add('hidden');
+          }
+        }
+        if (rerollResEl) {
+          const lr = this.lastRerollPart;
+          if (lr && lr.chassis === ct) {
+            const gCls = (lr.rollPct || 0) >= 88 ? 'top' : (lr.rollPct || 0) >= 66 ? 'high' : 'std';
+            const gTag = lr.rollGrade ? `<span class="roll-grade-badge grade-${gCls}">${lr.rollGrade}</span>` : '';
+            const synTxt = lr.synergy ? ` <span class="gold">★${lr.synergy.matchLabel}同調</span>` : '';
+            rerollResEl.className = `reroll-result-banner rarity-card-${lr.rarity}`;
+            rerollResEl.innerHTML = `<strong>🔄 5→1 再合成完了：</strong>${this.renderRarityBadgeHtml(lr.rarity)}${gTag} <strong>${lr.name}</strong>${synTxt}（${lr.effectText}）`;
+          } else {
+            rerollResEl.className = 'reroll-result-banner hidden';
+            rerollResEl.innerHTML = '';
+          }
+        }
+        if (compatScrap.length > 0) {
+          scrapSec.classList.remove('hidden');
+          if (scrapSubEl) {
+            scrapSubEl.textContent = `戦場回収スクラップ倉庫（${compatScrap.length}点・個体値ランダム / 着脱無料 ※MYTHICは既定保護）`;
+          }
+          scrapListEl.innerHTML = '';
+          const full = u.mods.length >= maxSlots;
+          compatScrap.forEach((item) => {
+            const rDef = ACGame.getPartRarityDef(item.rarity);
+            const sellVal = rDef ? rDef.sellCoam : 10000;
+            const isLocked = !!item.locked;
+            const gradeCls = (item.rollPct || 0) >= 88 ? 'top' : (item.rollPct || 0) >= 66 ? 'high' : 'std';
+            const gradeHtml = item.rollGrade ? `<span class="roll-grade-badge grade-${gradeCls}">${item.rollGrade}</span>` : '';
+            let synHtml = '';
+            if (item.synergy) {
+              const synOn = ACGame.isScrapSynergyActive && ACGame.isScrapSynergyActive(u, item);
+              synHtml = synOn
+                ? `<div class="synergy-line active">★ 専用同調発動【${item.synergy.matchLabel}】：${item.synergy.bonusText}</div>`
+                : `<div class="synergy-line inactive">◇ 専用同調（${item.synergy.matchLabel}専用）：${item.synergy.bonusText}</div>`;
+            }
+            const card = document.createElement('div');
+            card.className = `part-card scrap-card rarity-card-${item.rarity}`;
+            card.innerHTML = `
+              <div>
+                <div class="part-head">
+                  <span class="part-name">${this.renderRarityBadgeHtml(item.rarity)}${gradeHtml} ${item.name}</span>
+                  <span class="part-maker">${item.maker}</span>
+                </div>
+                <div class="part-effect">${item.effectText}</div>
+                ${synHtml}
+                <div class="part-desc">回収元: ${item.obtainedFrom || '戦場残骸'}${item.slotLabel ? ` [${item.slotLabel}]` : ''}${isLocked ? ' <span class="gold">🔒保護中</span>' : ''}</div>
+              </div>
+              <div class="part-foot">
+                <button class="ac-btn mini ${isLocked ? 'gold-outline' : ''}" data-act="toggle-lock" title="${isLocked ? '保護を解除します（解体・5→1再合成の対象になります）' : '保護ロックします（誤解体・5→1再合成から除外）'}">${isLocked ? '🔒 保護解除' : '🔓 保護'}</button>
+                <div style="display:flex;gap:5px;">
+                  <button class="ac-btn mini danger" data-act="sell-scrap" ${isLocked ? 'disabled' : ''} title="${isLocked ? '保護中のため解体できません（先に保護解除してください）' : 'この回収パーツを解体売却してCOAMに換金します'}">${isLocked ? '保護中' : `解体 (+${sellVal.toLocaleString()})`}</button>
+                  <button class="ac-btn mini gold-outline" data-act="equip-scrap" ${full ? 'disabled' : ''}>${full ? `枠満杯(${maxSlots}/${maxSlots})` : '装備する'}</button>
+                </div>
+              </div>
+            `;
+            card.querySelector('[data-act="toggle-lock"]').addEventListener('click', () => this.toggleScrapLock(item.uid));
+            card.querySelector('[data-act="equip-scrap"]').addEventListener('click', () => this.installScrapPart(u.rosterUid, item.uid));
+            card.querySelector('[data-act="sell-scrap"]').addEventListener('click', () => this.sellScrapPart(item.uid));
+            scrapListEl.appendChild(card);
+          });
+        } else {
+          scrapSec.classList.add('hidden');
+        }
+      }
+
       const listEl = document.getElementById('assemble-parts-list');
       listEl.innerHTML = '';
       availParts.forEach((p) => {
         const installed = u.mods.includes(p.id);
         const full = u.mods.length >= maxSlots;
+        const reqStage = p.unlockStage || 0;
+        const locked = !installed && reqStage > shopStage;
         const canAfford = this.state.coam >= p.costCoam && this.state.supplies >= p.costSup;
+        const rKey = p.rarity || 'common';
+        const lockHint = locked && ACGame.getShopUnlockHint ? ACGame.getShopUnlockHint(reqStage) : '';
         const card = document.createElement('div');
-        card.className = `part-card ${installed ? 'installed' : ''}`;
+        card.className = `part-card rarity-card-${rKey} ${installed ? 'installed' : ''} ${locked ? 'locked' : ''}`;
         card.innerHTML = `
           <div>
             <div class="part-head">
-              <span class="part-name">${p.name}</span>
+              <span class="part-name">${this.renderRarityBadgeHtml(rKey)} ${p.name}</span>
               <span class="part-maker">${p.maker}</span>
             </div>
             <div class="part-effect">${p.effectText}</div>
+            ${locked ? `<div class="part-desc coral">🔒 ${lockHint}</div>` : ''}
           </div>
           <div class="part-foot">
             <span>${p.costCoam.toLocaleString()} COAM / 物資${p.costSup}</span>
             ${
               installed
                 ? `<button class="ac-btn mini danger">換装解除 (+${Math.round(p.costCoam * 0.5).toLocaleString()})</button>`
-                : `<button class="ac-btn mini ${isAc ? 'gold-outline' : 'cyan-outline'}" ${full || !canAfford ? 'disabled' : ''}>${full ? `枠満杯(${maxSlots}/${maxSlots})` : '装備する'}</button>`
+                : locked
+                  ? `<button class="ac-btn mini" disabled>未解禁</button>`
+                  : `<button class="ac-btn mini ${isAc ? 'gold-outline' : 'cyan-outline'}" ${full || !canAfford ? 'disabled' : ''}>${full ? `枠満杯(${maxSlots}/${maxSlots})` : '装備する'}</button>`
             }
           </div>
         `;
         card.querySelector('button').addEventListener('click', () => {
           if (installed) this.removePart(u.rosterUid, p.id);
-          else this.installPart(u.rosterUid, p.id);
+          else if (!locked) this.installPart(u.rosterUid, p.id);
         });
         listEl.appendChild(card);
       });
 
       document.getElementById('assemble-funds-note').textContent =
-        `保有資金: ${this.state.coam.toLocaleString()} COAM / 保有物資: ${this.state.supplies}（解除時は資金50%返還）`;
+        `保有資金: ${this.state.coam.toLocaleString()} COAM / 保有物資: ${this.state.supplies}（工廠パーツ解除時は50%返還 / 回収品は倉庫へ返却）`;
     }
 
     installPart(rosterUid, partId) {
@@ -4528,7 +4700,12 @@
       const ct = ACGame.getUnitChassisType(u);
       const maxSlots = ACGame.getUnitMaxMods(u);
       const p = ACGame.ALL_UPGRADE_PARTS.find((x) => x.id === partId && x.chassis === ct);
-      if (!u || !p || u.destroyed || u.isMerc || maxSlots <= 0) return;
+      if (!u || !p || u.destroyed || u.isMerc || u.disableMods || maxSlots <= 0) return;
+      const shopStage = ACGame.getShopUnlockStage ? ACGame.getShopUnlockStage(this.state) : 2;
+      if ((p.unlockStage || 0) > shopStage) {
+        ACGame.audio.alert();
+        return;
+      }
       if (!Array.isArray(u.mods)) u.mods = [];
       if (u.mods.length >= maxSlots || u.mods.includes(partId)) {
         ACGame.audio.alert();
@@ -4549,13 +4726,171 @@
       this.saveCampaign();
     }
 
+    installScrapPart(rosterUid, scrapUid) {
+      const u = this.state && this.state.roster.find((x) => x.rosterUid === rosterUid);
+      if (!u || u.destroyed || u.isMerc || u.disableMods) return;
+      if (!Array.isArray(this.state.scrapInventory)) this.state.scrapInventory = [];
+      const idx = this.state.scrapInventory.findIndex((x) => x && x.uid === scrapUid);
+      if (idx < 0) return;
+      const item = this.state.scrapInventory[idx];
+      const ct = ACGame.getUnitChassisType(u);
+      const maxSlots = ACGame.getUnitMaxMods(u);
+      if (item.chassis !== ct) {
+        ACGame.audio.alert();
+        return;
+      }
+      if (!Array.isArray(u.mods)) u.mods = [];
+      if (u.mods.length >= maxSlots) {
+        ACGame.audio.alert();
+        return;
+      }
+      this.state.scrapInventory.splice(idx, 1);
+      if (!u.modDetails || typeof u.modDetails !== 'object') u.modDetails = {};
+      u.modDetails[item.uid] = Object.assign({}, item);
+      u.mods.push(item.uid);
+      ACGame.audio.confirm();
+      this.unlockAchievement('ace_mechanic');
+      const rDef = ACGame.getPartRarityDef(item.rarity);
+      this.addSitrep(`【回収パーツ換装】${u.name}に[${rDef.label}]「${item.name}」を搭載！→ 結果：${item.effectText}。`, 'gold');
+      this.renderAssembleModal();
+      this.renderStrategyUI();
+      this.saveCampaign();
+    }
+
+    toggleScrapLock(scrapUid) {
+      if (!this.state || !Array.isArray(this.state.scrapInventory)) return;
+      const item = this.state.scrapInventory.find((x) => x && x.uid === scrapUid);
+      if (!item) return;
+      item.locked = !item.locked;
+      ACGame.audio.click();
+      this.renderAssembleModal();
+      this.saveCampaign();
+    }
+
+    sellScrapPart(scrapUid) {
+      if (!this.state || !Array.isArray(this.state.scrapInventory)) return;
+      const idx = this.state.scrapInventory.findIndex((x) => x && x.uid === scrapUid);
+      if (idx < 0) return;
+      if (this.state.scrapInventory[idx].locked) {
+        ACGame.audio.alert();
+        return;
+      }
+      const item = this.state.scrapInventory.splice(idx, 1)[0];
+      const rDef = ACGame.getPartRarityDef(item.rarity);
+      const gain = rDef ? rDef.sellCoam : 10000;
+      this.state.coam += gain;
+      ACGame.audio.click();
+      this.addSitrep(`【回収パーツ解体】[${rDef.label}]「${item.name}」を解体売却し +${gain.toLocaleString()} COAMを獲得。`, 'cyan');
+      this.renderAssembleModal();
+      this.renderStrategyUI();
+      this.saveCampaign();
+    }
+
+    sellCommonScraps(chassis) {
+      if (!this.state || !Array.isArray(this.state.scrapInventory)) return;
+      const keep = [];
+      let soldCount = 0;
+      const unitPrice = (ACGame.getPartRarityDef('common') || {}).sellCoam || 4000;
+      this.state.scrapInventory.forEach((item) => {
+        // Strictly exclude locked items and MYTHIC items from bulk salvage!
+        if (item && item.chassis === chassis && item.rarity === 'common' && !item.locked && item.rarity !== 'mythic') {
+          soldCount++;
+        } else {
+          keep.push(item);
+        }
+      });
+      if (soldCount === 0) return;
+      const totalGain = soldCount * unitPrice;
+      this.state.scrapInventory = keep;
+      this.state.coam += totalGain;
+      ACGame.audio.confirm();
+      this.addSitrep(`【回収パーツ一括解体】COMMON規格回収品 ${soldCount}点を一括売却し +${totalGain.toLocaleString()} COAMを獲得。`, 'cyan');
+      this.renderAssembleModal();
+      this.renderStrategyUI();
+      this.saveCampaign();
+    }
+
+    rerollScrapParts(chassis) {
+      if (!this.state || !Array.isArray(this.state.scrapInventory)) return;
+      // Pick 5 lowest-tier unlocked non-MYTHIC scrap parts of this chassis (MYTHIC & locked are strictly protected!)
+      const candidates = this.state.scrapInventory
+        .filter((x) => x && x.chassis === chassis && !x.locked && x.rarity !== 'mythic')
+        .slice()
+        .sort((a, b) => {
+          const oa = (ACGame.getPartRarityDef(a.rarity) || {}).order || 0;
+          const ob = (ACGame.getPartRarityDef(b.rarity) || {}).order || 0;
+          if (oa !== ob) return oa - ob;
+          return (a.rollPct || 0) - (b.rollPct || 0);
+        });
+      if (candidates.length < 5) {
+        ACGame.audio.alert();
+        return;
+      }
+      const consumed = candidates.slice(0, 5);
+      const consumedUids = new Set(consumed.map((x) => x.uid));
+      const avgOrder = consumed.reduce((s, x) => s + ((ACGame.getPartRarityDef(x.rarity) || {}).order || 1), 0) / 5;
+      const maxOrder = consumed.reduce((m, x) => Math.max(m, (ACGame.getPartRarityDef(x.rarity) || {}).order || 1), 1);
+
+      // Remove consumed 5 parts
+      this.state.scrapInventory = this.state.scrapInventory.filter((x) => !x || !consumedUids.has(x.uid));
+
+      // Tier promotion roll (5->1 Salvage Re-Roll can produce EPIC / LEGEND, and LEGEND+Synergy promotes to MYTHIC!)
+      const r = Math.random();
+      let outTier = 'uncommon';
+      if (maxOrder >= 5 || avgOrder >= 4.0) {
+        // High-tier EPIC/LEGEND fodder -> strong chance for LEGEND (and MYTHIC promotion!)
+        outTier = r < 0.45 ? 'legend' : 'epic';
+      } else if (maxOrder >= 4 || avgOrder >= 3.0) {
+        // RARE/EPIC fodder -> EPIC / LEGEND chance
+        outTier = r < 0.16 ? 'legend' : r < 0.72 ? 'epic' : 'rare';
+      } else if (avgOrder >= 2.0) {
+        // UNCOMMON/RARE fodder -> RARE / EPIC chance
+        outTier = r < 0.30 ? 'epic' : r < 0.85 ? 'rare' : 'uncommon';
+      } else {
+        // COMMON fodder -> guaranteed upgrade to UNCOMMON / RARE / small EPIC chance
+        outTier = r < 0.10 ? 'epic' : r < 0.48 ? 'rare' : 'uncommon';
+      }
+
+      const activeRoster = this.state.roster.filter((u) => !u.destroyed && !u.isMerc);
+      const forged = ACGame.rollScrapPart(outTier, chassis, '5→1 スクラップ再合成', this.state.day || 0, {
+        slotLabel: '5→1再合成',
+        rosterIds: activeRoster.map((u) => u.templateId || u.id).filter(Boolean),
+        rosterSprites: activeRoster.map((u) => u.sprite).filter(Boolean)
+      });
+      this.state.scrapInventory.unshift(forged);
+      this.lastRerollPart = forged;
+      if (forged.rarity === 'mythic' || forged.rarity === 'legend') ACGame.audio.victory();
+      else ACGame.audio.confirm();
+      const rDef = ACGame.getPartRarityDef(forged.rarity);
+      this.addSitrep(
+        `【5→1 スクラップ再合成】回収品5点から[${rDef.label}]「${forged.name}」（${forged.effectText}${forged.synergy ? ` / ★${forged.synergy.matchLabel}同調` : ''}）を再合成！`,
+        forged.rarity === 'mythic' || forged.rarity === 'legend' || forged.rarity === 'epic' ? 'gold' : 'cyan'
+      );
+      this.renderAssembleModal();
+      this.renderStrategyUI();
+      this.saveCampaign();
+    }
+
     removePart(rosterUid, partId) {
       const u = this.state && this.state.roster.find((x) => x.rosterUid === rosterUid);
-      const p = ACGame.ALL_UPGRADE_PARTS.find((x) => x.id === partId);
       if (!u || !Array.isArray(u.mods)) return;
       const idx = u.mods.indexOf(partId);
       if (idx < 0) return;
       u.mods.splice(idx, 1);
+      // Scrap-recovered EPIC/LEGEND parts return cleanly to scrapInventory instead of being lost!
+      if (u.modDetails && u.modDetails[partId]) {
+        const item = u.modDetails[partId];
+        delete u.modDetails[partId];
+        if (!Array.isArray(this.state.scrapInventory)) this.state.scrapInventory = [];
+        this.state.scrapInventory.unshift(item);
+        ACGame.audio.click();
+        this.addSitrep(`【工廠換装】${u.name}から回収パーツ「${item.name}」を外し、回収倉庫へ返却した。`, 'cyan');
+        this.renderAssembleModal();
+        this.renderStrategyUI();
+        this.saveCampaign();
+        return;
+      }
+      const p = ACGame.ALL_UPGRADE_PARTS.find((x) => x.id === partId);
       const refund = p ? Math.round(p.costCoam * 0.5) : 0;
       this.state.coam += refund;
       ACGame.audio.click();
@@ -4835,11 +5170,15 @@
       const baseCoamSum = owned.reduce((sum, n) => {
         const hasRelay = s.nodeFacilities && s.nodeFacilities[n.id] === 'relay';
         if (hasRelay) relayCount++;
-        return sum + Math.round(n.incomeCoam * (hasRelay ? 1.25 : 1.0));
+        const lm = ACGame.getNodeLandmark ? ACGame.getNodeLandmark(n.id) : null;
+        const lmMult = (lm && lm.effects && lm.effects.coamMult) || 1.0;
+        return sum + Math.round(n.incomeCoam * (hasRelay ? 1.25 : 1.0) * lmMult);
       }, 0);
       const baseSupSum = owned.reduce((sum, n) => {
         const hasRelay = s.nodeFacilities && s.nodeFacilities[n.id] === 'relay';
-        return sum + n.incomeSup + (hasRelay ? 3 : 0);
+        const lm = ACGame.getNodeLandmark ? ACGame.getNodeLandmark(n.id) : null;
+        const lmSup = (lm && lm.effects && lm.effects.supAdd) || 0;
+        return sum + n.incomeSup + (hasRelay ? 3 : 0) + lmSup;
       }, 0);
       const incCoam = Math.round(baseCoamSum * this.getIncomeMultiplier());
       const incSup = Math.round(baseSupSum * this.getSupplyOutputMultiplier());
@@ -5063,13 +5402,21 @@
         enemyMerc = this.generateEnemyHiredMerc(attackerKey, []);
       }
 
+      // 65% chance to assign a Special Defense Battle Rule to make raid defenses tactically varied!
+      let specialRule = null;
+      if (Math.random() < 0.65 && ACGame.RAID_SPECIAL_RULES) {
+        const rKeys = Object.keys(ACGame.RAID_SPECIAL_RULES);
+        specialRule = rKeys[Math.floor(Math.random() * rKeys.length)];
+      }
+
       return {
         nodeId: target.id,
         nodeName: target.name,
         attackerKey,
         attackerName: ACGame.FACTION_INFO[attackerKey].name,
         enemies,
-        enemyMerc
+        enemyMerc,
+        specialRule
       };
     }
 
@@ -5084,6 +5431,7 @@
         attackerName: payload.attackerName,
         enemies: payload.enemies.slice(),
         enemyMerc: payload.enemyMerc || null,
+        specialRule: payload.specialRule || null,
         daysLeft: 6
       };
       s.missionsSinceRaid = 0;
@@ -5114,10 +5462,12 @@
       document.getElementById('event-date-tag').textContent = `迎撃期限：残り ${raid.daysLeft} 日`;
       document.getElementById('event-title').textContent = `緊急警報：「${node.name}」が敵の強襲を受けています！`;
       document.getElementById('event-speaker').textContent = `襲撃勢力：${raid.attackerName} // 防衛司令部`;
+      const ruleDef = raid.specialRule && ACGame.getRaidSpecialRule ? ACGame.getRaidSpecialRule(raid.specialRule) : null;
+      const ruleText = ruleDef ? `\n【防衛特別規則：${ruleDef.name}】${ruleDef.shortDesc}` : '';
       document.getElementById('event-body').textContent =
         `${raid.attackerName}の奇襲部隊が支配拠点「${node.name}」へ強襲を仕掛けてきました！\n` +
         `【接近中の敵戦力】${enemyNames}\n` +
-        `【現地の駐留守備隊】${garr.length > 0 ? `${garr.length}機（守備戦力 ${garrPower}${defSpecCnt > 0 ? ` / 内 防衛特化${defSpecCnt}機` : ''} / 拠点防衛ボーナス+25%）` : '配備なし（守備隊不在！）'}\n\n` +
+        `【現地の駐留守備隊】${garr.length > 0 ? `${garr.length}機（守備戦力 ${garrPower}${defSpecCnt > 0 ? ` / 内 防衛特化${defSpecCnt}機` : ''} / 拠点防衛ボーナス+25%）` : '配備なし（守備隊不在！）'}${ruleText}\n\n` +
         `${raid.daysLeft}日以内に迎撃しない場合、拠点が奪還されてしまいます。今すぐ対処を選んでください。`;
 
       const pCanvas = document.getElementById('event-portrait');
@@ -5349,10 +5699,13 @@
       }
 
       const hasTurret = !!(s.nodeFacilities && s.nodeFacilities[raid.nodeId] === 'turret');
+      const lmDef = ACGame.getNodeLandmark ? ACGame.getNodeLandmark(raid.nodeId) : null;
+      const lmGarrMult = (lmDef && lmDef.effects && lmDef.effects.garrisonMult) || 1.0;
       const garrPower = Math.round(
         garr.reduce((sum, u) => sum + this.getUnitGarrisonPower(u) * (0.5 + 0.5 * (u.currentAp / u.ap)), 0) *
           this.getGarrisonDefenseMultiplier() *
-          (hasTurret ? 1.22 : 1.0)
+          (hasTurret ? 1.22 : 1.0) *
+          lmGarrMult
       );
       const enemyPower =
         raid.enemies.reduce((sum, eid) => sum + ((ACGame.UNIT_TEMPLATES[eid] || {}).power || 30), 0) +
@@ -5404,7 +5757,19 @@
     }
 
     getBattleFacilityBuffs(nodeId, mode) {
-      const buffs = { dockPa: 0, dockExpenseDiscount: 0, radarReveal: false, radarAtkBonus: 0, turretBarrage: false, notes: [] };
+      const buffs = {
+        dockPa: 0,
+        dockExpenseDiscount: 0,
+        radarReveal: false,
+        radarAtkBonus: 0,
+        turretBarrage: false,
+        landmarkPa: 0,
+        landmarkDef: 0,
+        landmarkAtkBonus: 0,
+        landmarkExpenseDiscount: 0,
+        notes: [],
+        landmarkNotes: []
+      };
       if (!this.state || !nodeId || mode === 'custom') return buffs;
       const pf = this.state.playerFaction || 'arquebus';
       const targetNode = (this.state.nodes || []).find((n) => n.id === nodeId);
@@ -5412,8 +5777,9 @@
 
       const facMap = this.state.nodeFacilities || {};
       const neighborIds = Array.isArray(targetNode.neighbors) ? targetNode.neighbors : [];
-      const adjOwned = (this.state.nodes || []).filter(
-        (n) => n.owner === pf && (neighborIds.includes(n.id) || (Array.isArray(n.neighbors) && n.neighbors.includes(targetNode.id)))
+      const ownedNodes = (this.state.nodes || []).filter((n) => n.owner === pf);
+      const adjOwned = ownedNodes.filter(
+        (n) => neighborIds.includes(n.id) || (Array.isArray(n.neighbors) && n.neighbors.includes(targetNode.id))
       );
 
       const selfFac = targetNode.owner === pf ? facMap[targetNode.id] : null;
@@ -5434,6 +5800,58 @@
       if (hasTurret) {
         buffs.turretBarrage = true;
         buffs.notes.push('🛡 自動防空砲台稼働：開幕時に敵全体へ先制対空砲撃(AP-10%/ACS+25)');
+      }
+
+      // Strategic Landmark Innate Buffs (Separate from buildable facilities!)
+      if (ACGame.getNodeLandmark) {
+        const selfLm = targetNode.owner === pf ? ACGame.getNodeLandmark(targetNode.id) : null;
+        if (mode === 'raid' && selfLm && selfLm.effects) {
+          if (selfLm.effects.raidPa) buffs.landmarkPa += selfLm.effects.raidPa;
+          if (selfLm.effects.raidDef) buffs.landmarkDef += selfLm.effects.raidDef;
+          if (selfLm.effects.raidPa || selfLm.effects.raidDef) {
+            buffs.landmarkNotes.push(`${selfLm.icon} ${selfLm.name}（現地防衛）：味方開幕PA+${selfLm.effects.raidPa || 0} / 防御+${selfLm.effects.raidDef || 0}`);
+          }
+        }
+        const adjAndSelf = targetNode.owner === pf ? [targetNode].concat(adjOwned) : adjOwned;
+        const seenAdj = new Set();
+        adjAndSelf.forEach((n) => {
+          if (seenAdj.has(n.id)) return;
+          seenAdj.add(n.id);
+          const lm = ACGame.getNodeLandmark(n.id);
+          if (!lm || !lm.effects) return;
+          const parts = [];
+          if (lm.effects.adjPa) {
+            buffs.landmarkPa += lm.effects.adjPa;
+            parts.push(`開幕PA+${lm.effects.adjPa}`);
+          }
+          if (lm.effects.adjAtkBonus) {
+            buffs.landmarkAtkBonus += lm.effects.adjAtkBonus;
+            parts.push(`味方火力+${Math.round(lm.effects.adjAtkBonus * 100)}%`);
+          }
+          if (lm.effects.expenseDiscount) {
+            buffs.landmarkExpenseDiscount = Math.min(0.30, buffs.landmarkExpenseDiscount + lm.effects.expenseDiscount);
+            parts.push(`補給費-${Math.round(lm.effects.expenseDiscount * 100)}%`);
+          }
+          if (parts.length > 0) {
+            buffs.landmarkNotes.push(`${lm.icon} ${lm.name}（${n.name}）：${parts.join(' / ')}`);
+          }
+        });
+        ownedNodes.forEach((n) => {
+          const lm = ACGame.getNodeLandmark(n.id);
+          if (!lm || !lm.effects) return;
+          const gParts = [];
+          if (lm.effects.globalAtkBonus) {
+            buffs.landmarkAtkBonus += lm.effects.globalAtkBonus;
+            gParts.push(`全戦線火力+${Math.round(lm.effects.globalAtkBonus * 100)}%`);
+          }
+          if (lm.effects.globalPa) {
+            buffs.landmarkPa += lm.effects.globalPa;
+            gParts.push(`全戦線開幕PA+${lm.effects.globalPa}`);
+          }
+          if (gParts.length > 0) {
+            buffs.landmarkNotes.push(`${lm.icon} ${lm.name}（${n.name}）：${gParts.join(' / ')}`);
+          }
+        });
       }
       return buffs;
     }
@@ -5644,7 +6062,16 @@
     }
 
     getProductionDiscount() {
-      return Math.min(0.35, (this.state.staff.buyer || 0) * 0.02 + (this.state.staff.arq_schneider_eng || 0) * 0.04 + (this.state.staff.rlf_elcano_smith || 0) * 0.06 + (this.state.staff.rad_scrap_crew || 0) * 0.05);
+      const pf = (this.state && this.state.playerFaction) || 'arquebus';
+      let lmDisc = 0;
+      if (this.state && Array.isArray(this.state.nodes) && ACGame.getNodeLandmark) {
+        this.state.nodes.forEach((n) => {
+          if (n.owner !== pf) return;
+          const lm = ACGame.getNodeLandmark(n.id);
+          if (lm && lm.effects && lm.effects.prodDiscount) lmDisc += lm.effects.prodDiscount;
+        });
+      }
+      return Math.min(0.40, lmDisc + (this.state.staff.buyer || 0) * 0.02 + (this.state.staff.arq_schneider_eng || 0) * 0.04 + (this.state.staff.rlf_elcano_smith || 0) * 0.06 + (this.state.staff.rad_scrap_crew || 0) * 0.05);
     }
 
     getMercDiscount() {
@@ -5763,7 +6190,16 @@
 
     getIntelDetectRate() {
       const st = (this.state && this.state.staff) || {};
-      return Math.min(95, 20 + (st.intel || 0) * 16 + (st.pca_sys_admin || 0) * 18 + (st.am_ghost_op || 0) * 10 + (st.rad_chatty_ai || 0) * 15);
+      const pf = (this.state && this.state.playerFaction) || 'arquebus';
+      let lmIntel = 0;
+      if (this.state && Array.isArray(this.state.nodes) && ACGame.getNodeLandmark) {
+        this.state.nodes.forEach((n) => {
+          if (n.owner !== pf) return;
+          const lm = ACGame.getNodeLandmark(n.id);
+          if (lm && lm.effects && lm.effects.intelAdd) lmIntel += lm.effects.intelAdd;
+        });
+      }
+      return Math.min(95, 20 + lmIntel + (st.intel || 0) * 16 + (st.pca_sys_admin || 0) * 18 + (st.am_ghost_op || 0) * 10 + (st.rad_chatty_ai || 0) * 15);
     }
 
     // ========== ENEMY HQ SUPPORT NETWORK, FACTION ELIMINATION & SEA CROSSING ==========
@@ -6389,7 +6825,8 @@
           briefing: `${r.attackerName}の強襲部隊が「${node.name}」へ侵入！防衛に成功すれば拠点を守り抜けます。`,
           terrain: node.terrain,
           enemies: raidEnemies,
-          enemyMerc: r.enemyMerc || null
+          enemyMerc: r.enemyMerc || null,
+          raidRule: r.specialRule || null
         };
       } else {
         if (!node.enemies || node.enemies.length === 0) {
@@ -6656,13 +7093,32 @@
       const facHtml = facBuffs.notes.length > 0
         ? `<div class="env-brief-line" style="border-left-color:var(--gold);"><strong class="gold">🏗 自軍拠点施設支援</strong><br>${facBuffs.notes.join('<br>')}</div>`
         : '';
+      const lmHtml = facBuffs.landmarkNotes && facBuffs.landmarkNotes.length > 0
+        ? `<div class="env-brief-line" style="border-left-color:#5effa3;"><strong style="color:#5effa3;">❖ 固有ランドマーク効果</strong><br>${facBuffs.landmarkNotes.join('<br>')}</div>`
+        : '';
+      const raidRuleDef = m.mode === 'raid' && m.raidRule && ACGame.getRaidSpecialRule ? ACGame.getRaidSpecialRule(m.raidRule) : null;
+      const raidRuleHtml = raidRuleDef
+        ? `<div class="env-brief-line" style="border-left-color:${raidRuleDef.color};background:rgba(72,229,255,0.08);"><strong style="color:${raidRuleDef.color};">🛡 防衛特別規則【${raidRuleDef.name}】</strong>：${raidRuleDef.shortDesc}</div>`
+        : '';
+      const advice = ACGame.getBriefingAdvice
+        ? ACGame.getBriefingAdvice(this.state.playerFaction || 'arquebus', {
+            enemies: m.enemies,
+            terrain: m.terrain,
+            isRaid: m.mode === 'raid',
+            raidRule: m.raidRule,
+            hqSupportCount: hqSupports.length
+          })
+        : null;
+      const adviceHtml = advice
+        ? `<div class="briefing-advice-line"><span class="advice-speaker">💬 ${advice.speaker}</span><span class="advice-text">${advice.line}</span></div>`
+        : '';
 
       const tutDamHtml = m.isTutorialDam
         ? '<div class="env-brief-line" style="border-left-color:var(--gold);background:rgba(240,194,75,0.12);"><strong class="gold">★ 初心者チュートリアル作戦（確定援軍：独立傭兵レイヴン C4-621 参戦！）</strong><br>自軍の出撃部隊に加え、独立傭兵<strong>C4-621 [RAVEN]</strong>が出撃費0の確定援軍として自動合流します！戦闘中は基本操作・スタッガー・危険範囲のポップアップ解説が表示されます（スキップ可）。</div>'
         : '';
 
       document.getElementById('deploy-briefing').innerHTML =
-        `${m.briefing}${tutDamHtml}${bribed ? '<br><strong class="gold">★ 工作済み: 戦闘開始時に敵の一部が寝返ります！</strong>' : ''}${hqSupportWarn}${truceBreakWarn}${defectWarn}${envHtml}${facHtml}`;
+        `${m.briefing}${adviceHtml}${raidRuleHtml}${tutDamHtml}${bribed ? '<br><strong class="gold">★ 工作済み: 戦闘開始時に敵の一部が寝返ります！</strong>' : ''}${hqSupportWarn}${truceBreakWarn}${defectWarn}${envHtml}${facHtml}${lmHtml}`;
 
       // Ally Picker (Max 6 units on 9x9 grid; excludes units stationed at OTHER bases)
       this.renderDeployMyPresets();
@@ -6889,6 +7345,7 @@
         bribed: m.mode === 'attack' && !!this.state.bribedNodes[m.nodeId],
         softened,
         isRaidDefense: m.mode === 'raid',
+        raidRule: m.mode === 'raid' ? (m.raidRule || null) : null,
         branchIntrusion,
         hqSupportCount: hqSupports.length,
         hqOwnerFaction: targetNodeForHq ? targetNodeForHq.owner : null,
@@ -6978,6 +7435,26 @@
       if (threatBtn) {
         threatBtn.classList.toggle('threat-on', !!c.showThreatRange);
         threatBtn.textContent = c.showThreatRange ? '⚠ 危険範囲: ON [T]' : '⚠ 危険範囲 [T]';
+      }
+
+      // Special Defense Rule Badge in Combat Topbar
+      const ruleBadge = document.getElementById('combat-rule-badge');
+      if (ruleBadge) {
+        const rDef = c.raidRule && ACGame.getRaidSpecialRule ? ACGame.getRaidSpecialRule(c.raidRule) : null;
+        if (rDef) {
+          ruleBadge.classList.remove('hidden');
+          if (c.raidRule === 'survive_5') {
+            const remT = Math.max(1, 6 - c.turn);
+            ruleBadge.textContent = `🛡 耐久防衛 残${remT}T`;
+          } else {
+            ruleBadge.textContent = `🛡 ${rDef.badge}`;
+          }
+          ruleBadge.title = `${rDef.name}: ${rDef.shortDesc}`;
+          ruleBadge.style.borderColor = rDef.color;
+          ruleBadge.style.color = rDef.color;
+        } else {
+          ruleBadge.classList.add('hidden');
+        }
       }
 
       document.getElementById('combat-turn').textContent = c.turn;
@@ -7315,13 +7792,16 @@
         delete this.state.bribedNodes[m.nodeId];
       }
 
-      // Strict AC6 Expense Deductions (Mechanic staff + Forward Maintenance Dock reduce costs!)
+      // Strict AC6 Expense Deductions (Mechanic staff + Forward Maintenance Dock + Landmark supply depots reduce costs!)
       const disc = this.getExpenseDiscount();
       const dockDisc = (m && m.facilityBuffs && m.facilityBuffs.dockExpenseDiscount) || 0;
-      const expenseMult = (1 - disc) * (1 - dockDisc);
+      const lmDisc = (m && m.facilityBuffs && m.facilityBuffs.landmarkExpenseDiscount) || 0;
+      const expenseMult = (1 - disc) * (1 - dockDisc) * (1 - lmDisc);
       const ammoCost = Math.round(summary.ammoExpense * expenseMult);
       const repairCost = Math.round(summary.repairExpense * expenseMult);
       let grossReward = 0;
+      let raidRuleBonusCoam = 0;
+      let raidRuleNote = '';
       let mercBounty = 0;
       const bountyTable = { D: 6000, C: 10000, B: 14000, A: 18000, S: 24000, IRREGULAR: 30000 };
       const defeatedMercNames = [];
@@ -7358,6 +7838,24 @@
           grossReward = 35000;
           this.state.trust = Math.min(100, this.state.trust + 6);
           this.state.unrest = Math.max(0, this.state.unrest - 12);
+          const ruleDef = m.raidRule && ACGame.getRaidSpecialRule ? ACGame.getRaidSpecialRule(m.raidRule) : null;
+          if (ruleDef) {
+            const ruleMet =
+              m.raidRule === 'survive_5'
+                ? true
+                : m.raidRule === 'no_loss_bonus'
+                  ? lostNames.length === 0
+                  : m.raidRule === 'blitz_intercept'
+                    ? summary.turns <= 4
+                    : false;
+            if (ruleMet) {
+              raidRuleBonusCoam = ruleDef.bonusCoam || 0;
+              if (ruleDef.bonusSup) this.state.supplies += ruleDef.bonusSup;
+              if (ruleDef.bonusTrust) this.state.trust = Math.min(100, this.state.trust + ruleDef.bonusTrust);
+              raidRuleNote = `防衛特別規則【${ruleDef.name}】達成！ (+${raidRuleBonusCoam.toLocaleString()} COAM${ruleDef.bonusSup ? ` / 物資+${ruleDef.bonusSup}` : ''}${ruleDef.bonusTrust ? ` / 評価+${ruleDef.bonusTrust}` : ''})`;
+              this.addSitrep(`【防衛特別規則達成】「${node.name}」にて${raidRuleNote}`, 'gold');
+            }
+          }
           this.addSitrep(`【防衛成功】「${node.name}」への${this.state.activeRaid.attackerName}襲撃を撃退！→ 結果：拠点を守り抜き本国評価が上昇。`, 'gold');
           this.state.activeRaid = null;
         } else {
@@ -7446,7 +7944,81 @@
         }
       }
 
-      const netProfit = grossReward + mercBounty + sRankBonus - ammoCost - repairCost;
+      // Slot-Based Post-Battle Scrap Recovery (NO drops from standard mob enemies! MH4G-style stat variance + rare unit synergies!)
+      // - Base Reward: 1 drop slot per battle clear (COMMON / UNCOMMON / RARE)
+      // - Named Mercenary Defeated: +1 bonus slot (adds chance for EPIC)
+      // - Boss Defeated: +1 bonus slot (adds chance for LEGEND)
+      const scrapDrops = [];
+      if (summary.outcome === 'victory' && m.mode !== 'final') {
+        if (!Array.isArray(this.state.scrapInventory)) this.state.scrapInventory = [];
+        const activeRoster = this.state.roster.filter((u) => !u.destroyed && !u.isMerc);
+        const rosterIds = activeRoster.map((u) => u.templateId || u.id).filter(Boolean);
+        const rosterSprites = activeRoster.map((u) => u.sprite).filter(Boolean);
+        const hasAcRoster = activeRoster.some((u) => ACGame.getUnitChassisType(u) === 'ac');
+        const pickChassis = () => (hasAcRoster ? (Math.random() < 0.80 ? 'ac' : 'mt') : 'mt');
+        const srcLabel = node ? node.name : m.title;
+        const shopStage = ACGame.getShopUnlockStage ? ACGame.getShopUnlockStage(this.state) : 0;
+        const highBonus = missionRank === 'S' || !!this.state.hardMode;
+
+        // Slot 1: Base Clear Reward (COMMON / UNCOMMON / RARE only)
+        const rBase = Math.random();
+        let baseTier = 'common';
+        if (shopStage >= 2) {
+          baseTier = rBase < 0.40 ? 'rare' : rBase < 0.84 ? 'uncommon' : 'common';
+        } else if (shopStage === 1) {
+          baseTier = rBase < 0.25 ? 'rare' : rBase < 0.70 ? 'uncommon' : 'common';
+        } else {
+          baseTier = rBase < 0.12 ? 'rare' : rBase < 0.48 ? 'uncommon' : 'common';
+        }
+        const basePart = ACGame.rollScrapPart(baseTier, pickChassis(), srcLabel, this.state.day || 0, {
+          slotLabel: '基本クリア枠',
+          rosterIds,
+          rosterSprites
+        });
+        this.state.scrapInventory.unshift(basePart);
+        scrapDrops.push(basePart);
+
+        // Slot 2: Named Mercenary Defeated Bonus (+1 slot, unlocks EPIC chance!)
+        const namedMercsDefeated = Array.isArray(summary.namedMercSlain) && summary.namedMercSlain.length > 0
+          ? summary.namedMercSlain
+          : defeatedMercNames;
+        if (namedMercsDefeated.length > 0) {
+          const rMerc = Math.random();
+          const epicRate = highBonus ? 0.42 : 0.35;
+          const mercTier = rMerc < epicRate ? 'epic' : rMerc < epicRate + 0.43 ? 'rare' : 'uncommon';
+          const mercPart = ACGame.rollScrapPart(mercTier, pickChassis(), `${srcLabel}（傭兵撃破）`, this.state.day || 0, {
+            slotLabel: 'ネームド傭兵撃破枠',
+            rosterIds,
+            rosterSprites
+          });
+          this.state.scrapInventory.unshift(mercPart);
+          scrapDrops.push(mercPart);
+        }
+
+        // Slot 3: Boss Defeated Bonus (+1 slot, unlocks LEGEND chance!)
+        if ((summary.bossesDefeated || 0) > 0 || summary.hadBoss) {
+          const rBoss = Math.random();
+          const legendRate = highBonus ? 0.33 : 0.25;
+          const bossTier = rBoss < legendRate ? 'legend' : rBoss < legendRate + 0.55 ? 'epic' : 'rare';
+          const bossPart = ACGame.rollScrapPart(bossTier, pickChassis(), `${srcLabel}（ボス撃破）`, this.state.day || 0, {
+            slotLabel: 'ボス撃破枠',
+            rosterIds,
+            rosterSprites
+          });
+          this.state.scrapInventory.unshift(bossPart);
+          scrapDrops.push(bossPart);
+        }
+
+        if (scrapDrops.length > 0) {
+          const dropSummaryTxt = scrapDrops
+            .map((p) => `[${(ACGame.getPartRarityDef(p.rarity) || {}).label || 'COMMON'}]${p.name}${p.synergy ? `(★${p.synergy.matchLabel}同調)` : ''}`)
+            .join(' / ');
+          const hasHigh = scrapDrops.some((p) => p.rarity === 'epic' || p.rarity === 'legend' || p.rarity === 'mythic');
+          this.addSitrep(`【戦場スクラップ回収（${scrapDrops.length}枠）】${dropSummaryTxt} を回収倉庫へ格納。`, hasHigh ? 'gold' : 'cyan');
+        }
+      }
+
+      const netProfit = grossReward + raidRuleBonusCoam + mercBounty + sRankBonus - ammoCost - repairCost;
       this.state.coam += netProfit;
       if (this.state.coam >= 300000) this.unlockAchievement('tycoon');
 
@@ -7464,18 +8036,56 @@
           </div>`
         : '';
 
+      const topRarity = scrapDrops.reduce((best, p) => {
+        const ob = (ACGame.getPartRarityDef(best) || {}).order || 0;
+        const op = (ACGame.getPartRarityDef(p.rarity) || {}).order || 0;
+        return op > ob ? p.rarity : best;
+      }, 'common');
+      const scrapHtml = scrapDrops.length > 0
+        ? `<div class="scrap-drop-box rarity-card-${topRarity}">
+            <div class="scrap-drop-kicker">⚙ BATTLEFIELD SCRAP RECOVERY // 戦場スクラップ回収（報酬 ${scrapDrops.length}枠・ガレージ倉庫へ格納）</div>
+            <div class="scrap-slot-list">
+              ${scrapDrops
+                .map((p) => {
+                  const gCls = (p.rollPct || 0) >= 88 ? 'top' : (p.rollPct || 0) >= 66 ? 'high' : 'std';
+                  const gTag = p.rollGrade ? `<span class="roll-grade-badge grade-${gCls}">${p.rollGrade}</span>` : '';
+                  const synLine = p.synergy
+                    ? `<div class="synergy-line ${p.rarity === 'mythic' ? 'mythic' : 'active'}">★ ${p.rarity === 'mythic' ? 'MYTHIC昇格・専用同調' : 'レア専用同調'}【${p.synergy.matchLabel}】：${p.synergy.bonusText}</div>`
+                    : '';
+                  return `<div class="scrap-slot-row rarity-row-${p.rarity}">
+                    <div class="scrap-drop-main"><span class="scrap-slot-tag">${p.slotLabel || '報酬枠'}</span>${this.renderRarityBadgeHtml(p.rarity)}${gTag} <strong>${p.name}</strong> <span class="badge">${p.chassis === 'ac' ? 'AC' : 'MT'}</span></div>
+                    <div class="scrap-drop-sub">${p.effectText}</div>
+                    ${synLine}
+                  </div>`;
+                })
+                .join('')}
+            </div>
+          </div>`
+        : '';
+
       const mvpHtml = this.renderBattleMvpHtml(summary.allies);
+      const discTags = [
+        disc > 0 ? `整備士-${Math.round(disc * 100)}%` : '',
+        dockDisc > 0 ? `ドック-${Math.round(dockDisc * 100)}%` : '',
+        lmDisc > 0 ? `拠点効果-${Math.round(lmDisc * 100)}%` : ''
+      ].filter(Boolean);
+      const repairDiscTags = [
+        dockDisc > 0 ? `ドック-${Math.round(dockDisc * 100)}%` : '',
+        lmDisc > 0 ? `拠点効果-${Math.round(lmDisc * 100)}%` : ''
+      ].filter(Boolean);
       document.getElementById('result-details').innerHTML = `
         ${rankHtml}
         <div>作戦: <strong>${m.title}</strong>（${summary.turns}ターン / 敵撃破 ${summary.enemiesDestroyed}/${summary.enemiesTotal}）</div>
         <div class="balance-table">
           <div class="balance-row"><span>作戦成功報酬${this.state.hardMode ? ' (HARD +20%)' : ''}</span><span class="gold">+${grossReward.toLocaleString()} COAM</span></div>
+          ${raidRuleBonusCoam > 0 ? `<div class="balance-row"><span>🛡 ${raidRuleNote}</span><span class="gold">+${raidRuleBonusCoam.toLocaleString()} COAM</span></div>` : ''}
           ${sRankBonus > 0 ? `<div class="balance-row"><span>Sランク達成 特別報奨金</span><span class="gold">+${sRankBonus.toLocaleString()} COAM</span></div>` : ''}
           ${mercBounty > 0 ? `<div class="balance-row"><span>独立傭兵撃破報奨 (${defeatedMercNames.join('・')})</span><span class="gold">+${mercBounty.toLocaleString()} COAM</span></div>` : ''}
-          <div class="balance-row"><span>弾薬・EN・支援費${(disc > 0 || dockDisc > 0) ? ` (${[disc > 0 ? `整備士-${Math.round(disc * 100)}%` : '', dockDisc > 0 ? `ドック-${Math.round(dockDisc * 100)}%` : ''].filter(Boolean).join('・')})` : ''}</span><span class="coral">-${ammoCost.toLocaleString()} COAM</span></div>
-          <div class="balance-row"><span>機体損傷修理費${dockDisc > 0 ? ` (ドック-${Math.round(dockDisc * 100)}%)` : ''}</span><span class="coral">-${repairCost.toLocaleString()} COAM</span></div>
+          <div class="balance-row"><span>弾薬・EN・支援費${discTags.length ? ` (${discTags.join('・')})` : ''}</span><span class="coral">-${ammoCost.toLocaleString()} COAM</span></div>
+          <div class="balance-row"><span>機体損傷修理費${repairDiscTags.length ? ` (${repairDiscTags.join('・')})` : ''}</span><span class="coral">-${repairCost.toLocaleString()} COAM</span></div>
           <div class="balance-row total"><span>純収支 (NET BALANCE)</span><span class="${netProfit >= 0 ? 'cyan' : 'coral'}">${netProfit >= 0 ? '+' : ''}${netProfit.toLocaleString()} COAM</span></div>
         </div>
+        ${scrapHtml}
         ${mvpHtml}
         ${promoNotes.length > 0 ? `<div class="gold" style="margin-top:6px;">★ 熟練昇格: ${promoNotes.join(' / ')}</div>` : ''}
         ${unlockMsg ? `<div class="cyan" style="margin-top:8px;">★ 新領域解放: ${unlockMsg}</div>` : ''}
@@ -7910,9 +8520,15 @@
       const projBaseCoam = ownedHud.reduce((sum, n) => {
         const hasR = s.nodeFacilities && s.nodeFacilities[n.id] === 'relay';
         if (hasR) relayHudCnt++;
-        return sum + Math.round(n.incomeCoam * (hasR ? 1.25 : 1.0));
+        const lm = ACGame.getNodeLandmark ? ACGame.getNodeLandmark(n.id) : null;
+        const lmMult = (lm && lm.effects && lm.effects.coamMult) || 1.0;
+        return sum + Math.round(n.incomeCoam * (hasR ? 1.25 : 1.0) * lmMult);
       }, 0);
-      const projBaseSup = ownedHud.reduce((sum, n) => sum + n.incomeSup + (s.nodeFacilities && s.nodeFacilities[n.id] === 'relay' ? 3 : 0), 0);
+      const projBaseSup = ownedHud.reduce((sum, n) => {
+        const lm = ACGame.getNodeLandmark ? ACGame.getNodeLandmark(n.id) : null;
+        const lmSup = (lm && lm.effects && lm.effects.supAdd) || 0;
+        return sum + n.incomeSup + (s.nodeFacilities && s.nodeFacilities[n.id] === 'relay' ? 3 : 0) + lmSup;
+      }, 0);
       const projIncCoam = Math.round(projBaseCoam * this.getIncomeMultiplier());
       const projIncSup = Math.round(projBaseSup * this.getSupplyOutputMultiplier());
       const projUpkeep = this.getWeeklyUpkeep();
@@ -8070,13 +8686,15 @@
         const modCnt = Array.isArray(u.mods) ? u.mods.length : 0;
         const repCost = this.getUnitRepairCost(u);
         const gNode = u.garrisonNodeId ? s.nodes.find((n) => n.id === u.garrisonNodeId) : null;
+        const scrapAcCnt = Array.isArray(s.scrapInventory) ? s.scrapInventory.filter((x) => x && x.chassis === 'ac').length : 0;
+        const scrapMtCnt = Array.isArray(s.scrapInventory) ? s.scrapInventory.filter((x) => x && x.chassis === 'mt').length : 0;
         const modBtnHtml =
           u.isMerc || u.destroyed
             ? ''
             : ct === 'ac'
-              ? `<button class="ac-btn mini gold-outline" data-act="assemble">🔧 AC換装 (${modCnt}/${maxMods})</button>`
+              ? `<button class="ac-btn mini gold-outline" data-act="assemble">🔧 AC換装 (${modCnt}/${maxMods})${scrapAcCnt > 0 ? ` ★${scrapAcCnt}` : ''}</button>`
               : ct === 'mt'
-                ? `<button class="ac-btn mini cyan-outline" data-act="assemble">🔧 MT改修 (${modCnt}/${maxMods})</button>`
+                ? `<button class="ac-btn mini cyan-outline" data-act="assemble">🔧 MT改修 (${modCnt}/${maxMods})${scrapMtCnt > 0 ? ` ★${scrapMtCnt}` : ''}</button>`
                 : `<span class="badge" title="バルテウス・LC/HC・大型兵器・C兵器など専用設計機のため汎用パーツ換装不可">専用規格</span>`;
         const vet = ACGame.getUnitVetTier ? ACGame.getUnitVetTier(u) : null;
         const vetBadge = vet ? ` <span class="badge gold" title="${vet.jp}（累計${u.kills || 0}撃墜）">★${vet.label}</span>` : '';
@@ -8192,15 +8810,34 @@
         const isOwned = node.owner === pf;
         const garr = isOwned ? this.getNodeGarrison(node.id) : [];
         const fac = isOwned ? this.getNodeFacility(node.id) : null;
+        const lm = ACGame.getNodeLandmark ? ACGame.getNodeLandmark(node.id) : null;
         const env = ACGame.getBattleEnvironment ? ACGame.getBattleEnvironment(node.terrain) : null;
-        const effNodeCoam = fac && fac.id === 'relay' ? Math.round(node.incomeCoam * 1.25) : node.incomeCoam;
-        const effNodeSup = fac && fac.id === 'relay' ? (node.incomeSup + 3) : node.incomeSup;
+        const lmCoamMult = (lm && lm.effects && lm.effects.coamMult) || 1.0;
+        const lmSupAdd = (lm && lm.effects && lm.effects.supAdd) || 0;
+        const effNodeCoam = Math.round(node.incomeCoam * (fac && fac.id === 'relay' ? 1.25 : 1.0) * lmCoamMult);
+        const effNodeSup = node.incomeSup + (fac && fac.id === 'relay' ? 3 : 0) + lmSupAdd;
         const garrText = isOwned ? ` | <span class="cyan">駐留守備隊: ${garr.length}機</span>` : '';
         const facText = fac ? ` | <span style="color:${fac.color};">${fac.icon}${fac.name}</span>` : '';
         const envText = env ? ` | <span style="color:${env.color};" title="${env.desc}">${env.icon}${env.tag}</span>` : '';
         const sBadge = s.sRankNodes && s.sRankNodes[node.id] ? ' <span class="badge gold">★RANK S制圧</span>' : '';
+        const lmLine = lm && node.unlocked
+          ? `<div class="landmark-info-pill" style="border-left-color:${lm.color};"><strong style="color:${lm.color};">${lm.icon} 固有ランドマーク【${lm.name}】</strong>：${lm.shortDesc}${isOwned ? ' <span class="green">[稼働中]</span>' : ' <span class="muted-note">[制圧で有効化]</span>'}</div>`
+          : '';
+        let mapAdviceLine = '';
+        if (canAtk && node.unlocked && ACGame.getBriefingAdvice) {
+          const hqSup = this.getEnemyHqSupportNodes(node).length;
+          const adv = ACGame.getBriefingAdvice(pf, {
+            enemies: node.enemies || [],
+            terrain: node.terrain,
+            isRaid: false,
+            hqSupportCount: hqSup
+          });
+          if (adv) {
+            mapAdviceLine = `<div class="briefing-advice-line compact"><span class="advice-speaker">💬 ${adv.speaker}</span><span class="advice-text">${adv.line}</span></div>`;
+          }
+        }
         infoEl.innerHTML = node.unlocked
-          ? `<strong class="${node.isFinalNode ? 'coral' : 'gold'}">${node.name}</strong>${sBadge} [${fName}]${node.incomeCoam ? ` — 週収:${effNodeCoam.toLocaleString()} COAM / 物資+${effNodeSup}` : ''}${garrText}${facText}${envText}<br>${node.desc}`
+          ? `<strong class="${node.isFinalNode ? 'coral' : 'gold'}">${node.name}</strong>${sBadge} [${fName}]${node.incomeCoam ? ` — 週収:${effNodeCoam.toLocaleString()} COAM / 物資+${effNodeSup}` : ''}${garrText}${facText}${envText}<br>${node.desc}${lmLine}${mapAdviceLine}`
           : `<strong>${node.name} [暗号化・未解放]</strong><br>解放条件: ${node.unlockHint}`;
         deployBtn.disabled = !canAtk;
         deployBtn.textContent = node.isFinalNode ? '▶ 最終決戦へ出撃 [FINAL BOSS]' : '▶ 作戦開始 [DEPLOY]';
