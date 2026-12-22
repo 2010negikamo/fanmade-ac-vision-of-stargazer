@@ -19,22 +19,22 @@
   const ACH_KEY = 'ac_vos_ach_v1';
   const STARGAZER_HINT_KEY = 'ac_vos_stargazer_hint_v1';
   const UPDATE_SKIP_KEY = 'ac_vos_skip_update_ver_v1';
-  const APP_VERSION = ACGame.VERSION || '3.9.4';
+  const APP_VERSION = ACGame.VERSION || '3.9.5';
 
   // Single-source modal registries (add new modal IDs here once -> auto-wired everywhere!)
   const BACKDROP_CLOSABLE_MODALS = [
     'modal-unit-detail', 'modal-custom-battle', 'modal-settings', 'modal-gallery', 'modal-changelog',
-    'modal-assemble', 'modal-lore', 'modal-manual', 'modal-deploy', 'modal-garrison', 'modal-facility', 'modal-save-slots'
+    'modal-assemble', 'modal-arena', 'modal-lore', 'modal-manual', 'modal-deploy', 'modal-garrison', 'modal-facility', 'modal-save-slots'
   ];
   const ESC_CLOSABLE_MODALS = [
     'modal-combat-tut', 'modal-update', 'modal-unit-detail', 'modal-custom-battle', 'modal-save-slots',
-    'modal-settings', 'modal-gallery', 'modal-changelog', 'modal-assemble', 'modal-lore', 'modal-manual',
+    'modal-settings', 'modal-gallery', 'modal-changelog', 'modal-assemble', 'modal-arena', 'modal-lore', 'modal-manual',
     'modal-deploy', 'modal-garrison', 'modal-facility'
   ];
   const ALL_GAME_MODALS = [
     'modal-confirm', 'modal-combat-tut', 'modal-update', 'modal-unit-detail', 'modal-custom-battle',
     'modal-save-slots', 'modal-deploy', 'modal-event', 'modal-result', 'modal-manual', 'modal-garrison',
-    'modal-facility', 'modal-intro', 'modal-lore', 'modal-settings', 'modal-assemble', 'modal-gallery', 'modal-changelog'
+    'modal-facility', 'modal-intro', 'modal-lore', 'modal-settings', 'modal-assemble', 'modal-arena', 'modal-gallery', 'modal-changelog'
   ];
   const ALL_MODALS = ALL_GAME_MODALS.concat(['modal-disclaimer']);
   const UPDATE_RELEASES_URL = 'https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases';
@@ -244,6 +244,9 @@
       this.lastBgmToastKey = null;
       this.lastBgmToastAt = 0;
       this.facilityNodeId = null;
+      this.arenaFilter = 'all';
+      this.lastArenaBattleConfig = null;
+      this.returnToArenaAfterBattle = false;
       this.changelogShowAll = false;
       this.changelogEntriesCache = null;
 
@@ -1078,7 +1081,42 @@
       const btnCloseGarr = document.getElementById('btn-close-garrison');
       if (btnCloseGarr) btnCloseGarr.addEventListener('click', closeGarrisonModal);
 
-      // Map Zoom / Reset / Undefended Jump / Facility Manager Controls
+      // Map Zoom / Reset / Undefended Jump / Facility Manager / ALLMIND Arena Controls
+      const btnHudArena = document.getElementById('btn-hud-arena');
+      if (btnHudArena) btnHudArena.addEventListener('click', () => this.openArenaModal());
+      const btnOpenArena = document.getElementById('btn-open-arena');
+      if (btnOpenArena) btnOpenArena.addEventListener('click', () => this.openArenaModal());
+      const btnCloseArena = document.getElementById('btn-close-arena');
+      if (btnCloseArena) {
+        btnCloseArena.addEventListener('click', () => {
+          ACGame.audio.click();
+          const m = document.getElementById('modal-arena');
+          if (m) m.classList.add('hidden');
+        });
+      }
+      document.querySelectorAll('.arena-filter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          ACGame.audio.click();
+          this.arenaFilter = btn.dataset.afilter || 'all';
+          document.querySelectorAll('.arena-filter-btn').forEach((b) => {
+            b.classList.toggle('active', b === btn);
+            b.classList.toggle('gold-outline', b === btn);
+          });
+          this.renderArenaModal();
+        });
+      });
+      const btnArenaGarage = document.getElementById('btn-arena-open-garage');
+      if (btnArenaGarage) {
+        btnArenaGarage.addEventListener('click', () => {
+          if (!this.state || !Array.isArray(this.state.roster)) return;
+          const target = this.state.roster.find((u) => !u.destroyed && !u.isMerc && ACGame.getUnitChassisType(u) === 'ac')
+            || this.state.roster.find((u) => !u.destroyed && !u.isMerc);
+          if (!target) return;
+          const m = document.getElementById('modal-arena');
+          if (m) m.classList.add('hidden');
+          this.openAssembleModal(target.rosterUid);
+        });
+      }
       const btnOpenFacs = document.getElementById('btn-open-facilities');
       if (btnOpenFacs) btnOpenFacs.addEventListener('click', () => this.openFacilityManager());
       const btnLogFacs = document.getElementById('btn-logistics-facilities');
@@ -1125,6 +1163,9 @@
         if (this.pendingMission && this.pendingMission.mode === 'custom') {
           this.pendingMission = null;
           this.showScreen('title');
+        } else if (this.pendingMission && this.pendingMission.mode === 'arena') {
+          this.returnToArenaAfterBattle = true;
+          this.afterBattleReturn();
         } else {
           this.afterBattleReturn();
         }
@@ -1136,6 +1177,13 @@
       const btnResRetry = document.getElementById('btn-result-retry');
       if (btnResRetry) {
         btnResRetry.addEventListener('click', () => {
+          if (this.pendingMission && this.pendingMission.mode === 'arena') {
+            if (!this.lastArenaBattleConfig) return;
+            ACGame.audio.confirm();
+            document.getElementById('modal-result').classList.add('hidden');
+            this.relaunchLastArena();
+            return;
+          }
           if (!this.lastCustomBattleConfig) return;
           ACGame.audio.confirm();
           document.getElementById('modal-result').classList.add('hidden');
@@ -2335,6 +2383,7 @@
         activeRaid: null,
         diplomacy: this.createInitialDiplomacy(factionId),
         scrapInventory: [],
+        arenaUnlocked: {},
         logs: [],
         latestSitrep: isBalam
           ? '【ベイラム司令部】G1ミシガン率いるレッドガン部隊がベリウス南東岸へ展開！時間経過と共に戦況が動きます。'
@@ -2807,6 +2856,9 @@
       this.state.scrapInventory.forEach((item) => {
         if (item && item.rarity === 'mythic' && item.locked === undefined) item.locked = true;
       });
+      if (!this.state.arenaUnlocked || typeof this.state.arenaUnlocked !== 'object') {
+        this.state.arenaUnlocked = {};
+      }
       if (!this.state.interceptedPlots) this.state.interceptedPlots = [];
       if (!this.state.logs) this.state.logs = [];
       if (!this.state.mercPool) this.state.mercPool = [];
@@ -2944,6 +2996,7 @@
           delete this.state.nodeFacilities[nid];
         }
       });
+      this.backfillArenaUnlocksFromOwnedNodes();
       this.unreadIntelCount = 0;
       this.seenMercPoolSig = this.getMercPoolSignature();
       this.applyFactionTheme(pfLoad);
@@ -4292,7 +4345,9 @@
         missionMode === 'final' ||
         missionMode === 'raid' ||
         list.some((id) => ACGame.UNIT_TEMPLATES[id] && (ACGame.UNIT_TEMPLATES[id].isBoss || ACGame.UNIT_TEMPLATES[id].isFinalBoss));
-      return hasAnyBoss ? 'boss' : null;
+      if (hasAnyBoss) return 'boss';
+      if (missionMode === 'arena') return 'combat_cyber';
+      return null;
     }
 
     getEndingBgmKey(endingId) {
@@ -6781,6 +6836,248 @@
       };
     }
 
+    // ============================================================
+    // ALLMIND ARENA REMATCH SIMULATION (ver.3.9.4)
+    // ============================================================
+    backfillArenaUnlocksFromOwnedNodes() {
+      if (!this.state || !Array.isArray(this.state.nodes) || !ACGame.matchArenaChallengers) return;
+      if (!this.state.arenaUnlocked || typeof this.state.arenaUnlocked !== 'object') {
+        this.state.arenaUnlocked = {};
+      }
+      const pf = this.state.playerFaction || 'arquebus';
+      const tplMap = {};
+      (ACGame.MAP_NODES || []).forEach((n) => (tplMap[n.id] = n));
+      const defeatedIds = [];
+      this.state.nodes.forEach((n) => {
+        if (n.owner !== pf || n.isFinalNode) return;
+        const tpl = tplMap[n.id];
+        if (!tpl || tpl.owner === pf) return;
+        if (Array.isArray(tpl.enemies)) {
+          tpl.enemies.forEach((eid) => defeatedIds.push(eid));
+        }
+      });
+      if (defeatedIds.length === 0) return;
+      const matched = ACGame.matchArenaChallengers(defeatedIds);
+      matched.forEach((c) => {
+        if (!this.state.arenaUnlocked[c.id]) {
+          this.state.arenaUnlocked[c.id] = { unlockedAtDay: this.state.day || 0, clears: 0, bestTurns: null, bestRank: null };
+        }
+      });
+    }
+
+    unlockArenaByDefeatedIds(defeatedIds) {
+      if (!this.state || !Array.isArray(defeatedIds) || defeatedIds.length === 0 || !ACGame.matchArenaChallengers) return [];
+      if (!this.state.arenaUnlocked || typeof this.state.arenaUnlocked !== 'object') {
+        this.state.arenaUnlocked = {};
+      }
+      const newlyUnlocked = [];
+      const matched = ACGame.matchArenaChallengers(defeatedIds);
+      matched.forEach((c) => {
+        if (!this.state.arenaUnlocked[c.id]) {
+          this.state.arenaUnlocked[c.id] = {
+            unlockedAtDay: this.state.day || 0,
+            clears: 0,
+            bestTurns: null,
+            bestRank: null
+          };
+          newlyUnlocked.push(c);
+        }
+      });
+      if (newlyUnlocked.length > 0) {
+        const names = newlyUnlocked.map((c) => c.title).join(' / ');
+        this.addSitrep(`【ALLMINDアリーナ登録】戦闘データ解析完了：「${names}」の強化再戦プログラムを解放しました。`, 'cyan');
+      }
+      return newlyUnlocked;
+    }
+
+    openArenaModal() {
+      if (!this.state) return;
+      this.setGameSpeed(0);
+      ACGame.audio.click();
+      this.renderArenaModal();
+      const modal = document.getElementById('modal-arena');
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    renderArenaModal() {
+      if (!this.state) return;
+      const all = ACGame.ARENA_CHALLENGERS || [];
+      const unlockedMap = this.state.arenaUnlocked || {};
+      const unlockedCnt = all.filter((c) => !!unlockedMap[c.id]).length;
+      const totalClears = Object.keys(unlockedMap).reduce((sum, k) => sum + ((unlockedMap[k] && unlockedMap[k].clears) || 0), 0);
+      const scrapCnt = Array.isArray(this.state.scrapInventory) ? this.state.scrapInventory.length : 0;
+
+      const uEl = document.getElementById('arena-progress-unlocked');
+      const cEl = document.getElementById('arena-progress-clears');
+      const sEl = document.getElementById('arena-scrap-count');
+      if (uEl) uEl.textContent = `解放: ${unlockedCnt} / ${all.length}`;
+      if (cEl) cEl.textContent = `通算勝利: ${totalClears}勝`;
+      if (sEl) sEl.textContent = `スクラップ倉庫: ${scrapCnt}個`;
+
+      const filter = this.arenaFilter || 'all';
+      document.querySelectorAll('.arena-filter-btn').forEach((b) => {
+        const active = (b.dataset.afilter || 'all') === filter;
+        b.classList.toggle('active', active);
+        b.classList.toggle('gold-outline', active);
+      });
+
+      const list = all.filter((c) => {
+        if (filter === 'unlocked') return !!unlockedMap[c.id];
+        if (filter === 'named') return c.category === 'named';
+        if (filter === 'boss') return c.category === 'boss';
+        return true;
+      });
+      // Sort unlocked challengers before locked within current view
+      list.sort((a, b) => (unlockedMap[b.id] ? 1 : 0) - (unlockedMap[a.id] ? 1 : 0));
+
+      const grid = document.getElementById('arena-challenger-grid');
+      if (!grid) return;
+      grid.innerHTML = '';
+
+      if (list.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'briefing-box';
+        empty.style.gridColumn = '1 / -1';
+        empty.innerHTML = '<strong class="cyan">該当するアリーナ登録データがありません。</strong><br>キャンペーン本編でネームド傭兵・エース機・大型ボスを撃破すると、ALLMINDが戦闘データを自動登録し、ここから強化仕様で再戦できるようになります。';
+        grid.appendChild(empty);
+        return;
+      }
+
+      list.forEach((c) => {
+        const rec = unlockedMap[c.id];
+        const unlocked = !!rec;
+        const card = document.createElement('div');
+        card.className = `arena-card cat-${c.category}${unlocked ? '' : ' locked'}`;
+
+        if (!unlocked) {
+          card.innerHTML = `
+            <div class="arena-icon-wrap"><span class="arena-locked-glyph">?</span></div>
+            <div class="arena-meta">
+              <div class="arena-head-row">
+                <span class="arena-rank-pill">${c.rank}</span>
+                <span class="arena-drop-pill ${c.category}">${c.category === 'boss' ? 'BOSS // LEGEND・MYTHIC枠' : 'NAMED // EPIC枠'}</span>
+              </div>
+              <div class="arena-name muted-note">[DATA LOCKED // 未解析目標]</div>
+              <div class="arena-desc">キャンペーン本編で該当する${c.category === 'boss' ? '大型兵器・ボス機' : 'ネームド傭兵・エース機'}を撃破すると解析データが登録されます。</div>
+            </div>
+          `;
+          grid.appendChild(card);
+          return;
+        }
+
+        const enh = ACGame.getArenaEnhancedUnit(c.id, c, true);
+        const env = ACGame.getBattleEnvironment ? ACGame.getBattleEnvironment(c.terrain) : null;
+        const escortCnt = Array.isArray(c.escorts) ? c.escorts.length : 0;
+        const recTxt = rec.clears > 0
+          ? `🏆 ${rec.clears}勝 / 最速${rec.bestTurns || '-'}T${rec.bestRank ? ` / 最高RANK ${rec.bestRank}` : ''}`
+          : '未制覇（初回クリア待ち）';
+
+        card.innerHTML = `
+          <div class="arena-icon-wrap"><canvas width="44" height="44"></canvas></div>
+          <div class="arena-meta">
+            <div class="arena-head-row">
+              <span class="arena-rank-pill">${c.rank}</span>
+              <span class="arena-drop-pill ${c.category}">${c.category === 'boss' ? 'BOSS // LEGEND・MYTHIC枠' : 'NAMED // EPIC枠'}</span>
+              ${env ? `<span class="badge">${env.icon} ${env.tag}</span>` : ''}
+            </div>
+            <div class="arena-name">${c.title}</div>
+            <div class="arena-stats-line">
+              強化仕様: AP <strong>${enh ? enh.ap : '-'}</strong> / 攻 <strong>${enh ? enh.atk : '-'}</strong> / 防 <strong>${enh ? enh.def : '-'}</strong> / PA <strong>${enh ? enh.shieldMax : '-'}</strong>${escortCnt > 0 ? ` + 僚機×${escortCnt}` : '（単機戦）'}
+            </div>
+            <div class="arena-desc">${c.desc}</div>
+            <div class="arena-card-foot">
+              <span class="arena-record-txt">${recTxt}</span>
+              <button type="button" class="ac-btn mini ${c.category === 'boss' ? 'gold-outline' : 'cyan-outline'} arena-start-btn">▶ 再戦編成へ</button>
+            </div>
+          </div>
+        `;
+        if (enh) {
+          ACGame.sprites.renderUnitIcon(card.querySelector('canvas'), enh.sprite, enh.factionPal);
+          this.bindUnitInspect(card, enh, 'ALLMINDアリーナ強化機');
+        }
+        card.querySelector('.arena-start-btn').addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.openArenaDeploy(c.id);
+        });
+        grid.appendChild(card);
+      });
+    }
+
+    openArenaDeploy(arenaId) {
+      if (!this.state || !this.state.arenaUnlocked || !this.state.arenaUnlocked[arenaId]) return;
+      const entry = ACGame.getArenaChallenger ? ACGame.getArenaChallenger(arenaId) : null;
+      if (!entry) return;
+      const mainSpec = ACGame.getArenaEnhancedUnit(entry.id, entry, true);
+      if (!mainSpec) return;
+      const enemySpecs = [mainSpec];
+      const enemyIds = [entry.id];
+      (entry.escorts || []).forEach((eid) => {
+        const es = ACGame.getArenaEnhancedUnit(eid, entry, false);
+        if (es) {
+          enemySpecs.push(es);
+          enemyIds.push(eid);
+        }
+      });
+
+      const arenaModal = document.getElementById('modal-arena');
+      if (arenaModal) arenaModal.classList.add('hidden');
+      this.setGameSpeed(0);
+
+      this.pendingMission = {
+        mode: 'arena',
+        nodeId: null,
+        arenaId: entry.id,
+        arenaEntry: entry,
+        title: `ALLMIND ARENA [${entry.rank}]：${entry.title}`,
+        briefing: `${entry.desc}<br><span class="cyan">※仮想シミュレーション戦：出撃費0 COAM・日数経過なし・実機損傷なし・装備パーツ＆専用同調が有効。</span>`,
+        terrain: entry.terrain || 'grid',
+        enemies: enemyIds,
+        arenaEnemySpecs: enemySpecs
+      };
+
+      this.deployPresetMsg = '';
+      this.autoPickDeploy(false);
+      this.renderDeployModal();
+      document.getElementById('modal-deploy').classList.remove('hidden');
+      ACGame.audio.click();
+    }
+
+    relaunchLastArena() {
+      const cfg = this.lastArenaBattleConfig;
+      if (!cfg || !this.state) return;
+      const entry = ACGame.getArenaChallenger ? ACGame.getArenaChallenger(cfg.arenaId) : null;
+      if (!entry) return;
+      const mainSpec = ACGame.getArenaEnhancedUnit(entry.id, entry, true);
+      if (!mainSpec) return;
+      const enemySpecs = [mainSpec];
+      const enemyIds = [entry.id];
+      (entry.escorts || []).forEach((eid) => {
+        const es = ACGame.getArenaEnhancedUnit(eid, entry, false);
+        if (es) {
+          enemySpecs.push(es);
+          enemyIds.push(eid);
+        }
+      });
+      this.pendingMission = {
+        mode: 'arena',
+        nodeId: null,
+        arenaId: entry.id,
+        arenaEntry: entry,
+        title: `ALLMIND ARENA [${entry.rank}]：${entry.title}`,
+        briefing: entry.desc,
+        terrain: entry.terrain || 'grid',
+        enemies: enemyIds,
+        arenaEnemySpecs: enemySpecs
+      };
+      this.selectedDeployUids = new Set(
+        (cfg.allyUids || []).filter((uidKey) => this.state.roster.some((u) => u.rosterUid === uidKey && !u.destroyed))
+      );
+      if (this.selectedDeployUids.size === 0) {
+        this.autoPickDeploy(false);
+      }
+      this.launchBattle();
+    }
+
     // ========== DEPLOYMENT & 9x9 BATTLE LAUNCH ==========
     openDeployModal(mode, nodeId) {
       this.setGameSpeed(0);
@@ -6875,7 +7172,13 @@
       const m = this.pendingMission || {};
       const defects = m.defectUnitIds || [];
       let pool = [];
-      if (m.mode === 'raid') {
+      if (m.mode === 'arena') {
+        // Arena is a virtual simulation: all non-destroyed campaign units (incl. garrisoned) are eligible!
+        pool = this.state.roster
+          .filter((u) => !u.destroyed && !u.isMerc)
+          .sort((a, b) => ACGame.getUnitEffectiveStats(b).power - ACGame.getUnitEffectiveStats(a).power)
+          .slice(0, 6);
+      } else if (m.mode === 'raid') {
         // For Raid Defense: prioritize units stationed at this node, then non-garrison reserves!
         const stationed = this.state.roster.filter((u) => !u.destroyed && u.garrisonNodeId === m.nodeId && !defects.includes(u.templateId));
         const reserves = this.state.roster
@@ -6902,6 +7205,7 @@
       const defects = m.defectUnitIds || [];
       return this.state.roster.filter((u) => {
         if (u.destroyed || defects.includes(u.templateId)) return false;
+        if (m.mode === 'arena') return !u.isMerc;
         if (m.mode === 'raid') return !u.garrisonNodeId || u.garrisonNodeId === m.nodeId;
         return !u.garrisonNodeId;
       });
@@ -7089,7 +7393,7 @@
       const envHtml = envInfo
         ? `<div class="env-brief-line" style="border-left-color:${envInfo.color || 'var(--cyan)'};"><strong style="color:${envInfo.color || 'var(--cyan)'};">${envInfo.icon} 戦場環境【${envInfo.name}】</strong>：${envInfo.summary}<br><span class="muted-note">${envInfo.desc}</span></div>`
         : '';
-      const facBuffs = this.getBattleFacilityBuffs(m.nodeId, m.mode);
+      const facBuffs = m.mode === 'arena' ? { notes: [], landmarkNotes: [], dockExpenseDiscount: 0, radarReveal: true } : this.getBattleFacilityBuffs(m.nodeId, m.mode);
       const facHtml = facBuffs.notes.length > 0
         ? `<div class="env-brief-line" style="border-left-color:var(--gold);"><strong class="gold">🏗 自軍拠点施設支援</strong><br>${facBuffs.notes.join('<br>')}</div>`
         : '';
@@ -7100,15 +7404,20 @@
       const raidRuleHtml = raidRuleDef
         ? `<div class="env-brief-line" style="border-left-color:${raidRuleDef.color};background:rgba(72,229,255,0.08);"><strong style="color:${raidRuleDef.color};">🛡 防衛特別規則【${raidRuleDef.name}】</strong>：${raidRuleDef.shortDesc}</div>`
         : '';
-      const advice = ACGame.getBriefingAdvice
-        ? ACGame.getBriefingAdvice(this.state.playerFaction || 'arquebus', {
-            enemies: m.enemies,
-            terrain: m.terrain,
-            isRaid: m.mode === 'raid',
-            raidRule: m.raidRule,
-            hqSupportCount: hqSupports.length
-          })
-        : null;
+      const arenaLootHtml = m.mode === 'arena' && m.arenaEntry
+        ? `<div class="env-brief-line" style="border-left-color:${m.arenaEntry.category === 'boss' ? '#f5c542' : '#c884ff'};background:rgba(14,24,42,0.88);"><strong style="color:${m.arenaEntry.category === 'boss' ? '#ffe28a' : '#e6c6ff'};">⚔ ALLMIND ARENA 撃破報酬枠</strong>：基本クリア枠 (COMMON〜RARE) ＋ ${m.arenaEntry.category === 'boss' ? 'ボス再戦枠 (LEGEND抽選＋専用同調でMYTHIC昇格！)' : 'ネームド再戦枠 (EPIC抽選！)'}</div>`
+        : '';
+      const advice = m.mode === 'arena'
+        ? { speaker: 'ALLMIND [ARENA]', line: '「仮想戦闘を開始します。強化データと高度戦術AIを適用済みです。自軍の装備パーツと専用同調を最大限に活用してください」' }
+        : ACGame.getBriefingAdvice
+          ? ACGame.getBriefingAdvice(this.state.playerFaction || 'arquebus', {
+              enemies: m.enemies,
+              terrain: m.terrain,
+              isRaid: m.mode === 'raid',
+              raidRule: m.raidRule,
+              hqSupportCount: hqSupports.length
+            })
+          : null;
       const adviceHtml = advice
         ? `<div class="briefing-advice-line"><span class="advice-speaker">💬 ${advice.speaker}</span><span class="advice-text">${advice.line}</span></div>`
         : '';
@@ -7118,7 +7427,7 @@
         : '';
 
       document.getElementById('deploy-briefing').innerHTML =
-        `${m.briefing}${adviceHtml}${raidRuleHtml}${tutDamHtml}${bribed ? '<br><strong class="gold">★ 工作済み: 戦闘開始時に敵の一部が寝返ります！</strong>' : ''}${hqSupportWarn}${truceBreakWarn}${defectWarn}${envHtml}${facHtml}${lmHtml}`;
+        `${m.briefing}${arenaLootHtml}${adviceHtml}${raidRuleHtml}${tutDamHtml}${bribed ? '<br><strong class="gold">★ 工作済み: 戦闘開始時に敵の一部が寝返ります！</strong>' : ''}${hqSupportWarn}${truceBreakWarn}${defectWarn}${envHtml}${facHtml}${lmHtml}`;
 
       // Ally Picker (Max 6 units on 9x9 grid; excludes units stationed at OTHER bases)
       this.renderDeployMyPresets();
@@ -7175,14 +7484,17 @@
         picker.appendChild(card);
       });
 
-      // Enemy Preview (Revealed based on Intel Staff count or adjacent Radar Network!)
+      // Enemy Preview (Revealed based on Intel Staff count or adjacent Radar Network; ALWAYS full in Arena!)
       const intelCount = this.state.staff.intel || 0;
-      const revealLimit = (m.mode === 'final' || facBuffs.radarReveal) ? 99 : Math.max(1, intelCount * 2);
+      const revealLimit = (m.mode === 'final' || m.mode === 'arena' || facBuffs.radarReveal) ? 99 : Math.max(1, intelCount * 2);
       const preview = document.getElementById('deploy-enemy-preview');
       preview.innerHTML = '';
 
-      m.enemies.forEach((eid, idx) => {
-        const tpl = ACGame.UNIT_TEMPLATES[eid];
+      const previewSource = (m.mode === 'arena' && Array.isArray(m.arenaEnemySpecs) && m.arenaEnemySpecs.length > 0)
+        ? m.arenaEnemySpecs
+        : m.enemies.map((eid) => ACGame.UNIT_TEMPLATES[eid]).filter(Boolean);
+
+      previewSource.forEach((tpl, idx) => {
         if (!tpl) return;
         const revealed = idx < revealLimit;
         const card = document.createElement('div');
@@ -7193,13 +7505,13 @@
           card.innerHTML = `
             <canvas class="unit-icon-canvas" width="38" height="38"></canvas>
             <div class="unit-meta">
-              <div class="unit-name unit-name-row">${this.renderRoleBadge(tpl)}<span class="unit-name-text">${tpl.name}</span>${tpl.isHealer ? ' <span class="badge heal">✚回復機</span>' : ''}${tpl.isBoss ? ' <span class="badge coral">BOSS</span>' : ''}</div>
-              <div class="unit-sub">AP:${tpl.ap} 攻:${tpl.atk} 防:${tpl.def}${tpl.isHealer ? ' / 敵HP回復(優先撃破!)' : ''}${tpl.frontArmor ? ' / 正面鉄壁' : ''}${tpl.stealth ? ' / ステルス' : ''}${tpl.coralBarrier ? ' / コーラル防壁' : ''}</div>
-              ${tpl.gimmickHint ? `<div class="unit-skill-line">${tpl.gimmickHint}</div>` : ''}
+              <div class="unit-name unit-name-row">${this.renderRoleBadge(tpl)}<span class="unit-name-text">${tpl.name}</span>${tpl.isArenaMainTarget ? ' <span class="badge cyan">ARENA強化</span>' : ''}${tpl.isHealer ? ' <span class="badge heal">✚回復機</span>' : ''}${tpl.isBoss ? ' <span class="badge coral">BOSS</span>' : ''}</div>
+              <div class="unit-sub">AP:${tpl.ap} 攻:${tpl.atk} 防:${tpl.def}${tpl.shieldMax ? ` PA:${tpl.shieldMax}` : ''}${tpl.isHealer ? ' / 敵HP回復(優先撃破!)' : ''}${tpl.frontArmor ? ' / 正面鉄壁' : ''}${tpl.stealth ? ' / ステルス' : ''}${tpl.coralBarrier ? ' / コーラル防壁' : ''}</div>
+              ${tpl.gimmickHint ? `<div class="unit-skill-line">${tpl.gimmickHint}</div>` : (tpl.isArenaMainTarget && tpl.skill ? `<div class="unit-skill-line">固有: ${tpl.skill.name}（高度AI発動）</div>` : '')}
             </div>
           `;
           ACGame.sprites.renderUnitIcon(card.querySelector('canvas'), tpl.sprite, tpl.factionPal);
-          this.bindUnitInspect(card, tpl, '敵守備部隊');
+          this.bindUnitInspect(card, tpl, m.mode === 'arena' ? 'ALLMINDアリーナ強化機' : '敵守備部隊');
         } else {
           card.innerHTML = `
             <div class="unit-meta">
@@ -7239,11 +7551,15 @@
         preview.appendChild(mCard);
       }
 
-      const estSortie = avail
-        .filter((u) => this.selectedDeployUids.has(u.rosterUid))
-        .reduce((sum, u) => sum + u.sortieCost, 0);
-      const dockTag = facBuffs.dockExpenseDiscount > 0 ? ' / 整備ドック支援: 精算補給費-25%' : '';
-      document.getElementById('deploy-summary').textContent = `選択中: ${this.selectedDeployUids.size} / 6 機（基本出撃費: ${estSortie.toLocaleString()} COAM${dockTag}）`;
+      if (m.mode === 'arena') {
+        document.getElementById('deploy-summary').textContent = `選択中: ${this.selectedDeployUids.size} / 6 機（ALLMIND仮想戦：出撃費 0 COAM・実機損傷なし・パーツ＆同調有効）`;
+      } else {
+        const estSortie = avail
+          .filter((u) => this.selectedDeployUids.has(u.rosterUid))
+          .reduce((sum, u) => sum + u.sortieCost, 0);
+        const dockTag = facBuffs.dockExpenseDiscount > 0 ? ' / 整備ドック支援: 精算補給費-25%' : '';
+        document.getElementById('deploy-summary').textContent = `選択中: ${this.selectedDeployUids.size} / 6 機（基本出撃費: ${estSortie.toLocaleString()} COAM${dockTag}）`;
+      }
       document.getElementById('btn-launch-battle').disabled = this.selectedDeployUids.size === 0;
     }
 
@@ -7254,7 +7570,7 @@
 
       // Remember regular (non-1-mission-merc) sortie lineup for 1-click "前回の編成" restore!
       const remembered = allies.filter((u) => !u.isMerc).map((u) => u.rosterUid);
-      if (remembered.length > 0) {
+      if (remembered.length > 0 && m.mode !== 'arena') {
         this.state.lastDeployUids = remembered.slice(0, 6);
       }
 
@@ -7262,6 +7578,46 @@
       const udet = document.getElementById('modal-unit-detail');
       if (udet) udet.classList.add('hidden');
       this.showScreen('combat');
+
+      // ALLMIND Arena Rematch Simulation Branch (Zero impact on campaign days / faction state / unit HP!)
+      if (m.mode === 'arena') {
+        this.lastArenaBattleConfig = {
+          arenaId: m.arenaId,
+          allyUids: allies.map((u) => u.rosterUid)
+        };
+        this.returnToArenaAfterBattle = false;
+        const arenaBgm = this.resolveBattleBgmKey(m.enemies, 'arena', false);
+        if (arenaBgm) ACGame.audio.playBgm(arenaBgm);
+        else ACGame.audio.playBgm('combat_cyber');
+        document.getElementById('combat-mission-name').textContent = m.title;
+        this.updateCombatEnvBadge(m.terrain);
+        // Simulate full AP & keep equipped parts + synergies active (disableMods: false)
+        const simAllies = allies.map((u) => Object.assign({}, u, {
+          currentAp: u.ap,
+          sortieCost: 0,
+          disableMods: false
+        }));
+        const bossSpec = (m.arenaEnemySpecs || []).find((t) => t && t.gimmickHint);
+        this.combat.start({
+          title: m.title,
+          terrain: m.terrain,
+          allies: simAllies,
+          enemies: m.enemies.slice(),
+          arenaEnemySpecs: (m.arenaEnemySpecs || []).map((x) => Object.assign({}, x)),
+          isArena: true,
+          arenaEntry: m.arenaEntry || null,
+          hardMode: !!this.state.hardMode,
+          overseerPressure: false,
+          gimmickNotice: bossSpec ? bossSpec.gimmickHint : null,
+          orcUnlocked: !!this.state.flags.orc_unlocked,
+          playerFaction: this.state.playerFaction || 'arquebus',
+          operatorAtkMult: this.getOperatorAtkMultiplier(),
+          doctorApMult: this.getDoctorApMultiplier(),
+          facilityBuffs: {}
+        });
+        return;
+      }
+
       const pfNow = this.state.playerFaction || 'arquebus';
       const isSecretFinal =
         m.mode === 'final' &&
@@ -7437,11 +7793,18 @@
         threatBtn.textContent = c.showThreatRange ? '⚠ 危険範囲: ON [T]' : '⚠ 危険範囲 [T]';
       }
 
-      // Special Defense Rule Badge in Combat Topbar
+      // Special Defense Rule / ALLMIND Arena Badge in Combat Topbar
       const ruleBadge = document.getElementById('combat-rule-badge');
       if (ruleBadge) {
         const rDef = c.raidRule && ACGame.getRaidSpecialRule ? ACGame.getRaidSpecialRule(c.raidRule) : null;
-        if (rDef) {
+        if (c.isArena) {
+          ruleBadge.classList.remove('hidden');
+          const isBossArena = c.arenaEntry && c.arenaEntry.category === 'boss';
+          ruleBadge.textContent = isBossArena ? '⚔ ALLMIND ARENA [BOSS強化]' : '⚔ ALLMIND ARENA [強化AI]';
+          ruleBadge.title = 'ALLMIND仮想アリーナ：強化補正＋高度戦術AI稼働中（実機損傷・日数進行なし）';
+          ruleBadge.style.borderColor = isBossArena ? '#f5c542' : '#48e5ff';
+          ruleBadge.style.color = isBossArena ? '#ffe28a' : '#48e5ff';
+        } else if (rDef) {
           ruleBadge.classList.remove('hidden');
           if (c.raidRule === 'survive_5') {
             const remT = Math.max(1, 6 - c.turn);
@@ -7704,8 +8067,12 @@
         const btnResShare = document.getElementById('btn-result-share-x');
         const btnResRetry = document.getElementById('btn-result-retry');
         if (btnResCloseTop) btnResCloseTop.classList.remove('hidden');
-        if (btnResTitle) btnResTitle.classList.remove('hidden');
+        if (btnResTitle) {
+          btnResTitle.textContent = '閉じる（タイトルへ）';
+          btnResTitle.classList.remove('hidden');
+        }
         if (btnResRetry) {
+          btnResRetry.textContent = '↺ 同じ編成で即再戦';
           btnResRetry.classList.toggle('hidden', !this.lastCustomBattleConfig);
         }
         if (btnResShare) {
@@ -7731,6 +8098,169 @@
           }
         }
         document.getElementById('btn-result-ok').textContent = '⚙ 編成を変えて再戦';
+        document.getElementById('modal-result').classList.remove('hidden');
+        return;
+      }
+
+      // ALLMIND Arena Rematch Result (Zero campaign days/damage/COAM impact; yields repeatable Named/Boss scrap slots!)
+      if (m && m.mode === 'arena') {
+        const entry = m.arenaEntry || (ACGame.getArenaChallenger && ACGame.getArenaChallenger(m.arenaId));
+        const lostNames = summary.allies.filter((a) => !a.alive).map((a) => a.name);
+        const survivors = summary.allies.filter((a) => a.alive && !a.escaped).length;
+        const totalAllies = summary.allies.length;
+        let missionRank = null;
+        const scrapDrops = [];
+        let recSummary = '';
+
+        if (summary.outcome === 'victory') {
+          const totalMaxAp = summary.allies.reduce((acc, a) => acc + (a.maxAp || 1), 0);
+          const totalRemAp = summary.allies.reduce((acc, a) => acc + (a.alive ? a.ap : 0), 0);
+          const hpRatio = totalMaxAp > 0 ? (totalRemAp / totalMaxAp) : 1;
+          let score = 100 - Math.max(0, summary.turns - 4) * 7 - lostNames.length * 25 - Math.round((1 - hpRatio) * 35);
+          if (score >= 82 && lostNames.length === 0) missionRank = 'S';
+          else if (score >= 66) missionRank = 'A';
+          else if (score >= 48) missionRank = 'B';
+          else if (score >= 30) missionRank = 'C';
+          else missionRank = 'D';
+
+          // Update persistent Arena clear record
+          if (entry) {
+            if (!this.state.arenaUnlocked) this.state.arenaUnlocked = {};
+            const rec = this.state.arenaUnlocked[entry.id] || { unlockedAtDay: this.state.day || 0, clears: 0, bestTurns: null, bestRank: null };
+            rec.clears = (rec.clears || 0) + 1;
+            const isNewBest = !rec.bestTurns || summary.turns < rec.bestTurns;
+            if (isNewBest) rec.bestTurns = summary.turns;
+            const rankOrder = { S: 5, A: 4, B: 3, C: 2, D: 1 };
+            if (!rec.bestRank || (rankOrder[missionRank] || 0) > (rankOrder[rec.bestRank] || 0)) {
+              rec.bestRank = missionRank;
+            }
+            this.state.arenaUnlocked[entry.id] = rec;
+            recSummary = `通算 ${rec.clears}勝（最速 ${rec.bestTurns}T / 最高 RANK ${rec.bestRank}）${isNewBest ? ' ★最速更新！' : ''}`;
+          }
+
+          // Arena Loot Integration: Base Clear Slot + Corresponding Named (EPIC) or Boss (LEGEND -> MYTHIC) Bonus Slot!
+          if (!Array.isArray(this.state.scrapInventory)) this.state.scrapInventory = [];
+          const activeRoster = this.state.roster.filter((u) => !u.destroyed && !u.isMerc);
+          const rosterIds = activeRoster.map((u) => u.templateId || u.id).filter(Boolean);
+          const rosterSprites = activeRoster.map((u) => u.sprite).filter(Boolean);
+          const hasAcRoster = activeRoster.some((u) => ACGame.getUnitChassisType(u) === 'ac');
+          const pickChassis = () => (hasAcRoster ? (Math.random() < 0.82 ? 'ac' : 'mt') : 'mt');
+          const srcLabel = entry ? `ARENA:${entry.title}` : m.title;
+          const shopStage = ACGame.getShopUnlockStage ? ACGame.getShopUnlockStage(this.state) : 0;
+          const highBonus = missionRank === 'S' || !!this.state.hardMode;
+
+          // Slot 1: Base Clear Slot (COMMON / UNCOMMON / RARE -> feeds 5->1 re-roll loop)
+          const rBase = Math.random();
+          let baseTier = 'common';
+          if (shopStage >= 2) baseTier = rBase < 0.42 ? 'rare' : rBase < 0.85 ? 'uncommon' : 'common';
+          else if (shopStage === 1) baseTier = rBase < 0.28 ? 'rare' : rBase < 0.72 ? 'uncommon' : 'common';
+          else baseTier = rBase < 0.16 ? 'rare' : rBase < 0.54 ? 'uncommon' : 'common';
+          const basePart = ACGame.rollScrapPart(baseTier, pickChassis(), srcLabel, this.state.day || 0, {
+            slotLabel: 'アリーナ基本枠',
+            rosterIds,
+            rosterSprites
+          });
+          this.state.scrapInventory.unshift(basePart);
+          scrapDrops.push(basePart);
+
+          // Slot 2: Arena Target Category Bonus Slot (Named -> EPIC chance / Boss -> LEGEND + MYTHIC promotion!)
+          if (entry && entry.category === 'boss') {
+            const rBoss = Math.random();
+            const legendRate = highBonus ? 0.36 : 0.28;
+            const bossTier = rBoss < legendRate ? 'legend' : rBoss < legendRate + 0.52 ? 'epic' : 'rare';
+            const bossPart = ACGame.rollScrapPart(bossTier, pickChassis(), `${srcLabel}（ボス再戦）`, this.state.day || 0, {
+              slotLabel: 'アリーナ・ボス再戦枠',
+              rosterIds,
+              rosterSprites
+            });
+            this.state.scrapInventory.unshift(bossPart);
+            scrapDrops.push(bossPart);
+          } else {
+            const rMerc = Math.random();
+            const epicRate = highBonus ? 0.45 : 0.38;
+            const mercTier = rMerc < epicRate ? 'epic' : rMerc < epicRate + 0.42 ? 'rare' : 'uncommon';
+            const mercPart = ACGame.rollScrapPart(mercTier, pickChassis(), `${srcLabel}（ネームド再戦）`, this.state.day || 0, {
+              slotLabel: 'アリーナ・ネームド再戦枠',
+              rosterIds,
+              rosterSprites
+            });
+            this.state.scrapInventory.unshift(mercPart);
+            scrapDrops.push(mercPart);
+          }
+
+          if (scrapDrops.length > 0) {
+            const dropTxt = scrapDrops
+              .map((p) => `[${(ACGame.getPartRarityDef(p.rarity) || {}).label || 'COMMON'}]${p.name}${p.synergy ? `(★${p.synergy.matchLabel}同調)` : ''}`)
+              .join(' / ');
+            const hasHigh = scrapDrops.some((p) => p.rarity === 'epic' || p.rarity === 'legend' || p.rarity === 'mythic');
+            this.addSitrep(`【ALLMINDアリーナ報酬（${scrapDrops.length}枠）】${dropTxt} をガレージ倉庫へ転送。`, hasHigh ? 'gold' : 'cyan');
+          }
+          this.saveCampaign();
+        }
+
+        const titleEl = document.getElementById('result-title');
+        titleEl.textContent =
+          summary.outcome === 'victory' ? 'ARENA SIMULATION CLEARED'
+            : summary.outcome === 'retreat' ? 'ARENA SIMULATION ABORTED'
+              : 'ARENA SIMULATION FAILED';
+        titleEl.className = `result-title ${summary.outcome === 'victory' ? 'gold' : 'coral'}`;
+
+        const rankHtml = missionRank
+          ? `<div class="rank-stamp-row"><div><div class="sub-title" style="margin-bottom:2px;">ALLMIND ARENA EVALUATION</div><div class="unit-sub">${missionRank === 'S' ? 'Sランク制覇！高レア抽選率がブーストされました！' : '強化再戦シミュレーション 総合評価'}</div></div><div class="rank-stamp rank-${missionRank}">RANK ${missionRank}</div></div>`
+          : '';
+        const topRarity = scrapDrops.reduce((best, p) => {
+          const ob = (ACGame.getPartRarityDef(best) || {}).order || 0;
+          const op = (ACGame.getPartRarityDef(p.rarity) || {}).order || 0;
+          return op > ob ? p.rarity : best;
+        }, 'common');
+        const scrapHtml = scrapDrops.length > 0
+          ? `<div class="scrap-drop-box rarity-card-${topRarity}">
+              <div class="scrap-drop-kicker">⚙ ALLMIND ARENA SCRAP REWARD // 再戦スクラップ報酬（${scrapDrops.length}枠・ガレージ倉庫へ格納）</div>
+              <div class="scrap-slot-list">
+                ${scrapDrops
+                  .map((p) => {
+                    const gCls = (p.rollPct || 0) >= 88 ? 'top' : (p.rollPct || 0) >= 66 ? 'high' : 'std';
+                    const gTag = p.rollGrade ? `<span class="roll-grade-badge grade-${gCls}">${p.rollGrade}</span>` : '';
+                    const synLine = p.synergy
+                      ? `<div class="synergy-line ${p.rarity === 'mythic' ? 'mythic' : 'active'}">★ ${p.rarity === 'mythic' ? 'MYTHIC昇格・専用同調' : 'レア専用同調'}【${p.synergy.matchLabel}】：${p.synergy.bonusText}</div>`
+                      : '';
+                    return `<div class="scrap-slot-row rarity-row-${p.rarity}">
+                      <div class="scrap-drop-main"><span class="scrap-slot-tag">${p.slotLabel || '報酬枠'}</span>${this.renderRarityBadgeHtml(p.rarity)}${gTag} <strong>${p.name}</strong> <span class="badge">${p.chassis === 'ac' ? 'AC' : 'MT'}</span></div>
+                      <div class="scrap-drop-sub">${p.effectText}</div>
+                      ${synLine}
+                    </div>`;
+                  })
+                  .join('')}
+              </div>
+            </div>`
+          : '';
+        const mvpHtml = this.renderBattleMvpHtml(summary.allies);
+        document.getElementById('result-details').innerHTML = `
+          ${rankHtml}
+          <div>模擬戦: <strong>${m.title}</strong>${this.state.hardMode ? ' <span class="coral">[HARD]</span>' : ''}</div>
+          <div>経過ターン: <strong class="gold">${summary.turns}ターン</strong> / 敵撃破: <strong class="cyan">${summary.enemiesDestroyed}/${summary.enemiesTotal}</strong> / 生存: <strong class="green">${survivors}/${totalAllies}機</strong></div>
+          ${recSummary ? `<div class="gold" style="margin-top:5px;font-size:12px;">🏆 アリーナ戦績: ${recSummary}</div>` : ''}
+          ${scrapHtml}
+          ${mvpHtml}
+          <div class="muted-note" style="margin-top:8px;">※ALLMIND仮想アリーナのため、キャンペーン日数・維持費・勢力情勢・実機APは一切変化しません。</div>
+        `;
+        this.hydrateResultMvpIcons(summary.allies);
+
+        const btnResCloseTopAr = document.getElementById('btn-result-close-top');
+        const btnResTitleAr = document.getElementById('btn-result-title');
+        const btnResShareAr = document.getElementById('btn-result-share-x');
+        const btnResRetryAr = document.getElementById('btn-result-retry');
+        if (btnResCloseTopAr) btnResCloseTopAr.classList.add('hidden');
+        if (btnResShareAr) btnResShareAr.classList.add('hidden');
+        if (btnResTitleAr) {
+          btnResTitleAr.textContent = '⚔ アリーナ一覧へ';
+          btnResTitleAr.classList.remove('hidden');
+        }
+        if (btnResRetryAr) {
+          btnResRetryAr.textContent = '↺ 同じ相手と即再戦';
+          btnResRetryAr.classList.toggle('hidden', !this.lastArenaBattleConfig);
+        }
+        document.getElementById('btn-result-ok').textContent = '司令室へ帰還';
         document.getElementById('modal-result').classList.remove('hidden');
         return;
       }
@@ -7944,6 +8474,9 @@
         }
       }
 
+      // Unlock newly defeated Named Mercenaries & Bosses in ALLMIND Arena (persisted in campaign save!)
+      const newlyUnlockedArena = this.unlockArenaByDefeatedIds(summary.defeatedEnemyIds || []);
+
       // Slot-Based Post-Battle Scrap Recovery (NO drops from standard mob enemies! MH4G-style stat variance + rare unit synergies!)
       // - Base Reward: 1 drop slot per battle clear (COMMON / UNCOMMON / RARE)
       // - Named Mercenary Defeated: +1 bonus slot (adds chance for EPIC)
@@ -8086,6 +8619,7 @@
           <div class="balance-row total"><span>純収支 (NET BALANCE)</span><span class="${netProfit >= 0 ? 'cyan' : 'coral'}">${netProfit >= 0 ? '+' : ''}${netProfit.toLocaleString()} COAM</span></div>
         </div>
         ${scrapHtml}
+        ${newlyUnlockedArena.length > 0 ? `<div class="arena-unlock-callout"><strong>⚔ ALLMIND ARENA 新規解放！</strong><br>${newlyUnlockedArena.map((c) => `・[${c.rank}] ${c.title}（${c.category === 'boss' ? 'BOSS / LEGEND・MYTHIC枠' : 'NAMED / EPIC枠'}）`).join('<br>')}</div>` : ''}
         ${mvpHtml}
         ${promoNotes.length > 0 ? `<div class="gold" style="margin-top:6px;">★ 熟練昇格: ${promoNotes.join(' / ')}</div>` : ''}
         ${unlockMsg ? `<div class="cyan" style="margin-top:8px;">★ 新領域解放: ${unlockMsg}</div>` : ''}
@@ -8261,6 +8795,18 @@
         this.pendingMission = null;
         this.showScreen('title');
         this.openCustomBattleModal();
+        return;
+      }
+      if (this.pendingMission && this.pendingMission.mode === 'arena') {
+        const reopenArena = !!this.returnToArenaAfterBattle;
+        this.returnToArenaAfterBattle = false;
+        this.pendingMission = null;
+        this.showScreen('strategy');
+        this.setGameSpeed(0);
+        this.renderStrategyUI();
+        if (reopenArena) {
+          this.openArenaModal();
+        }
         return;
       }
       if (this.state.flags.final_victory_ending) {
@@ -8771,6 +9317,16 @@
       const pf = s.playerFaction || 'arquebus';
       const ownedBaseNodes = s.nodes.filter((n) => !n.isFinalNode && n.owner === pf);
       const builtFacCnt = ownedBaseNodes.filter((n) => !!this.getNodeFacility(n.id)).length;
+      const openArenaBtn = document.getElementById('btn-open-arena');
+      const hudArenaBtn = document.getElementById('btn-hud-arena');
+      const arenaAllCnt = (ACGame.ARENA_CHALLENGERS || []).length;
+      const arenaUnlCnt = (ACGame.ARENA_CHALLENGERS || []).filter((c) => s.arenaUnlocked && s.arenaUnlocked[c.id]).length;
+      if (openArenaBtn) {
+        openArenaBtn.textContent = `⚔ アリーナ (${arenaUnlCnt}/${arenaAllCnt})`;
+      }
+      if (hudArenaBtn) {
+        hudArenaBtn.textContent = arenaUnlCnt > 0 ? `⚔ ARENA (${arenaUnlCnt})` : '⚔ ARENA';
+      }
       const openFacBtn = document.getElementById('btn-open-facilities');
       if (openFacBtn) {
         openFacBtn.disabled = ownedBaseNodes.length === 0;

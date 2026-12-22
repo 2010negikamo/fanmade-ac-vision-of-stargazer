@@ -254,6 +254,8 @@
       this.overseerPressure = !!missionConfig.overseerPressure;
       this.isRaidDefense = !!missionConfig.isRaidDefense;
       this.raidRule = missionConfig.raidRule || null;
+      this.isArena = !!missionConfig.isArena;
+      this.arenaEntry = missionConfig.arenaEntry || null;
       this.hitstopUntil = 0;
       this.juiceOverlay = null;
       this.rivalPairsFired = new Set();
@@ -342,32 +344,45 @@
 
       // Spawn Enemies on East side (cols 6-8)
       const enemySpots = this.findOpenSpawns(7, 8, 9).concat(this.findOpenSpawns(5, 6, 9));
-      if (enemyList.length === 0) {
-        enemyList.push('rlf_mt', 'rlf_mt', 'baws_quad');
+      if (Array.isArray(missionConfig.arenaEnemySpecs) && missionConfig.arenaEnemySpecs.length > 0) {
+        missionConfig.arenaEnemySpecs.forEach((spec, idx) => {
+          if (!spec) return;
+          const spot = enemySpots[idx % enemySpots.length] || { x: 8, y: idx % 9 };
+          const clone = Object.assign({}, spec);
+          if (this.hardMode) {
+            clone.ap = Math.round(clone.ap * 1.15);
+            clone.atk = Math.round(clone.atk * 1.10);
+          }
+          this.units.push(this.createUnit(clone, 'enemy', spot.x, spot.y, idx));
+        });
+      } else {
+        if (enemyList.length === 0) {
+          enemyList.push('rlf_mt', 'rlf_mt', 'baws_quad');
+        }
+        enemyList.forEach((tplId, idx) => {
+          const tpl = ACGame.UNIT_TEMPLATES[tplId];
+          if (!tpl) return;
+          const spot = enemySpots[idx % enemySpots.length] || { x: 8, y: idx % 9 };
+          const clone = Object.assign({}, tpl);
+          if (missionConfig.softened) {
+            clone.ap = Math.round(clone.ap * 0.85);
+            clone.atk = Math.round(clone.atk * 0.90);
+          }
+          if (this.hqSupportCount > 0) {
+            const hqMult = 1 + Math.min(0.32, this.hqSupportCount * 0.08);
+            clone.ap = Math.round(clone.ap * hqMult);
+          }
+          if (this.overseerPressure) {
+            clone.ap = Math.round(clone.ap * 1.15);
+            clone.atk = Math.round(clone.atk * 1.10);
+          }
+          if (this.hardMode) {
+            clone.ap = Math.round(clone.ap * 1.25);
+            clone.atk = Math.round(clone.atk * 1.15);
+          }
+          this.units.push(this.createUnit(clone, 'enemy', spot.x, spot.y, idx));
+        });
       }
-      enemyList.forEach((tplId, idx) => {
-        const tpl = ACGame.UNIT_TEMPLATES[tplId];
-        if (!tpl) return;
-        const spot = enemySpots[idx % enemySpots.length] || { x: 8, y: idx % 9 };
-        const clone = Object.assign({}, tpl);
-        if (missionConfig.softened) {
-          clone.ap = Math.round(clone.ap * 0.85);
-          clone.atk = Math.round(clone.atk * 0.90);
-        }
-        if (this.hqSupportCount > 0) {
-          const hqMult = 1 + Math.min(0.32, this.hqSupportCount * 0.08);
-          clone.ap = Math.round(clone.ap * hqMult);
-        }
-        if (this.overseerPressure) {
-          clone.ap = Math.round(clone.ap * 1.15);
-          clone.atk = Math.round(clone.atk * 1.10);
-        }
-        if (this.hardMode) {
-          clone.ap = Math.round(clone.ap * 1.25);
-          clone.atk = Math.round(clone.atk * 1.15);
-        }
-        this.units.push(this.createUnit(clone, 'enemy', spot.x, spot.y, idx));
-      });
 
       // Spawn Enemy-Hired Independent Mercenary (if enemy faction hired one!)
       if (missionConfig.enemyMerc) {
@@ -396,6 +411,9 @@
 
       this.recomputeVision();
       this.pushFeed(`作戦開始: ${missionConfig.title}`);
+      if (this.isArena && this.arenaEntry) {
+        this.pushFeed(`⚔ ALLMIND ARENA：強化パラメータ＋高度戦術AI稼働中（対象：${this.arenaEntry.title}）`);
+      }
       if (this.env) {
         this.pushFeed(`${this.env.icon} 戦場環境【${this.env.name}】：${this.env.summary}`);
       }
@@ -638,7 +656,7 @@
         skillUsesLeft: (data.skill && data.skill.maxUses) ? data.skill.maxUses : null,
         skillMaxUses: (data.skill && data.skill.maxUses) ? data.skill.maxUses : null,
         acs: 0,
-        acsMax: data.id === 'boss_nineball_seraph' ? 340 : (data.id === 'boss_nineball' ? 240 : (data.id === 'boss_white_glint' ? 240 : (data.isFinalBoss ? 220 : (data.isBoss ? 170 : 100)))),
+        acsMax: (data.id === 'boss_nineball_seraph' ? 340 : (data.id === 'boss_nineball' ? 240 : (data.id === 'boss_white_glint' ? 240 : (data.isFinalBoss ? 220 : (data.isBoss ? 170 : 100))))) + (data.acsMaxBonus || 0),
         staggered: false,
         guarding: false,
         moved: false,
@@ -2495,12 +2513,17 @@
             const allies = this.units.filter((a) => a.side === 'ally' && a.alive && !a.escaped);
             if (allies.length === 0) break;
 
-            // Pick priority target (Bait expendables draw aggro, else prioritize CLOSEST frontline ally!)
+            // Pick priority target (Arena uses tighter target selection prioritizing low-AP / healers / high-threat ACs!)
             let target = allies[0];
             let bestTargetScore = Infinity;
             for (const a of allies) {
               const d = Math.abs(a.x - e.x) + Math.abs(a.y - e.y);
-              const score = d * (a.expendable ? 0.45 : 1.0) + (a.ap / a.maxAp) * 0.35;
+              let score;
+              if (this.isArena) {
+                score = d * (a.expendable ? 0.82 : 1.0) + (a.ap / Math.max(1, a.maxAp)) * 1.45 - (a.isHealer ? 1.4 : 0) - (a.staggered ? 1.6 : 0) - (a.atk >= 200 ? 0.45 : 0);
+              } else {
+                score = d * (a.expendable ? 0.45 : 1.0) + (a.ap / a.maxAp) * 0.35;
+              }
               if (score < bestTargetScore) {
                 bestTargetScore = score;
                 target = a;
@@ -2535,8 +2558,8 @@
               let sc = 0;
 
               if (canShootAny) {
-                sc += 1000 + (canShootTarget ? 60 : 0);
-                sc += (tInfo.defBonus || 0) * 80 + (tInfo.atkBonus || 0) * 60;
+                sc += 1000 + (canShootTarget ? (this.isArena ? 95 : 60) : 0);
+                sc += (tInfo.defBonus || 0) * (this.isArena ? 115 : 80) + (tInfo.atkBonus || 0) * (this.isArena ? 90 : 60);
                 sc -= pathDist * 4;
                 // White Glint aggressively rushes within distance <= 2 when Assault Armor is ready!
                 if (isWhiteGlint && e.aaCd === 0) {
@@ -2548,11 +2571,11 @@
                 }
               } else {
                 sc -= pathDist * 30;
-                sc += (tInfo.defBonus || 0) * 6 + (tInfo.atkBonus || 0) * 5;
+                sc += (tInfo.defBonus || 0) * (this.isArena ? 12 : 6) + (tInfo.atkBonus || 0) * (this.isArena ? 10 : 5);
                 if (mx !== e.x || my !== e.y) sc += 2;
               }
 
-              if (tInfo.hazardDmg) sc -= 35;
+              if (tInfo.hazardDmg) sc -= (this.isArena ? 65 : 35);
 
               if (sc > bestMoveScore) {
                 bestMoveScore = sc;
@@ -2574,6 +2597,15 @@
             const shootable = allies.filter((a) => atkSet.has(`${a.x},${a.y}`));
             if (shootable.length > 0) {
               shootable.sort((a, b) => {
+                if (this.isArena) {
+                  const stagDiff = (b.staggered ? 1 : 0) - (a.staggered ? 1 : 0);
+                  if (stagDiff !== 0) return stagDiff;
+                  const healDiff = (b.isHealer ? 1 : 0) - (a.isHealer ? 1 : 0);
+                  if (healDiff !== 0) return healDiff;
+                  const ratioDiff = (a.ap / Math.max(1, a.maxAp)) - (b.ap / Math.max(1, b.maxAp));
+                  if (Math.abs(ratioDiff) > 0.12) return ratioDiff;
+                  return a.ap - b.ap;
+                }
                 const expDiff = (a.expendable ? 0 : 1) - (b.expendable ? 0 : 1);
                 if (expDiff !== 0) return expDiff;
                 const da = Math.abs(a.x - e.x) + Math.abs(a.y - e.y);
@@ -2652,11 +2684,37 @@
 
               const { dmg } = this.computeDamagePreview(e, victim, false);
               this.checkRivalBanter(e, victim);
+              // Arena Tighter AI: Named/Boss Arena challengers actively unleash their signature skills on cooldown!
+              const canArenaSkill =
+                this.isArena &&
+                !isWhiteGlint && !isNineball && !isSeraph &&
+                e.skill &&
+                (e.skillCd || 0) === 0 &&
+                !this.isHealSkill(e.skill) &&
+                e.skill.type !== 'scan' &&
+                (Math.abs(e.x - victim.x) + Math.abs(e.y - victim.y)) <= Math.max(e.range, e.skill.range || e.range);
+
               // Nine-Ball / Seraph 2nd action fires shoulder grenade AoE; Seraph 3rd action in Phase 2 fires Moonlight Slash; White Glint Reboot 3rd action fires Overed Missile Salvo!
               const isNineballGrenade = (isNineball || isSeraph) && actIdx === 1;
               const isSeraphMoonlight = isSeraph && actIdx === 2;
               const isWhiteGlintSalvo = isWhiteGlint && (e.rebooted ? actIdx === 3 : actIdx === 2);
-              if (isNineballGrenade || isSeraphMoonlight || isWhiteGlintSalvo || (e.isBoss && !isWhiteGlint && this.turn % 2 === 0 && e.uid !== telegraphedBossUid && (e.weaponType === 'coral' || e.weaponType === 'missile_swarm' || e.weaponType === 'plasma_burst'))) {
+              if (canArenaSkill) {
+                e.skillCd = Math.max(2, e.skill.cd || 2);
+                const skMult = Math.min(1.58, Math.max(1.18, (e.skill.mult || 1.35) * 0.84));
+                const skAcs = Math.min(64, Math.max(34, Math.round((e.skill.acs || 46) * 0.72)));
+                this.pushFeed(`⚔ [ARENA AI] ${e.name} が固有スキル【${e.skill.name}】を発動！`);
+                this.addFloatText(e.x, e.y, e.skill.name, '#ff9944', -14);
+                if (e.skill.type === 'aoe_arc') {
+                  allies.forEach((a) => {
+                    if (Math.abs(a.x - victim.x) + Math.abs(a.y - victim.y) <= 1) {
+                      const { dmg: aDmg } = this.computeDamagePreview(e, a, false);
+                      this.applyDamage(a, Math.round(aDmg * Math.min(1.30, skMult)), skAcs, 1.15, e);
+                    }
+                  });
+                } else {
+                  this.applyDamage(victim, Math.round(dmg * skMult), skAcs, 1.15, e);
+                }
+              } else if (isNineballGrenade || isSeraphMoonlight || isWhiteGlintSalvo || (e.isBoss && !isWhiteGlint && this.turn % 2 === 0 && e.uid !== telegraphedBossUid && (e.weaponType === 'coral' || e.weaponType === 'missile_swarm' || e.weaponType === 'plasma_burst'))) {
                 this.pushFeed(
                   isSeraphMoonlight
                     ? `ナインボール＝セラフ第2形態・3連撃【月光レーザーブレード光波】！`
@@ -2670,13 +2728,14 @@
                   if (Math.abs(a.x - victim.x) + Math.abs(a.y - victim.y) <= 1) {
                     const { dmg: aoeDmg } = this.computeDamagePreview(e, a, false);
                     const mult = isWhiteGlintSalvo ? 1.08 : (isSeraphMoonlight ? 1.05 : 0.92);
-                    const acsHit = isWhiteGlintSalvo ? 48 : (isSeraph ? 42 : 38);
+                    const acsHit = isWhiteGlintSalvo ? 48 : (isSeraph ? 42 : (this.isArena ? 44 : 38));
                     this.applyDamage(a, Math.round(aoeDmg * mult), acsHit, (isSeraph || isWhiteGlintSalvo) ? 1.2 : 1.0, e);
                   }
                 });
               } else {
                 const singleDmg = isWhiteGlint && e.rebooted ? Math.round(dmg * 1.08) : dmg;
-                this.applyDamage(victim, singleDmg, isWhiteGlint ? (e.rebooted ? 48 : 38) : (isSeraph ? 42 : (isNineball ? 38 : 28)), 1.0, e);
+                const baseAcs = isWhiteGlint ? (e.rebooted ? 48 : 38) : (isSeraph ? 42 : (isNineball ? 38 : (this.isArena ? 34 : 28)));
+                this.applyDamage(victim, singleDmg, baseAcs, 1.0, e);
                 this.pushFeed(
                   isWhiteGlint
                     ? `${e.name} が ${victim.name} へ超高速射撃（${singleDmg}ダメージ）！`
@@ -3113,6 +3172,10 @@
         .filter((u) => u.side === 'enemy' && !u.alive && (u.isEnemyMerc || namedMercTemplateIds.has(u.templateId)))
         .map((u) => u.name);
       const bossesDefeated = this.units.filter((u) => u.side === 'enemy' && !u.alive && (u.isBoss || u.isFinalBoss)).length;
+      const defeatedEnemyIds = this.units
+        .filter((u) => u.side === 'enemy' && !u.alive)
+        .map((u) => u.templateId)
+        .filter(Boolean);
 
       const realAllies = this.units.filter((u) => u.side === 'ally' && !u.defector);
       const summary = {
@@ -3125,6 +3188,7 @@
         enemyMercDefeated,
         namedMercSlain,
         bossesDefeated,
+        defeatedEnemyIds,
         hadBoss: this.units.some((u) => u.side === 'enemy' && u.isBoss),
         icewormSlain: this.units.some((u) => u.side === 'enemy' && u.templateId === 'iceworm' && !u.alive),
         nineballSlain: this.units.some((u) => u.side === 'enemy' && u.templateId === 'boss_nineball' && !u.alive),

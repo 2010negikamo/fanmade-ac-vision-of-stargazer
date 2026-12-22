@@ -10,7 +10,7 @@
   <meta property="og:description" content="AC6非公式ファンメイド二次創作ストラテジーゲーム（非営利・無料・PC/スマホ対応）。全6勢力・9×9戦術バトル・オリジナルシンセBGM搭載。制作：葱鴨　草餅 (@Negi_kamo1020)" />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary" />
-  <title>ARMORED CORE: VISION OF STARGAZER // ver.3.9.4</title>
+  <title>ARMORED CORE: VISION OF STARGAZER // ver.3.9.5</title>
   <link rel="icon" href="assets/icon.ico?v=5" sizes="any" />
   <link rel="icon" type="image/png" href="assets/icon.png?v=5" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -30,7 +30,7 @@
     </div>
     <div class="title-hud">
       <div class="title-top-bar">
-        <span id="game-version-top">ALLMIND // TACTICAL SIMULATION — ver.3.9.4</span>
+        <span id="game-version-top">ALLMIND // TACTICAL SIMULATION — ver.3.9.5</span>
         <span class="title-live-pill"><span class="live-dot"></span> RUBICON III ORBITAL UPLINK : ACTIVE</span>
       </div>
 
@@ -128,7 +128,7 @@
             <button id="btn-title-changelog" class="ac-btn cyan-outline title-changelog-btn" title="アップデート履歴（パッチノート）を確認します">
               <span class="btn-tag">08</span>
               <span class="title-cl-main">CHANGELOG</span>
-              <span class="title-cl-sub" id="title-changelog-sub">更新履歴・パッチノート (ver.3.9.4)</span>
+              <span class="title-cl-sub" id="title-changelog-sub">更新履歴・パッチノート (ver.3.9.5)</span>
             </button>
             <button id="btn-post-x" class="ac-btn title-x-btn" title="X (Twitter) の投稿画面を開きます">
               <span class="x-logo-badge">𝕏</span>
@@ -155,7 +155,7 @@
       </div>
 
       <div class="title-footer">
-        <span id="game-version-footer">ARMORED CORE: VISION OF STARGAZER // ver.3.9.4 // 9×9 GRID STRATEGY</span>
+        <span id="game-version-footer">ARMORED CORE: VISION OF STARGAZER // ver.3.9.5 // 9×9 GRID STRATEGY</span>
         <span>UNOFFICIAL FAN-MADE STRATEGY // CREATED BY 葱鴨　草餅 (@Negi_kamo1020)</span>
       </div>
     </div>
@@ -243,6 +243,7 @@
       </div>
 
       <div class="hud-sys-btns">
+        <button id="btn-hud-arena" class="ac-btn mini cyan-outline" title="ALLMIND仮想アリーナ（撃破済みネームド・ボスと強化仕様で再戦／日数経過なし）">⚔ ARENA</button>
         <button id="btn-hud-lore" class="ac-btn mini gold-outline" title="AC6 世界観・勢力ガイド">LORE</button>
         <button id="btn-hud-tutorial" class="ac-btn mini cyan-outline" title="チュートリアル・操作説明">GUIDE</button>
         <button id="btn-hud-settings" class="ac-btn mini" title="音量・フルスクリーン・表示設定">SETTINGS</button>
@@ -299,6 +300,7 @@
         <div class="map-stage">
           <canvas id="strategy-map-canvas" width="640" height="360"></canvas>
           <div class="map-controls" title="ホイールで拡大縮小 / ドラッグで移動">
+            <button id="btn-open-arena" class="ac-btn mini cyan-outline" title="ALLMIND仮想アリーナ（撃破済みネームド傭兵・ボスと再戦してパーツ厳選／日数経過なし）">⚔ アリーナ (0/0)</button>
             <button id="btn-open-facilities" class="ac-btn mini gold-outline" title="占拠した自軍拠点の施設建設・管理画面を開きます（どの拠点を選択中でも開けます）">🏗 施設管理 (0/0)</button>
             <button id="btn-jump-undefended" class="ac-btn mini gold-outline" title="守備隊が0機（G0）の自軍拠点へ順番にカメラ移動＆選択します">🛡 無防備 (0)</button>
             <button id="btn-map-zoom-in" class="ac-btn mini">＋</button>
@@ -1184,6 +1186,43 @@
     </div>
   </div>
 
+  <!-- ========== ALLMIND ARENA REMATCH SIMULATION MODAL ========== -->
+  <div id="modal-arena" class="modal-backdrop hidden">
+    <div class="ac-modal xwide">
+      <div class="modal-header">
+        <span id="arena-modal-title">ALLMIND ARENA // 仮想戦闘シミュレーション再戦</span>
+        <button id="btn-close-arena" class="ac-btn mini">閉じる</button>
+      </div>
+      <div class="modal-body scrollable">
+        <div class="arena-intro-banner">
+          <div class="arena-intro-title">⚔ ALLMIND COMBAT EVALUATION PROGRAM // 撃破済み強敵・強化再戦シミュレーター</div>
+          <div class="arena-intro-sub">
+            キャンペーン本編で撃破したネームド傭兵・エース・大型ボスと<strong>強化仕様（AP/ATK/PA増強＋高度戦術AI）</strong>で何度でも再戦可能。<br>
+            <span class="cyan">● 日数進行・維持費・出撃費・実機損傷・勢力情勢への影響は一切なし</span> ／
+            <span class="gold">● 自軍の装備パーツ・専用同調は有効</span> ／
+            <span class="arena-mythic-hint">● 勝利で報酬枠＋強化厳選枠（ネームド: EPIC枠 / ボス: LEGEND＆MYTHIC昇格枠）を獲得！</span>
+          </div>
+          <div class="arena-progress-row">
+            <span id="arena-progress-unlocked" class="badge cyan">解放: 0 / 0</span>
+            <span id="arena-progress-clears" class="badge gold">通算勝利: 0勝</span>
+            <span id="arena-scrap-count" class="badge">スクラップ倉庫: 0個</span>
+          </div>
+        </div>
+        <div id="arena-filter-bar" class="arena-filter-bar" role="tablist" aria-label="アリーナ絞り込み">
+          <button type="button" class="ac-btn mini gold-outline arena-filter-btn active" data-afilter="all">すべて</button>
+          <button type="button" class="ac-btn mini arena-filter-btn" data-afilter="unlocked">解放済みのみ</button>
+          <button type="button" class="ac-btn mini arena-filter-btn" data-afilter="named">ネームド傭兵・エース (EPIC枠)</button>
+          <button type="button" class="ac-btn mini arena-filter-btn" data-afilter="boss">大型兵器・ボス (LEGEND・MYTHIC枠)</button>
+        </div>
+        <div id="arena-challenger-grid" class="arena-grid"></div>
+      </div>
+      <div class="modal-footer arena-modal-footer">
+        <span class="muted-note">※カスタム演習（FREE BATTLE）とは完全分離されています。ここで入手したパーツはガレージで換装・5→1再合成が可能です。</span>
+        <button id="btn-arena-open-garage" class="ac-btn mini gold-outline">⚙ ガレージ（パーツ換装・5→1再合成）</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ========== ENDING COLLECTION & UNIT PIXEL GALLERY MODAL ========== -->
   <div id="modal-gallery" class="modal-backdrop hidden">
     <div class="ac-modal xwide">
@@ -1425,7 +1464,7 @@
           <div class="sub-title">アップデート確認 [UPDATE CHECKER — GitHub Releases連携]</div>
           <div class="setting-row">
             <div class="setting-info">
-              <div class="setting-label">現在のバージョン：<span id="set-current-version" class="gold">ver.3.9.4</span></div>
+              <div class="setting-label">現在のバージョン：<span id="set-current-version" class="gold">ver.3.9.5</span></div>
               <div id="set-update-status" class="setting-desc">起動時に自動で最新版をチェックし、新バージョンがあればポップアップでお知らせします（オフライン時はスキップ）。</div>
             </div>
             <div class="setting-control" style="gap:6px;flex-wrap:wrap;justify-content:flex-end;">
@@ -1456,7 +1495,7 @@
     </div>
   </div>
 
-  <!-- ========== IN-GAME CHANGELOG MODAL (ver.3.9.4) ========== -->
+  <!-- ========== IN-GAME CHANGELOG MODAL (ver.3.9.5) ========== -->
   <div id="modal-changelog" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="changelog-modal-title">
     <div class="ac-modal xwide changelog-modal">
       <div class="modal-header">
@@ -1509,12 +1548,12 @@
         <div class="update-ver-compare">
           <div class="update-ver-box">
             <span class="update-ver-label">現在</span>
-            <strong id="update-modal-cur-ver">ver.3.9.4</strong>
+            <strong id="update-modal-cur-ver">ver.3.9.5</strong>
           </div>
           <span class="update-ver-arrow">▶</span>
           <div class="update-ver-box latest">
             <span class="update-ver-label">最新</span>
-            <strong id="update-modal-new-ver" class="gold">ver.3.9.4</strong>
+            <strong id="update-modal-new-ver" class="gold">ver.3.9.5</strong>
           </div>
         </div>
         <div id="update-modal-notes" class="briefing-box" style="margin-top:10px;"></div>

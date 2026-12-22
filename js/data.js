@@ -7,7 +7,7 @@
 (function () {
   const ACGame = (window.ACGame = window.ACGame || {});
 
-  ACGame.VERSION = '3.9.4';
+  ACGame.VERSION = '3.9.5';
 
   ACGame.FACTION_INFO = {
     arquebus: { name: 'アーキバス', color: '#48e5ff', accent: '#f0c24b' },
@@ -6103,5 +6103,372 @@
       speaker: speakers[pf] || speakers.arquebus,
       line: table[topic] || table.default
     };
+  };
+
+  // ============================================================
+  // ARENA REMATCH (ALLMIND SIMULATION) — ver.3.9.4
+  // Unlocked by defeating campaign named mercenaries & bosses.
+  // Enhanced specs + tighter AI; yields Named (EPIC) / Boss (LEGEND/MYTHIC) scrap slots.
+  // ============================================================
+  ACGame.ARENA_CHALLENGERS = [
+    // --- NAMED MERCENARIES & FACTION ACES (EPIC Bonus Slot) ---
+    {
+      id: 'rummy', matchIds: ['rummy', 'merc_rummy'], category: 'named', rank: '29 / D',
+      title: 'インビンシブル・ラミー [MAD STOMP]', terrain: 'grid', escorts: ['rad_mt'],
+      arenaBuff: { apMult: 1.24, atkMult: 1.15, defAdd: 4, paAdd: 240 },
+      desc: 'ALLMIND解析：チェーンソー特化近接機。模擬戦仕様ではPA展開と装甲強化により突進耐性が大幅向上。'
+    },
+    {
+      id: 'merc_nosaac', matchIds: ['merc_nosaac'], category: 'named', rank: '26 / C',
+      title: 'ノーザーク [BITTER PROMISE]', terrain: 'city', escorts: ['coyote_mt'],
+      arenaBuff: { apMult: 1.22, atkMult: 1.14, defAdd: 4, paAdd: 240 },
+      desc: 'ALLMIND解析：高火力爆装AC。遮蔽越しのグレネード飽和射撃を積極的に選択するよう戦術AIを調整。'
+    },
+    {
+      id: 'little_ziyi', matchIds: ['little_ziyi'], category: 'named', rank: '25 / C',
+      title: 'リトル・ツィイー [YUE YU]', terrain: 'dam', escorts: ['rlf_mt'],
+      arenaBuff: { apMult: 1.24, atkMult: 1.14, defAdd: 4, paAdd: 220 },
+      desc: 'ALLMIND解析：解放戦線の若手エース。中近距離の機動戦データを拡張し反応速度を強化。'
+    },
+    {
+      id: 'coyote_ac_slow', matchIds: ['coyote_ac_slow'], category: 'named', rank: '24 / C',
+      title: 'スロウ・ランナー [コヨーテス幹部]', terrain: 'grid', escorts: ['coyote_mt'],
+      arenaBuff: { apMult: 1.22, atkMult: 1.14, defAdd: 4, paAdd: 220 },
+      desc: 'ALLMIND解析：コヨーテス実戦幹部。実戦ログに基づき継戦能力と照準精度を補正済み。'
+    },
+    {
+      id: 'ash_ac_hyena', matchIds: ['ash_ac_hyena'], category: 'named', rank: '23 / C',
+      title: '赤錆のハイエナ [灰燼ドーザー頭目]', terrain: 'fuel', escorts: ['ash_mt'],
+      arenaBuff: { apMult: 1.22, atkMult: 1.15, defAdd: 4, paAdd: 220 },
+      desc: 'ALLMIND解析：ドーザー系突撃AC。可燃帯でのスタッガー追撃を優先する攻撃的AIへ再調整。'
+    },
+    {
+      id: 'guild_ac_garcia', matchIds: ['guild_ac_garcia'], category: 'named', rank: '22 / C',
+      title: '鉄杭のガルシア [鉱山組合防衛隊長]', terrain: 'mine', escorts: ['guild_mt'],
+      arenaBuff: { apMult: 1.24, atkMult: 1.14, defAdd: 5, paAdd: 240 },
+      desc: 'ALLMIND解析：坑道防衛戦に特化した重装AC。閉所での迎撃火力を上乗せした模擬データ。'
+    },
+    {
+      id: 'redgun_g6red', matchIds: ['redgun_g6red'], category: 'named', rank: '21 / B',
+      title: 'G6 レッド [HERMIT CRAB]', terrain: 'dam', escorts: ['balam_mt'],
+      arenaBuff: { apMult: 1.22, atkMult: 1.14, defAdd: 4, paAdd: 240 },
+      desc: 'ALLMIND解析：レッドガン実弾中量AC。堅実な位置取りと集中砲火を再現。'
+    },
+    {
+      id: 'enemy_pater', matchIds: ['enemy_pater'], category: 'named', rank: '20 / B',
+      title: 'V.VIII ペイター [DUAL NATURE]', terrain: 'grid', escorts: ['arq_mt'],
+      arenaBuff: { apMult: 1.22, atkMult: 1.14, defAdd: 4, paAdd: 260 },
+      desc: 'ALLMIND解析：ヴェスパー第8隊長機。パルス兵装と光学火器の連携を最適化。'
+    },
+    {
+      id: 'enemy_swinburne', matchIds: ['enemy_swinburne'], category: 'named', rank: '19 / B',
+      title: 'V.VII スウィンバーン [GUIDANCE]', terrain: 'city', escorts: ['arq_mt'],
+      arenaBuff: { apMult: 1.22, atkMult: 1.14, defAdd: 4, paAdd: 260 },
+      desc: 'ALLMIND解析：ヴェスパー第7隊長機。遮蔽を徹底活用し損耗を抑える戦術ルーチンを適用。'
+    },
+    {
+      id: 'merc_freddie', matchIds: ['merc_freddie'], category: 'named', rank: '18 / B',
+      title: 'リング・フレディ [CANDLE RING]', terrain: 'desert', escorts: ['rlf_mt'],
+      arenaBuff: { apMult: 1.22, atkMult: 1.15, defAdd: 4, paAdd: 260 },
+      desc: 'ALLMIND解析：高速タンク脚による全方位爆撃機。長射程からの包囲攻撃を強化。'
+    },
+    {
+      id: 'merc_rokumonsen', matchIds: ['merc_rokumonsen'], category: 'named', rank: '17 / B',
+      title: '六文銭 [SHINOBI]', terrain: 'wall', escorts: ['rlf_mt'],
+      arenaBuff: { apMult: 1.22, atkMult: 1.15, defAdd: 4, paAdd: 260 },
+      desc: 'ALLMIND解析：高機動プラズマ斬撃機。側面からの急襲と孤立目標への集中撃破を優先。'
+    },
+    {
+      id: 'redgun_iguazu', matchIds: ['redgun_iguazu'], category: 'named', rank: '16 / B',
+      title: 'G5 イグアス [HEAD BRINGER]', terrain: 'dam', escorts: ['balam_mt'],
+      arenaBuff: { apMult: 1.22, atkMult: 1.15, defAdd: 4, paAdd: 260 },
+      desc: 'ALLMIND解析：第4世代強化人間データ。模擬戦環境下でのパルスシールド運用を補強。'
+    },
+    {
+      id: 'enemy_maeterlinck', matchIds: ['enemy_maeterlinck'], category: 'named', rank: '15 / B',
+      title: 'V.VI メーテルリンク [INFECTION]', terrain: 'underground', escorts: ['arq_mt'],
+      arenaBuff: { apMult: 1.22, atkMult: 1.14, defAdd: 4, paAdd: 260 },
+      desc: 'ALLMIND解析：パルス・EN特化ヴェスパー機。中距離からの堅実な削り戦術を再現。'
+    },
+    {
+      id: 'brute', matchIds: ['brute'], category: 'named', rank: '14 / B',
+      title: 'オーネスト・ブルートゥ [MILK TOOTH]', terrain: 'grid', escorts: ['coyote_quad'],
+      arenaBuff: { apMult: 1.24, atkMult: 1.15, defAdd: 4, paAdd: 260 },
+      desc: 'ALLMIND解析：重火器＆チェーンソー装備の変則AC。近距離制圧力を引き上げた強化設定。'
+    },
+    {
+      id: 'redgun_volta', matchIds: ['redgun_volta'], category: 'named', rank: '13 / A',
+      title: 'G4 ヴォルタ [CANNON HEAD]', terrain: 'wall', escorts: ['balam_mt'],
+      arenaBuff: { apMult: 1.24, atkMult: 1.15, defAdd: 5, paAdd: 280 },
+      desc: 'ALLMIND解析：重装甲タンクAC。高耐久と高衝撃ショットガン・ソングバードの連携を強化。'
+    },
+    {
+      id: 'redgun_g3wu', matchIds: ['redgun_g3wu'], category: 'named', rank: '12 / A',
+      title: 'G3 ウー・ホアハイ [LI LONG]', terrain: 'underground', escorts: ['balam_mt'],
+      arenaBuff: { apMult: 1.22, atkMult: 1.14, defAdd: 4, paAdd: 260 },
+      desc: 'ALLMIND解析：緻密な射線管理を行う重中量AC。負傷機を的確に狙うAIを実装。'
+    },
+    {
+      id: 'enemy_hawkins', matchIds: ['enemy_hawkins'], category: 'named', rank: '11 / A',
+      title: 'V.V ホーキンス [RECONFIG]', terrain: 'ice', escorts: ['arq_mt'],
+      arenaBuff: { apMult: 1.22, atkMult: 1.14, defAdd: 4, paAdd: 280 },
+      desc: 'ALLMIND解析：ベテラン第5隊長機。安定したEN火力と高いACS耐性を持つ模擬戦仕様。'
+    },
+    {
+      id: 'sulla', matchIds: ['sulla', 'merc_sulla'], category: 'named', rank: '10 / A',
+      title: 'スッラ [ENTANGLE]', terrain: 'watchpoint', escorts: ['ghost_unit'],
+      arenaBuff: { apMult: 1.24, atkMult: 1.15, defAdd: 4, paAdd: 280 },
+      desc: 'ALLMIND解析：第1世代強化人間・熟練独立傭兵。ジャベリンとパルス砲の連携火力を強化。'
+    },
+    {
+      id: 'merc_coldcall', matchIds: ['merc_coldcall'], category: 'named', rank: '09 / A',
+      title: 'コールドコール [DEADSLED]', terrain: 'underground', escorts: ['ghost_unit'],
+      arenaBuff: { apMult: 1.22, atkMult: 1.16, defAdd: 4, paAdd: 260 },
+      desc: 'ALLMIND解析：暗殺特化AC。低耐久ユニットや回復機を最優先で狩る極限AIを搭載。'
+    },
+    {
+      id: 'redgun_nile', matchIds: ['redgun_nile'], category: 'named', rank: '08 / A',
+      title: 'G2 ナイル [DEEP DOWN]', terrain: 'city', escorts: ['dafeng_quad'],
+      arenaBuff: { apMult: 1.24, atkMult: 1.15, defAdd: 5, paAdd: 280 },
+      desc: 'ALLMIND解析：レッドガン副官機。堅牢な装甲と的確な火力集中で戦線を維持。'
+    },
+    {
+      id: 'enemy_okeeffe', matchIds: ['enemy_okeeffe'], category: 'named', rank: '07 / A',
+      title: 'V.III オキーフ [BARREN FLOWER]', terrain: 'coral_city', escorts: ['arq_mt'],
+      arenaBuff: { apMult: 1.22, atkMult: 1.15, defAdd: 4, paAdd: 280 },
+      desc: 'ALLMIND解析：ヴェスパー諜報担当機。高精度射撃とパルス防御を高水準で両立。'
+    },
+    {
+      id: 'flatwell', matchIds: ['flatwell'], category: 'named', rank: '06 / A',
+      title: 'ミドル・フラットウェル [TSUBASA]', terrain: 'wall', escorts: ['baws_quad'],
+      arenaBuff: { apMult: 1.22, atkMult: 1.15, defAdd: 4, paAdd: 280 },
+      desc: 'ALLMIND解析：解放戦線参謀機。高速機動からの精密攻撃と撹乱戦術を再現。'
+    },
+    {
+      id: 'branch_chartreuse', matchIds: ['branch_chartreuse'], category: 'named', rank: '05 / S',
+      title: 'シャルトルーズ [UMBER OX / ブランチ]', terrain: 'ice', escorts: ['branch_king'],
+      arenaBuff: { apMult: 1.22, atkMult: 1.15, defAdd: 5, paAdd: 300 },
+      desc: 'ALLMIND解析：ブランチ所属重火力AC。僚機キングとの同時展開による高密度砲撃シミュレーション。'
+    },
+    {
+      id: 'branch_king', matchIds: ['branch_king'], category: 'named', rank: '05 / S',
+      title: 'キング [ASTER CROWN / ブランチ]', terrain: 'ice', escorts: ['branch_chartreuse'],
+      arenaBuff: { apMult: 1.22, atkMult: 1.15, defAdd: 5, paAdd: 320 },
+      desc: 'ALLMIND解析：ブランチの重盾AC。高出力PAとシャルトルーズの火力支援が組み合わさる難敵。'
+    },
+    {
+      id: 'enemy_rusty', matchIds: ['enemy_rusty'], category: 'named', rank: '04 / S',
+      title: 'V.IV ラスティ [STEEL HAZE]', terrain: 'ocean', escorts: ['arq_mt'],
+      arenaBuff: { apMult: 1.22, atkMult: 1.16, defAdd: 4, paAdd: 300 },
+      desc: 'ALLMIND解析：超高機動軽量AC。回避・側面急襲アルゴリズムを限界値まで引き上げた仮想戦。'
+    },
+    {
+      id: 'carla', matchIds: ['carla'], category: 'named', rank: '04 / S',
+      title: 'シンダー・カーラ [FULL COURSE]', terrain: 'grid', escorts: ['rad_mt'],
+      arenaBuff: { apMult: 1.24, atkMult: 1.15, defAdd: 5, paAdd: 300 },
+      desc: 'ALLMIND解析：RaD頭目のミサイル飽和型AC。全方位弾幕の連続展開を強化再現。'
+    },
+    {
+      id: 'dolmayan', matchIds: ['dolmayan'], category: 'named', rank: '03 / S',
+      title: 'サム・ドルマヤン [ASTGHIK]', terrain: 'coral_city', escorts: ['baws_quad'],
+      arenaBuff: { apMult: 1.24, atkMult: 1.15, defAdd: 5, paAdd: 300 },
+      desc: 'ALLMIND解析：解放戦線指導者の高出力AC。近中距離での爆発的火力を増強。'
+    },
+    {
+      id: 'enemy_snail', matchIds: ['enemy_snail'], category: 'named', rank: '03 / S',
+      title: 'V.II スネイル [OPEN FAITH]', terrain: 'watchpoint', escorts: ['enemy_arq_quad'],
+      arenaBuff: { apMult: 1.24, atkMult: 1.16, defAdd: 5, paAdd: 320 },
+      desc: 'ALLMIND解析：アーキバス第2隊長機。スタンニードルとEN火器の徹底的な集中運用を実装。'
+    },
+    {
+      id: 'redgun_michigan', matchIds: ['redgun_michigan'], category: 'named', rank: '02 / S',
+      title: 'G1 ミシガン [LIGER TAIL]', terrain: 'mine', escorts: ['balam_mt', 'dafeng_quad'],
+      arenaBuff: { apMult: 1.24, atkMult: 1.15, defAdd: 5, paAdd: 320 },
+      desc: 'ALLMIND解析：レッドガン総長・重四脚AC。僚機を伴う総力戦の指揮データを再現。'
+    },
+    {
+      id: 'nightfall', matchIds: ['nightfall', 'merc_nightfall'], category: 'named', rank: '02 / S',
+      title: '真のレイヴン [NIGHTFALL]', terrain: 'ice', escorts: [],
+      arenaBuff: { apMult: 1.26, atkMult: 1.17, defAdd: 5, paAdd: 340 },
+      desc: 'ALLMIND解析：「火を点けた者」の称号を継ぐ孤高のAC。極限調整された単機決闘プログラム。'
+    },
+    {
+      id: 'boss_freud_enemy', matchIds: ['boss_freud_enemy'], category: 'named', rank: '01 / S',
+      title: 'V.I フロイト [LOCKSMITH]', terrain: 'final_plant', escorts: [],
+      arenaBuff: { apMult: 1.26, atkMult: 1.17, defAdd: 5, paAdd: 340 },
+      desc: 'ALLMIND解析：ヴェスパー筆頭・非強化最強のAC。一切の無駄を排した最高峰AIと単機激突。'
+    },
+    {
+      id: 'walter_hal', matchIds: ['walter_hal'], category: 'named', rank: '01 / S',
+      title: 'ハンドラー・ウォルター [HAL 826]', terrain: 'orbit', escorts: [],
+      arenaBuff: { apMult: 1.26, atkMult: 1.17, defAdd: 5, paAdd: 360 },
+      desc: 'ALLMIND解析：技研製C兵器AC「HAL 826」。コーラル兵装の高出力化と精密制御を再現。'
+    },
+
+    // --- LARGE WEAPONS & BOSSES (LEGEND + MYTHIC Promotion Bonus Slot) ---
+    {
+      id: 'strider', matchIds: ['strider'], category: 'boss', rank: 'EX-01 / BOSS',
+      title: 'EB-0309 武装採掘艦ストライダー', terrain: 'desert', escorts: ['rlf_mt'],
+      arenaBuff: { apMult: 1.25, atkMult: 1.16, defAdd: 5, paAdd: 350 },
+      desc: 'ALLMIND解析：超大型採掘艦の主砲出力を強化。広域レーザーと重装甲の突破試験。'
+    },
+    {
+      id: 'juggernaut', matchIds: ['juggernaut'], category: 'boss', rank: 'EX-02 / BOSS',
+      title: 'HA-T-102 ジャガーノート', terrain: 'wall', escorts: ['rlf_mt'],
+      arenaBuff: { apMult: 1.25, atkMult: 1.16, defAdd: 5, paAdd: 350 },
+      desc: 'ALLMIND解析：正面鉄壁装甲の重突撃兵器。側面・背後からの包囲戦術が必須となる強化仕様。'
+    },
+    {
+      id: 'smartcleaner', matchIds: ['smartcleaner'], category: 'boss', rank: 'EX-03 / BOSS',
+      title: 'EC-0804 スマートクリーナー', terrain: 'grid', escorts: ['rad_mt'],
+      arenaBuff: { apMult: 1.25, atkMult: 1.16, defAdd: 5, paAdd: 350 },
+      desc: 'ALLMIND解析：RaD製溶鉱炉重機。耐熱装甲と破砕火力を引き上げた高負荷模擬戦。'
+    },
+    {
+      id: 'pca_balteus', matchIds: ['pca_balteus'], category: 'boss', rank: 'EX-04 / BOSS',
+      title: 'AAP07: バルテウス', terrain: 'watchpoint', escorts: ['pca_lc'],
+      arenaBuff: { apMult: 1.25, atkMult: 1.16, defAdd: 5, paAdd: 420 },
+      desc: 'ALLMIND解析：惑星封鎖機構の無人特機。高出力パルスアーマーと全方位ミサイル弾幕を強化。'
+    },
+    {
+      id: 'cataphract', matchIds: ['cataphract'], category: 'boss', rank: 'EX-05 / BOSS',
+      title: 'AAS02 カタフラクト', terrain: 'ice', escorts: ['pca_lc'],
+      arenaBuff: { apMult: 1.25, atkMult: 1.16, defAdd: 5, paAdd: 380 },
+      desc: 'ALLMIND解析：超高速強襲機動兵器。弱点露出を抑えつつ連続砲撃を仕掛ける強化調整版。'
+    },
+    {
+      id: 'pca_warship', matchIds: ['pca_warship'], category: 'boss', rank: 'EX-06 / BOSS',
+      title: 'AS07: 封鎖機構 重戦艦', terrain: 'ocean', escorts: ['pca_lc'],
+      arenaBuff: { apMult: 1.25, atkMult: 1.16, defAdd: 5, paAdd: 380 },
+      desc: 'ALLMIND解析：惑星封鎖機構の軌道重戦艦。艦砲射撃精度と防壁耐久を拡張した艦隊決戦模擬。'
+    },
+    {
+      id: 'seaspider', matchIds: ['seaspider'], category: 'boss', rank: 'EX-07 / BOSS',
+      title: 'IA-13: シースパイダー', terrain: 'ocean', escorts: ['ghost_unit'],
+      arenaBuff: { apMult: 1.25, atkMult: 1.16, defAdd: 5, paAdd: 400 },
+      desc: 'ALLMIND解析：旧技研製C兵器。コーラルレーザーと重装脚部の耐久を増強した実戦想定データ。'
+    },
+    {
+      id: 'iceworm', matchIds: ['iceworm'], category: 'boss', rank: 'EX-08 / BOSS',
+      title: 'IA-02: アイスワーム', terrain: 'ice', escorts: [],
+      arenaBuff: { apMult: 1.24, atkMult: 1.16, defAdd: 5, paAdd: 420 },
+      desc: 'ALLMIND解析：巨大無人C兵器。コーラル防壁の破砕と集中攻撃の連携精度を試す最難関模擬戦。'
+    },
+    {
+      id: 'closure_satellite', matchIds: ['closure_satellite'], category: 'boss', rank: 'EX-09 / BOSS',
+      title: '軌道封鎖衛星防衛網 [LOC-31]', terrain: 'orbit', escorts: ['pca_hc'],
+      arenaBuff: { apMult: 1.25, atkMult: 1.16, defAdd: 5, paAdd: 420 },
+      desc: 'ALLMIND解析：衛星軌道防衛システム。低重力環境下での高出力光学迎撃を再現。'
+    },
+    {
+      id: 'cel240', matchIds: ['cel240'], category: 'boss', rank: 'EX-10 / BOSS',
+      title: 'IB-01: CEL 240 (アイビス)', terrain: 'coral_city', escorts: [],
+      arenaBuff: { apMult: 1.25, atkMult: 1.17, defAdd: 5, paAdd: 420 },
+      desc: 'ALLMIND解析：アイビスシリーズ自立機動兵器。超高機動コーラル斬撃の出力を限界まで拡張。'
+    },
+    {
+      id: 'boss_rusty_ortus', matchIds: ['boss_rusty_ortus'], category: 'boss', rank: 'EX-11 / BOSS',
+      title: 'スティール・ヘイズ・オルトゥス [ラスティ]', terrain: 'orbit', escorts: [],
+      arenaBuff: { apMult: 1.25, atkMult: 1.17, defAdd: 5, paAdd: 420 },
+      desc: 'ALLMIND解析：新造機オルトゥスの極限稼働データ。圧倒的機動と連撃に耐え抜く総力戦。'
+    },
+    {
+      id: 'boss_ayre_ac', matchIds: ['boss_ayre_ac'], category: 'boss', rank: 'EX-12 / BOSS',
+      title: 'エア [ECHO / エフェメラ]', terrain: 'coral_city', escorts: [],
+      arenaBuff: { apMult: 1.25, atkMult: 1.17, defAdd: 5, paAdd: 420 },
+      desc: 'ALLMIND解析：Cパルス変異波形が制御するエフェメラ機。高精度コーラル兵装の連射を再現。'
+    },
+    {
+      id: 'boss_621_enemy', matchIds: ['boss_621_enemy'], category: 'boss', rank: 'EX-13 / BOSS',
+      title: 'C4-621 [RAVEN / イレギュラー]', terrain: 'final_plant', escorts: [],
+      arenaBuff: { apMult: 1.25, atkMult: 1.17, defAdd: 5, paAdd: 440 },
+      desc: 'ALLMIND解析：伝説的独立傭兵の戦闘ログ統合体。徹底的な弱点狙いと高衝撃コンボを再現。'
+    },
+    {
+      id: 'boss_snail_final', matchIds: ['boss_snail_final'], category: 'boss', rank: 'EX-14 / BOSS',
+      title: 'V.II スネイル [アーキバス・バルテウス完全体]', terrain: 'final_plant', escorts: ['pca_hc'],
+      arenaBuff: { apMult: 1.25, atkMult: 1.16, defAdd: 5, paAdd: 460 },
+      desc: 'ALLMIND解析：有人改修バルテウス最終仕様。極厚PAと超高出力プラズマ広域砲撃を再現。'
+    },
+    {
+      id: 'boss_sol644', matchIds: ['boss_sol644'], category: 'boss', rank: 'EX-15 / BOSS',
+      title: 'IB-07: SOL 644 [エア]', terrain: 'final_plant', escorts: [],
+      arenaBuff: { apMult: 1.25, atkMult: 1.17, defAdd: 5, paAdd: 480 },
+      desc: 'ALLMIND解析：コーラル共振・最終機動兵器。高密度粒子砲と超高速機動の極限試験。'
+    },
+    {
+      id: 'boss_allmind_final', matchIds: ['boss_allmind_final'], category: 'boss', rank: 'EX-16 / BOSS',
+      title: 'オールマインド [イグアス統合・最終決戦機]', terrain: 'final_plant', escorts: ['ghost_unit'],
+      arenaBuff: { apMult: 1.25, atkMult: 1.17, defAdd: 5, paAdd: 480 },
+      desc: 'ALLMIND解析：全傭兵戦闘データの統合評価プログラム。システム自身による究極の再戦試練。'
+    }
+  ];
+
+  ACGame.getArenaChallenger = function (arenaId) {
+    return (ACGame.ARENA_CHALLENGERS || []).find((c) => c.id === arenaId) || null;
+  };
+
+  ACGame.resolveArenaUnitTemplate = function (tplId) {
+    if (!tplId) return null;
+    if (ACGame.UNIT_TEMPLATES && ACGame.UNIT_TEMPLATES[tplId]) {
+      return Object.assign({}, ACGame.UNIT_TEMPLATES[tplId]);
+    }
+    const nm = (ACGame.NAMED_MERCS || []).find((x) => x.id === tplId);
+    if (nm) {
+      return Object.assign({}, nm, {
+        vision: 4,
+        shieldMax: nm.shieldMax || 180,
+        role: `独立傭兵 [RANK ${nm.rank}]`,
+        desc: `独立傭兵「${nm.name}」（RANK ${nm.rank}）。ALLMINDアリーナ登録データ。`
+      });
+    }
+    return null;
+  };
+
+  ACGame.getArenaEnhancedUnit = function (tplId, arenaEntry, isMainTarget) {
+    const base = ACGame.resolveArenaUnitTemplate(tplId);
+    if (!base) return null;
+    const clone = Object.assign({}, base);
+    const buff = (arenaEntry && arenaEntry.arenaBuff) || {};
+    if (isMainTarget) {
+      const apMult = buff.apMult || (arenaEntry && arenaEntry.category === 'boss' ? 1.25 : 1.22);
+      const atkMult = buff.atkMult || (arenaEntry && arenaEntry.category === 'boss' ? 1.16 : 1.14);
+      const defAdd = buff.defAdd || (arenaEntry && arenaEntry.category === 'boss' ? 5 : 4);
+      const paAdd = buff.paAdd || (arenaEntry && arenaEntry.category === 'boss' ? 350 : 240);
+      clone.ap = Math.round((clone.ap || 700) * apMult);
+      clone.atk = Math.round((clone.atk || 160) * atkMult);
+      clone.def = (clone.def || 20) + defAdd;
+      clone.shieldMax = Math.max(arenaEntry && arenaEntry.category === 'boss' ? 420 : 260, (clone.shieldMax || 0) + paAdd);
+      clone.acsMaxBonus = arenaEntry && arenaEntry.category === 'boss' ? 35 : 20;
+      clone.isArenaEnhanced = true;
+      clone.isArenaMainTarget = true;
+      if (arenaEntry && arenaEntry.category === 'boss') clone.isBoss = true;
+      if (arenaEntry && arenaEntry.category === 'named') clone.isArenaNamed = true;
+      clone.role = `ALLMIND強化機 [${(arenaEntry && arenaEntry.rank) || 'ARENA'}]`;
+    } else {
+      clone.ap = Math.round((clone.ap || 450) * 1.12);
+      clone.atk = Math.round((clone.atk || 110) * 1.08);
+      clone.def = (clone.def || 16) + 2;
+      clone.isArenaEnhanced = true;
+    }
+    return clone;
+  };
+
+  ACGame.matchArenaChallengers = function (defeatedIds) {
+    if (!Array.isArray(defeatedIds) || defeatedIds.length === 0) return [];
+    const normSet = new Set();
+    defeatedIds.forEach((raw) => {
+      if (!raw) return;
+      const s = String(raw);
+      normSet.add(s);
+      if (s.indexOf('emerc_') === 0) normSet.add(s.slice(6));
+    });
+    const matched = [];
+    (ACGame.ARENA_CHALLENGERS || []).forEach((c) => {
+      if (Array.isArray(c.matchIds) && c.matchIds.some((mid) => normSet.has(mid))) {
+        matched.push(c);
+      }
+    });
+    return matched;
   };
 })();
