@@ -7,7 +7,7 @@
 (function () {
   const ACGame = (window.ACGame = window.ACGame || {});
 
-  ACGame.VERSION = '3.9.2';
+  ACGame.VERSION = '3.9.3';
 
   ACGame.FACTION_INFO = {
     arquebus: { name: 'アーキバス', color: '#48e5ff', accent: '#f0c24b' },

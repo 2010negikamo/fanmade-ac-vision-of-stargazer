@@ -1796,9 +1796,30 @@
     ]
   };
 
+  const EMBLEM_KEY_MAP = {
+    arquebus: ['emblem_arquebus', 'arquebus'],
+    balam: ['emblem_balam', 'balam'],
+    rlf: ['emblem_rlf', 'rlf'],
+    pca: ['emblem_pca', 'pca'],
+    allmind: ['emblem_allmind', 'allmind'],
+    rad: ['emblem_rad', 'rad'],
+    coyotes: ['emblem_rad', 'coyotes'],
+    dosers_ash: ['emblem_rad', 'dosers_ash'],
+    rubicon_guild: ['emblem_rlf', 'rubicon_guild'],
+    ice_mercs: ['emblem_arquebus', 'ice_mercs']
+  };
+
+  const TITLE_TOWERS = [
+    [0, 296, 56, 64], [48, 274, 38, 86], [96, 306, 72, 54],
+    [182, 286, 44, 74], [420, 290, 58, 70], [492, 266, 52, 94], [556, 284, 84, 76]
+  ];
+
   class SpriteBank {
     constructor() {
       this.cache = new Map();
+      this.iconCache = new Map();
+      this.titleBackdropCache = null;
+      this.titleBackdropSize = '';
     }
 
     getCanvas(spriteKey, factionKey = 'arquebus', options = {}) {
@@ -1850,24 +1871,38 @@
 
     renderUnitIcon(canvas, spriteKey, factionKey) {
       if (!canvas) return;
+      const w = canvas.width;
+      const h = canvas.height;
+      const iconKey = `${w}x${h}|${spriteKey}|${factionKey || 'arquebus'}`;
+      let cached = this.iconCache.get(iconKey);
+      if (!cached) {
+        cached = document.createElement('canvas');
+        cached.width = w;
+        cached.height = h;
+        const octx = cached.getContext('2d');
+        octx.imageSmoothingEnabled = false;
+
+        // Subtle tactical grid
+        octx.fillStyle = '#090d16';
+        octx.fillRect(0, 0, w, h);
+        octx.fillStyle = 'rgba(164, 194, 244, 0.08)';
+        for (let i = 0; i < w; i += 6) {
+          octx.fillRect(i, 0, 1, h);
+          octx.fillRect(0, i, w, 1);
+        }
+
+        const spr = this.getCanvas(spriteKey, factionKey);
+        if (spr) {
+          const maxDim = Math.max(spr.width, spr.height);
+          const scale = Math.max(1, Math.floor((w - 4) / maxDim * 2) / 2);
+          this.drawSprite(octx, spriteKey, factionKey, w / 2, h / 2, scale);
+        }
+        this.iconCache.set(iconKey, cached);
+      }
       const ctx = canvas.getContext('2d');
       ctx.imageSmoothingEnabled = false;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      // Subtle tactical grid
-      ctx.fillStyle = '#090d16';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = 'rgba(164, 194, 244, 0.08)';
-      for (let i = 0; i < canvas.width; i += 6) {
-        ctx.fillRect(i, 0, 1, canvas.height);
-        ctx.fillRect(0, i, canvas.width, 1);
-      }
-
-      const spr = this.getCanvas(spriteKey, factionKey);
-      if (!spr) return;
-      const maxDim = Math.max(spr.width, spr.height);
-      const scale = Math.max(1, Math.floor((canvas.width - 4) / maxDim * 2) / 2);
-      this.drawSprite(ctx, spriteKey, factionKey, canvas.width / 2, canvas.height / 2, scale);
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(cached, 0, 0);
     }
 
     renderEmblem(canvas, factionKey = 'arquebus') {
@@ -1876,19 +1911,7 @@
       ctx.imageSmoothingEnabled = false;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       const scale = Math.max(1, Math.floor(canvas.width / 16));
-      const keyMap = {
-        arquebus: ['emblem_arquebus', 'arquebus'],
-        balam: ['emblem_balam', 'balam'],
-        rlf: ['emblem_rlf', 'rlf'],
-        pca: ['emblem_pca', 'pca'],
-        allmind: ['emblem_allmind', 'allmind'],
-        rad: ['emblem_rad', 'rad'],
-        coyotes: ['emblem_rad', 'coyotes'],
-        dosers_ash: ['emblem_rad', 'dosers_ash'],
-        rubicon_guild: ['emblem_rlf', 'rubicon_guild'],
-        ice_mercs: ['emblem_arquebus', 'ice_mercs']
-      };
-      const [sprKey, palKey] = keyMap[factionKey] || keyMap.arquebus;
+      const [sprKey, palKey] = EMBLEM_KEY_MAP[factionKey] || EMBLEM_KEY_MAP.arquebus;
       this.drawSprite(ctx, sprKey, palKey, canvas.width / 2, canvas.height / 2, scale);
     }
 
@@ -1903,12 +1926,15 @@
       this.drawSprite(ctx, portraitKey, factionKey, canvas.width / 2, canvas.height / 2, scale, { isPortrait: true });
     }
 
-    // Animated pixel art scene for Title Screen (640x360 High-Impact Cinematic Diorama!)
-    renderTitleScene(canvas, tick) {
-      if (!canvas) return;
-      const ctx = canvas.getContext('2d');
-      const W = canvas.width;
-      const H = canvas.height;
+    getTitleBackdrop(W, H) {
+      const szKey = `${W}x${H}`;
+      if (this.titleBackdropCache && this.titleBackdropSize === szKey) {
+        return this.titleBackdropCache;
+      }
+      const off = document.createElement('canvas');
+      off.width = W;
+      off.height = H;
+      const ctx = off.getContext('2d');
       ctx.imageSmoothingEnabled = false;
 
       // 1. Deep orbital space backdrop with crimson Coral nebula glow
@@ -1923,18 +1949,7 @@
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, W, H);
 
-      // 2. Twinkling pixel stars
-      for (let i = 0; i < 110; i++) {
-        const sx = (i * 89 + 23) % W;
-        const sy = (i * 47 + 11) % (H - 110);
-        const tw = (i + Math.floor(tick / 18)) % 6 === 0 ? '#dbeaff' : '#3a4b6b';
-        ctx.fillStyle = tw;
-        ctx.fillRect(sx, sy, i % 9 === 0 ? 2 : 1, i % 9 === 0 ? 2 : 1);
-      }
-
-      // 3. Dramatic Orbital Closure Satellite sweeping laser & tactical reticle rings
-      const satX = Math.floor(W * 0.84);
-      const satY = 58 + Math.round(Math.sin(tick * 0.04) * 3);
+      // 2. Static Tactical Reticle Rings & Grid
       ctx.strokeStyle = 'rgba(72, 229, 255, 0.14)';
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -1944,12 +1959,11 @@
       ctx.arc(W * 0.74, H * 0.52, 86, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Subtle diagonal tactical grid
       ctx.fillStyle = 'rgba(72, 229, 255, 0.06)';
       for (let x = 0; x < W; x += 32) ctx.fillRect(x, 0, 1, H);
       for (let y = 0; y < H; y += 32) ctx.fillRect(0, y, W, 1);
 
-      // 4. Burning Rubicon 3 curved planetary horizon at bottom
+      // 3. Burning Rubicon 3 curved planetary horizon at bottom
       ctx.fillStyle = '#ff2a48';
       ctx.beginPath();
       ctx.arc(W * 0.62, H + 215, 345, Math.PI, 0);
@@ -1963,7 +1977,7 @@
       ctx.arc(W * 0.62, H + 230, 345, Math.PI, 0);
       ctx.fill();
 
-      // 5. Towering Vascular Plant rising into orbit with pulsing Coral pillar!
+      // 4. Static Vascular Plant superstructure frame
       const px = Math.floor(W * 0.66);
       ctx.fillStyle = '#141c2e';
       ctx.fillRect(px - 10, 18, 20, 260);
@@ -1971,13 +1985,43 @@
       ctx.fillRect(px - 14, 52, 28, 4);
       ctx.fillRect(px - 18, 108, 36, 4);
       ctx.fillRect(px - 15, 168, 30, 4);
+
+      this.titleBackdropCache = off;
+      this.titleBackdropSize = szKey;
+      return off;
+    }
+
+    // Animated pixel art scene for Title Screen (640x360 High-Impact Cinematic Diorama!)
+    renderTitleScene(canvas, tick) {
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width;
+      const H = canvas.height;
+      ctx.imageSmoothingEnabled = false;
+
+      // 1. Pre-rendered static orbital backdrop, nebula, grid, Rubicon horizon & plant frame
+      ctx.drawImage(this.getTitleBackdrop(W, H), 0, 0);
+
+      // 2. Twinkling pixel stars
+      for (let i = 0; i < 110; i++) {
+        const sx = (i * 89 + 23) % W;
+        const sy = (i * 47 + 11) % (H - 110);
+        const tw = (i + Math.floor(tick / 18)) % 6 === 0 ? '#dbeaff' : '#3a4b6b';
+        ctx.fillStyle = tw;
+        ctx.fillRect(sx, sy, i % 9 === 0 ? 2 : 1, i % 9 === 0 ? 2 : 1);
+      }
+
+      // 3. Pulsing Coral pillar inside Vascular Plant
+      const satX = Math.floor(W * 0.84);
+      const satY = 58 + Math.round(Math.sin(tick * 0.04) * 3);
+      const px = Math.floor(W * 0.66);
       const pulse = Math.sin(tick * 0.09) * 0.5 + 0.5;
       ctx.fillStyle = pulse > 0.45 ? '#ff3b58' : '#b81934';
       ctx.fillRect(px - 3, 18, 6, 254);
       ctx.fillStyle = '#ffd2da';
       ctx.fillRect(px - 1, 18, 2, 254);
 
-      // 6. Distant PCA Warship + Orbital Satellite + Cruising Squadron
+      // 4. Distant PCA Warship + Orbital Satellite + Cruising Squadron
       this.drawSprite(ctx, 'satellite', 'pca', satX, satY, 1.5);
       const shipX = ((tick * 0.18 + 260) % (W + 160)) - 80;
       this.drawSprite(ctx, 'warship', 'pca', shipX, 82, 1.5);
@@ -1989,21 +2033,19 @@
       ctx.fillRect(Math.floor(sqX - 24), 134, 12, 2);
       ctx.fillRect(Math.floor(sqX - 70), 152, 10, 2);
 
-      // 7. GIANT FOREGROUND HERO AC (C4-621 / RAVEN) + SOL 644 / BALTEUS clash on right!
+      // 5. GIANT FOREGROUND HERO AC (C4-621 / RAVEN) + Rival AC
       const heroY = Math.round(H * 0.56 + Math.sin(tick * 0.05) * 4);
       const heroX = Math.floor(W * 0.77);
-      // Thruster flare behind hero AC
       ctx.fillStyle = '#ff475e';
       ctx.fillRect(heroX + 24, heroY - 6, 22 + Math.floor(pulse * 12), 4);
       ctx.fillStyle = '#ffe082';
       ctx.fillRect(heroX + 24, heroY - 5, 14 + Math.floor(pulse * 8), 2);
       this.drawSprite(ctx, 'ac_raven', 'pal_621', heroX, heroY, 4.5, { flipX: true });
 
-      // Secondary rival AC silhouette (V.IV Rusty / Ortus) higher left-of-hero
       const rivalY = Math.round(H * 0.34 + Math.cos(tick * 0.06) * 3);
       this.drawSprite(ctx, 'ac_ortus', 'pal_ortus', Math.floor(W * 0.89), rivalY, 2.2, { flipX: true });
 
-      // 8. Rising glowing Coral embers & sparks across the whole widescreen!
+      // 6. Rising glowing Coral embers & sparks
       for (let i = 0; i < 42; i++) {
         const ex = (i * 67 + Math.floor(tick * (0.3 + (i % 3) * 0.18))) % W;
         const ey = (H - ((i * 53 + Math.floor(tick * (0.55 + (i % 4) * 0.22))) % H));
@@ -2011,13 +2053,12 @@
         ctx.fillRect(ex, ey, i % 5 === 0 ? 3 : 2, i % 5 === 0 ? 3 : 2);
       }
 
-      // 9. Industrial megastructure silhouette framing the bottom edge
+      // 7. Industrial megastructure silhouette framing the bottom edge
       ctx.fillStyle = '#070a12';
-      const towers = [
-        [0, 296, 56, 64], [48, 274, 38, 86], [96, 306, 72, 54],
-        [182, 286, 44, 74], [420, 290, 58, 70], [492, 266, 52, 94], [556, 284, 84, 76]
-      ];
-      towers.forEach(([x, y, w, h]) => ctx.fillRect(x, y, w, h));
+      for (let ti = 0; ti < TITLE_TOWERS.length; ti++) {
+        const t = TITLE_TOWERS[ti];
+        ctx.fillRect(t[0], t[1], t[2], t[3]);
+      }
     }
 
     // Pixel art scene for Ending Screen

@@ -19,7 +19,24 @@
   const ACH_KEY = 'ac_vos_ach_v1';
   const STARGAZER_HINT_KEY = 'ac_vos_stargazer_hint_v1';
   const UPDATE_SKIP_KEY = 'ac_vos_skip_update_ver_v1';
-  const APP_VERSION = ACGame.VERSION || '3.9.2';
+  const APP_VERSION = ACGame.VERSION || '3.9.3';
+
+  // Single-source modal registries (add new modal IDs here once -> auto-wired everywhere!)
+  const BACKDROP_CLOSABLE_MODALS = [
+    'modal-unit-detail', 'modal-custom-battle', 'modal-settings', 'modal-gallery', 'modal-changelog',
+    'modal-assemble', 'modal-lore', 'modal-manual', 'modal-deploy', 'modal-garrison', 'modal-facility', 'modal-save-slots'
+  ];
+  const ESC_CLOSABLE_MODALS = [
+    'modal-combat-tut', 'modal-update', 'modal-unit-detail', 'modal-custom-battle', 'modal-save-slots',
+    'modal-settings', 'modal-gallery', 'modal-changelog', 'modal-assemble', 'modal-lore', 'modal-manual',
+    'modal-deploy', 'modal-garrison', 'modal-facility'
+  ];
+  const ALL_GAME_MODALS = [
+    'modal-confirm', 'modal-combat-tut', 'modal-update', 'modal-unit-detail', 'modal-custom-battle',
+    'modal-save-slots', 'modal-deploy', 'modal-event', 'modal-result', 'modal-manual', 'modal-garrison',
+    'modal-facility', 'modal-intro', 'modal-lore', 'modal-settings', 'modal-assemble', 'modal-gallery', 'modal-changelog'
+  ];
+  const ALL_MODALS = ALL_GAME_MODALS.concat(['modal-disclaimer']);
   const UPDATE_RELEASES_URL = 'https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases';
   const UPDATE_GITHUB_API_URL = 'https://api.github.com/repos/2010negikamo/fanmade-ac-vision-of-stargazer/releases/latest';
   const UPDATE_VERSION_JSON_URL = 'https://2010negikamo.github.io/fanmade-ac-vision-of-stargazer/version.json';
@@ -241,9 +258,15 @@
       const vTop = document.getElementById('game-version-top');
       const vFoot = document.getElementById('game-version-footer');
       const vCl = document.getElementById('title-changelog-sub');
+      const vSet = document.getElementById('set-current-version');
+      const vUpdCur = document.getElementById('update-modal-cur-ver');
       if (vTop) vTop.textContent = `ALLMIND // TACTICAL SIMULATION — ver.${ver}`;
       if (vFoot) vFoot.textContent = `ARMORED CORE: VISION OF STARGAZER // ver.${ver} // 9×9 GRID STRATEGY`;
       if (vCl) vCl.textContent = `更新履歴・パッチノート (ver.${ver})`;
+      if (vSet) vSet.textContent = `ver.${ver}`;
+      if (vUpdCur) vUpdCur.textContent = `ver.${ver}`;
+      this._screenTitleEl = document.getElementById('screen-title');
+      this._screenStrategyEl = document.getElementById('screen-strategy');
 
       ACGame.sprites.renderEmblem(document.getElementById('title-emblem'), 'arquebus');
       ACGame.sprites.renderEmblem(document.getElementById('title-emblem-balam'), 'balam');
@@ -334,10 +357,7 @@
         ACGame.audio.click();
         document.getElementById('modal-unit-detail').classList.add('hidden');
       });
-      [
-        'modal-unit-detail', 'modal-custom-battle', 'modal-settings', 'modal-gallery', 'modal-changelog',
-        'modal-assemble', 'modal-lore', 'modal-manual', 'modal-deploy', 'modal-garrison', 'modal-save-slots'
-      ].forEach((mid) => {
+      BACKDROP_CLOSABLE_MODALS.forEach((mid) => {
         const mel = document.getElementById(mid);
         if (!mel) return;
         mel.addEventListener('click', (e) => {
@@ -955,7 +975,8 @@
           if (pane) pane.classList.add('active');
           if (tabKey === 'intel') this.unreadIntelCount = 0;
           if (tabKey === 'mercs') this.seenMercPoolSig = this.getMercPoolSignature();
-          this.updateStrategyTabBadges();
+          if (this.state) this.renderStrategyUI();
+          else this.updateStrategyTabBadges();
         });
       });
 
@@ -1302,8 +1323,7 @@
             this.combat.hideMercCutin();
             return;
           }
-          const closable = ['modal-combat-tut', 'modal-update', 'modal-unit-detail', 'modal-custom-battle', 'modal-save-slots', 'modal-settings', 'modal-gallery', 'modal-changelog', 'modal-assemble', 'modal-lore', 'modal-manual', 'modal-deploy', 'modal-garrison', 'modal-facility'];
-          for (const id of closable) {
+          for (const id of ESC_CLOSABLE_MODALS) {
             const el = document.getElementById(id);
             if (el && !el.classList.contains('hidden')) {
               el.classList.add('hidden');
@@ -1417,11 +1437,7 @@
     }
 
     hideAllGameModals() {
-      [
-        'modal-confirm', 'modal-combat-tut', 'modal-update', 'modal-unit-detail', 'modal-custom-battle', 'modal-save-slots', 'modal-deploy',
-        'modal-event', 'modal-result', 'modal-manual', 'modal-garrison', 'modal-facility',
-        'modal-intro', 'modal-lore', 'modal-settings', 'modal-assemble', 'modal-gallery', 'modal-changelog'
-      ].forEach((id) => {
+      ALL_GAME_MODALS.forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.classList.add('hidden');
       });
@@ -1802,7 +1818,7 @@
     }
 
     isModalOpen() {
-      return ['modal-confirm', 'modal-combat-tut', 'modal-update', 'modal-unit-detail', 'modal-custom-battle', 'modal-save-slots', 'modal-deploy', 'modal-event', 'modal-result', 'modal-manual', 'modal-garrison', 'modal-facility', 'modal-intro', 'modal-lore', 'modal-settings', 'modal-disclaimer', 'modal-assemble', 'modal-gallery', 'modal-changelog'].some(
+      return ALL_MODALS.some(
         (id) => {
           const el = document.getElementById(id);
           return el && !el.classList.contains('hidden');
@@ -1863,37 +1879,73 @@
     }
 
     startTitleLoop() {
+      this.stopTitleLoop();
       const canvas = document.getElementById('title-canvas');
+      const titleEl = this._screenTitleEl || document.getElementById('screen-title');
+      let frameParity = 0;
       const loop = () => {
-        if (document.getElementById('screen-title').classList.contains('active')) {
-          this.titleTick++;
+        if (!titleEl || !titleEl.classList.contains('active')) {
+          this.titleRaf = null;
+          return;
+        }
+        frameParity++;
+        if (!document.hidden && (frameParity === 1 || frameParity % 2 === 0)) {
+          this.titleTick += frameParity === 1 ? 1 : 2;
           ACGame.sprites.renderTitleScene(canvas, this.titleTick);
         }
         this.titleRaf = requestAnimationFrame(loop);
       };
-      loop();
+      this.titleRaf = requestAnimationFrame(loop);
+    }
+
+    stopTitleLoop() {
+      if (this.titleRaf) {
+        cancelAnimationFrame(this.titleRaf);
+        this.titleRaf = null;
+      }
     }
 
     startMapLoop() {
-      if (this.mapRaf) cancelAnimationFrame(this.mapRaf);
+      this.stopMapLoop();
+      const stratEl = this._screenStrategyEl || document.getElementById('screen-strategy');
+      let frameParity = 0;
       const loop = () => {
-        if (this.state && document.getElementById('screen-strategy').classList.contains('active')) {
-          this.mapRenderer.render(this.state);
+        if (!stratEl || !stratEl.classList.contains('active')) {
+          this.mapRaf = null;
+          return;
+        }
+        frameParity++;
+        if (this.state && !document.hidden) {
+          // Full 60fps while dragging/zooming; power-saving 30fps while idle (same animation speed!)
+          if (this.mapRenderer.isDragging || frameParity === 1 || frameParity % 2 === 0) {
+            this.mapRenderer.render(this.state);
+          } else {
+            this.mapRenderer.tick++;
+          }
         }
         this.mapRaf = requestAnimationFrame(loop);
       };
-      loop();
+      this.mapRaf = requestAnimationFrame(loop);
+    }
+
+    stopMapLoop() {
+      if (this.mapRaf) {
+        cancelAnimationFrame(this.mapRaf);
+        this.mapRaf = null;
+      }
     }
 
     // Real-Time Strategy Day Progression Loop!
     startStrategyClockLoop() {
+      const stratEl = this._screenStrategyEl || document.getElementById('screen-strategy');
       const tickClock = (now) => {
         const dt = Math.min(200, now - this.lastClockTime);
         this.lastClockTime = now;
 
         if (
+          !document.hidden &&
           this.state &&
-          document.getElementById('screen-strategy').classList.contains('active') &&
+          stratEl && stratEl.classList.contains('active') &&
           !this.isModalOpen() &&
           this.gameSpeed > 0
         ) {
@@ -1916,10 +1968,13 @@
     showScreen(name) {
       document.querySelectorAll('.screen').forEach((s) => s.classList.remove('active'));
       document.getElementById('screen-' + name).classList.add('active');
+      if (name !== 'title') this.stopTitleLoop();
+      if (name !== 'strategy') this.stopMapLoop();
       if (name === 'title') {
         document.body.className = '';
         this.refreshContinueButton();
         this.updateTitleEndingProgress();
+        this.startTitleLoop();
         ACGame.audio.playBgm('title');
       } else if (name === 'faction-select') {
         document.body.className = '';
@@ -3002,11 +3057,7 @@
         this.saveCampaign();
         this.updateTitleEndingProgress();
         this.refreshContinueButton();
-        [
-          'modal-combat-tut', 'modal-update', 'modal-unit-detail', 'modal-custom-battle', 'modal-save-slots', 'modal-settings', 'modal-disclaimer', 'modal-deploy', 'modal-garrison', 'modal-facility',
-          'modal-event', 'modal-result', 'modal-manual', 'modal-lore',
-          'modal-intro', 'modal-assemble', 'modal-gallery', 'modal-changelog'
-        ].forEach((mid) => {
+        ALL_MODALS.forEach((mid) => {
           const mel = document.getElementById(mid);
           if (mel) mel.classList.add('hidden');
         });
@@ -8191,7 +8242,11 @@
             : '隣接する敵拠点を選択してください。';
       }
 
+      // Right Panel Tabs: Render ONLY the currently active tab to avoid rebuilding hidden DOM & canvases every day tick!
+      const activeTab = this.activeStrategyTab || 'logistics';
+
       // Tab 1: Logistics & Production
+      if (activeTab === 'logistics') {
       const sell10 = Math.round(s.marketPrice * this.getSellMultiplier());
       document.getElementById('market-price').textContent = `${sell10.toLocaleString()} COAM / 10物資`;
       document.getElementById('market-bonus-note').textContent = `基準相場 ${s.marketPrice.toLocaleString()} × ${pf === 'allmind' ? '会計プログラム補正' : '会計係補正'} (+${accPct}%)`;
@@ -8304,8 +8359,10 @@
         }
         prodEl.appendChild(card);
       });
+      } // end tab: logistics
 
       // Tab 2: Personnel Staff & Espionage (ALLMIND uses Unmanned AI Subroutines!)
+      if (activeTab === 'staff') {
       const isAm = pf === 'allmind';
       const stTitle = document.getElementById('staff-tab-title');
       const stNote = document.getElementById('staff-tab-note');
@@ -8364,8 +8421,10 @@
           )
           .join('');
       }
+      } // end tab: staff
 
       // Tab 3: Third-Party BRANCH 3-AC Special Contract & 1-Mission Mercenaries
+      if (activeTab === 'mercs') {
       const branchBox = document.getElementById('branch-contract-box');
       if (branchBox) {
         const branchOpen = s.day >= 60 || (s.revealedRegions && s.revealedRegions.ice) || (s.flags && s.flags.branch_pact);
@@ -8426,11 +8485,15 @@
         card.querySelector('button').addEventListener('click', () => this.hireMerc(m.poolId));
         mercEl.appendChild(card);
       });
+      } // end tab: mercs
 
       // Tab 5: Diplomacy & Ceasefire
-      this.renderDiplomacyTab();
+      if (activeTab === 'diplomacy') {
+        this.renderDiplomacyTab();
+      }
 
       // Tab 4: Objectives & SITREP Log
+      if (activeTab === 'intel') {
       const nextTarget = s.nodes.find((n) => n.unlocked && n.owner !== pf);
       const hqName =
         pf === 'balam'
@@ -8451,6 +8514,7 @@
       document.getElementById('intel-log').innerHTML = s.logs
         .map((l) => `<div class="log-item ${l.tone}"><span class="log-date">${l.date}</span>${l.msg}</div>`)
         .join('');
+      } // end tab: intel
 
       this.updateStrategyTabBadges();
     }

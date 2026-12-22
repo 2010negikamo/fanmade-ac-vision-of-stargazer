@@ -7,6 +7,52 @@
 (function () {
   const ACGame = (window.ACGame = window.ACGame || {});
 
+  // Shared faction visual lookup tables (allocated once instead of per-frame per-node!)
+  const OWNED_LINE_COLORS = {
+    balam: 'rgba(94, 196, 90, 0.65)',
+    rlf: 'rgba(242, 193, 78, 0.68)',
+    pca: 'rgba(125, 146, 255, 0.68)',
+    allmind: 'rgba(56, 255, 196, 0.68)',
+    rad: 'rgba(240, 116, 40, 0.72)',
+    arquebus: 'rgba(72, 229, 255, 0.55)'
+  };
+  const OWNED_LABEL_COLORS = {
+    balam: '#85e880',
+    rlf: '#ffe07a',
+    pca: '#a5b6ff',
+    allmind: '#6effd6',
+    rad: '#ffb36b',
+    arquebus: '#8ef0ff'
+  };
+  const CUD_FACTION_COLORS = {
+    arquebus: '#4db8ff',
+    balam: '#009e73',
+    rlf: '#ffe44d',
+    pca: '#8f9bff',
+    rad: '#ff8c24',
+    institute: '#e05cff',
+    allmind: '#56f2d4',
+    coyotes: '#e69f00',
+    dosers_ash: '#ff70a6',
+    rubicon_guild: '#88d4ff',
+    ice_mercs: '#d4c98a'
+  };
+  const CUD_FACTION_ABBR = {
+    arquebus: 'ARQ', balam: 'BLM', rlf: 'RLF', pca: 'PCA', rad: 'RaD',
+    institute: 'COR', allmind: 'ALM', coyotes: 'COY', dosers_ash: 'ASH',
+    rubicon_guild: 'GLD', ice_mercs: 'MRC'
+  };
+  const BASE_MAP_LEGEND = [
+    ['#48e5ff', 'アーキバス'],
+    ['#5ec45a', 'ベイラム'],
+    ['#f2c14e', '解放戦線'],
+    ['#7d92ff', 'PCA'],
+    ['#f07428', 'RaD'],
+    ['#ff3855', '技研/コーラル'],
+    ['#d98b32', 'コヨーテス他']
+  ];
+  const ALLMIND_MAP_LEGEND = BASE_MAP_LEGEND.concat([['#38ffc4', 'ALLMIND']]);
+
   class StrategyMapRenderer {
     constructor(canvas) {
       this.canvas = canvas;
@@ -15,6 +61,8 @@
       this.H = canvas.height; // 360
       this.tick = 0;
       this.hoveredNodeId = null;
+      this.labelWidthCache = {};
+      this.fogLabelWidthCache = {};
 
       // Interactive Camera (Starts focused tightly on Belius Region!)
       this.zoom = 1.75;
@@ -487,13 +535,7 @@
           ctx.save();
           ctx.beginPath();
           if (bothOwned) {
-            ctx.strokeStyle =
-              pf === 'balam' ? 'rgba(94, 196, 90, 0.65)'
-                : pf === 'rlf' ? 'rgba(242, 193, 78, 0.68)'
-                  : pf === 'pca' ? 'rgba(125, 146, 255, 0.68)'
-                    : pf === 'allmind' ? 'rgba(56, 255, 196, 0.68)'
-                      : pf === 'rad' ? 'rgba(240, 116, 40, 0.72)'
-                        : 'rgba(72, 229, 255, 0.55)';
+            ctx.strokeStyle = OWNED_LINE_COLORS[pf] || OWNED_LINE_COLORS.arquebus;
             ctx.lineWidth = 1.5;
           } else if (isAttackLine) {
             ctx.strokeStyle = 'rgba(240, 194, 75, 0.88)';
@@ -546,7 +588,19 @@
         });
       }
 
-      // 6. Draw Visible Landmark Nodes + Garrison Shield Badges
+      // 6. Draw Visible Landmark Nodes + Garrison Shield Badges (1-pass garrison count!)
+      const garrisonCounts = {};
+      const rosterArr = state.roster || [];
+      for (let ri = 0; ri < rosterArr.length; ri++) {
+        const ru = rosterArr[ri];
+        if (!ru.destroyed && ru.garrisonNodeId) {
+          garrisonCounts[ru.garrisonNodeId] = (garrisonCounts[ru.garrisonNodeId] || 0) + 1;
+        }
+      }
+      const reducedMotion = !!(ACGame.settings && ACGame.settings.reducedMotion);
+      const cbMode = !!(ACGame.settings && ACGame.settings.colorblindMode);
+      const showAtkHighlight = !ACGame.settings || ACGame.settings.highlightAttackable !== false;
+
       state.nodes.forEach((node) => {
         if (!this.isNodeVisible(state, node)) return;
 
@@ -554,25 +608,8 @@
         const isHover = this.hoveredNodeId === node.id;
         const canAttack = ACGame.canAttackNode && ACGame.canAttackNode(state, node);
         const isRaided = state.activeRaid && state.activeRaid.nodeId === node.id;
-        const reducedMotion = !!(ACGame.settings && ACGame.settings.reducedMotion);
-        const cbMode = !!(ACGame.settings && ACGame.settings.colorblindMode);
         const fInfo = ACGame.FACTION_INFO[node.owner] || { color: '#9ab' };
-        const cbColors = {
-          arquebus: '#4db8ff',
-          balam: '#009e73',
-          rlf: '#ffe44d',
-          pca: '#8f9bff',
-          rad: '#ff8c24',
-          institute: '#e05cff',
-          allmind: '#56f2d4',
-          coyotes: '#e69f00',
-          dosers_ash: '#ff70a6',
-          rubicon_guild: '#88d4ff',
-          ice_mercs: '#d4c98a'
-        };
-        const col = node.unlocked ? (cbMode ? (cbColors[node.owner] || fInfo.color) : fInfo.color) : '#495b73';
-
-        const showAtkHighlight = !ACGame.settings || ACGame.settings.highlightAttackable !== false;
+        const col = node.unlocked ? (cbMode ? (CUD_FACTION_COLORS[node.owner] || fInfo.color) : fInfo.color) : '#495b73';
         if (isRaided) {
           const rp = reducedMotion ? 0.2 : ((this.tick % 28) / 28);
           const rr = reducedMotion ? 11 : (8 + Math.floor(rp * 13));
@@ -612,12 +649,7 @@
 
         // Colorblind / CUD Mode: Faction abbreviation tag (independent of color!)
         if (cbMode && node.unlocked) {
-          const abbrMap = {
-            arquebus: 'ARQ', balam: 'BLM', rlf: 'RLF', pca: 'PCA', rad: 'RaD',
-            institute: 'COR', allmind: 'ALM', coyotes: 'COY', dosers_ash: 'ASH',
-            rubicon_guild: 'GLD', ice_mercs: 'MRC'
-          };
-          const abbr = abbrMap[node.owner] || '???';
+          const abbr = CUD_FACTION_ABBR[node.owner] || '???';
           ctx.fillStyle = '#070b14';
           ctx.fillRect(node.x - 21, node.y + 3, 18, 8);
           ctx.strokeStyle = col;
@@ -629,7 +661,7 @@
 
         // Garrison Shield Badge (Shows number of stationed defense units, or amber G0 when undefended!)
         if (node.owner === pf) {
-          const garrCount = (state.roster || []).filter((u) => !u.destroyed && u.garrisonNodeId === node.id).length;
+          const garrCount = garrisonCounts[node.id] || 0;
           if (garrCount > 0) {
             ctx.fillStyle = '#091524';
             ctx.fillRect(node.x + 6, node.y - 11, 16, 9);
@@ -755,16 +787,7 @@
       ctx.fillText(sectorTxt, 17, 38);
 
       // Bottom-Right Compact Faction Legend (Screen-fixed)
-      const leg = [
-        ['#48e5ff', 'アーキバス'],
-        ['#5ec45a', 'ベイラム'],
-        ['#f2c14e', '解放戦線'],
-        ['#7d92ff', 'PCA'],
-        ['#f07428', 'RaD'],
-        ['#ff3855', '技研/コーラル'],
-        ['#d98b32', 'コヨーテス他']
-      ];
-      if (pf === 'allmind') leg.push(['#38ffc4', 'ALLMIND']);
+      const leg = pf === 'allmind' ? ALLMIND_MAP_LEGEND : BASE_MAP_LEGEND;
       const lh = 10 + leg.length * 11;
       const lx = W - 88, ly = H - lh - 10, lw = 78;
       ctx.fillStyle = 'rgba(10, 16, 26, 0.86)';
@@ -813,7 +836,11 @@
 
       ctx.fillStyle = 'rgba(164, 198, 228, 0.62)';
       ctx.font = 'bold 9px "BIZ UDPGothic", monospace';
-      const tw = ctx.measureText(label).width;
+      let tw = this.fogLabelWidthCache[label];
+      if (tw === undefined) {
+        tw = ctx.measureText(label).width;
+        this.fogLabelWidthCache[label] = tw;
+      }
       ctx.fillText(label, x + Math.max(8, (w - tw) / 2), y + h / 2);
       ctx.restore();
     }
@@ -923,7 +950,11 @@
       const [ox, oy] = offsets[node.id] || [0, 21];
       const text = node.name;
       ctx.font = 'bold 8.5px "BIZ UDPGothic", sans-serif';
-      const tw = ctx.measureText(text).width;
+      let tw = this.labelWidthCache[text];
+      if (tw === undefined) {
+        tw = ctx.measureText(text).width;
+        this.labelWidthCache[text] = tw;
+      }
       const tx = Math.max(8, Math.min(this.W - tw - 8, node.x + ox - tw / 2));
       const ty = Math.max(18, Math.min(this.H - 8, node.y + oy));
 
@@ -940,7 +971,7 @@
         : !node.unlocked
           ? '#6f849c'
           : node.owner === pf
-            ? (pf === 'balam' ? '#85e880' : pf === 'rlf' ? '#ffe07a' : pf === 'pca' ? '#a5b6ff' : pf === 'allmind' ? '#6effd6' : pf === 'rad' ? '#ffb36b' : '#8ef0ff')
+            ? (OWNED_LABEL_COLORS[pf] || OWNED_LABEL_COLORS.arquebus)
             : '#e2eef9';
       ctx.fillText(text, tx, ty);
     }

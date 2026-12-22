@@ -1,5 +1,5 @@
 {
-  "version": "3.9.2",
-  "url": "https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases",
-  "notes": "援軍C4-621（および味方イレギュラー）のHPバーが赤く敵と紛らわしかった問題を修正（味方シアン＋金枠ハイライトへ統一）！さらに新拠点「大豊ベリウス補給廠」をはじめ全26拠点のラベル・バッジ・マップUIの重なりとレイアウト違和感を一斉解消しました。"
+    "version":  "3.9.3",
+    "url":  "https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases",
+    "notes":  "描画パフォーマンス最適化（9x9盤面・マップ・スプライトのキャッシュ化、非アクティブ時rAF停止＆待機30fps化、戦略画面アクティブタブ限定描画、モーダル一元化）＆重複アイコン整理による軽量化"
 }

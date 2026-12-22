@@ -47,6 +47,7 @@
 
       this.grid = [];
       this.terrainKey = 'grid';
+      this.staticBoardCanvas = null;
       this.units = [];
       this.effects = []; // beams, bursts, floating texts
       this.selectedUnitId = null;
@@ -257,9 +258,10 @@
       this.doctorApMult = missionConfig.doctorApMult || 1.0;
       this.ammoExpense = 0;
 
-      // Load 9x9 map grid
+      // Load 9x9 map grid & pre-render static terrain board once per battle!
       const rawMap = ACGame.BATTLE_MAPS[this.terrainKey] || ACGame.BATTLE_MAPS.grid;
       this.grid = rawMap.map((row) => row.split(''));
+      this.buildStaticBoard();
 
       this.units = [];
 
@@ -3167,6 +3169,89 @@
       this.rafId = requestAnimationFrame(() => this.loop());
     }
 
+    buildStaticBoard() {
+      const off = document.createElement('canvas');
+      off.width = this.W;
+      off.height = this.H;
+      const ctx = off.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+
+      ctx.fillStyle = '#080b12';
+      ctx.fillRect(0, 0, this.W, this.H);
+
+      const pal = TERRAIN_PALETTE[this.terrainKey] || TERRAIN_PALETTE.grid;
+      for (let y = 0; y < GRID_N; y++) {
+        for (let x = 0; x < GRID_N; x++) {
+          const px = BOARD_X + x * TILE_SIZE;
+          const py = BOARD_Y + y * TILE_SIZE;
+          const ch = this.grid[y][x];
+
+          ctx.fillStyle = (x + y) % 2 === 0 ? pal.base : pal.alt;
+          ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+
+          if (x === 0 && ch !== 'W') {
+            ctx.fillStyle = 'rgba(72, 229, 255, 0.12)';
+            ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+          }
+
+          if (ch === 'W') {
+            ctx.fillStyle = '#090c14';
+            ctx.fillRect(px + 1, py + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+            ctx.fillStyle = pal.wall;
+            ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 8);
+            ctx.fillStyle = 'rgba(255,255,255,0.14)';
+            ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, 3);
+            ctx.fillStyle = 'rgba(0,0,0,0.42)';
+            ctx.fillRect(px + 2, py + TILE_SIZE - 6, TILE_SIZE - 4, 5);
+            ctx.fillStyle = 'rgba(240, 194, 75, 0.45)';
+            ctx.fillRect(px + 5, py + 8, 6, 2);
+            ctx.fillRect(px + 23, py + 8, 6, 2);
+          } else if (ch === 'C') {
+            ctx.fillStyle = pal.cover;
+            ctx.fillRect(px + 4, py + 22, 12, 8);
+            ctx.fillRect(px + 20, py + 6, 11, 7);
+            ctx.fillStyle = 'rgba(164, 194, 244, 0.28)';
+            ctx.fillRect(px + 4, py + 22, 12, 2);
+            ctx.fillRect(px + 20, py + 6, 11, 2);
+          } else if (ch === 'H') {
+            ctx.fillStyle = pal.high;
+            ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+            ctx.strokeStyle = 'rgba(240, 194, 75, 0.45)';
+            ctx.strokeRect(px + 3.5, py + 3.5, TILE_SIZE - 7, TILE_SIZE - 7);
+            ctx.fillStyle = 'rgba(240, 194, 75, 0.55)';
+            ctx.fillRect(px + 5, py + 5, 4, 2);
+          } else if (ch === 'I') {
+            ctx.fillStyle = 'rgba(80, 160, 220, 0.24)';
+            ctx.fillRect(px + 1, py + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+            ctx.fillStyle = 'rgba(200, 240, 255, 0.25)';
+            ctx.fillRect(px + 6, py + 10, 10, 2);
+            ctx.fillRect(px + 16, py + 22, 12, 2);
+          }
+
+          ctx.strokeStyle = 'rgba(164, 194, 244, 0.14)';
+          ctx.strokeRect(px + 0.5, py + 0.5, TILE_SIZE - 1, TILE_SIZE - 1);
+        }
+      }
+
+      // Static Board Side Legend (Left: Extract, Right: Terrain Key)
+      ctx.fillStyle = '#93a8c4';
+      ctx.font = '8px monospace';
+      ctx.fillText('EXTRACT', 14, 24);
+      ctx.fillStyle = '#48e5ff';
+      ctx.fillText('COL A', 18, 36);
+      ctx.fillStyle = '#93a8c4';
+      ctx.fillText('LEGEND:', 414, 24);
+      const keys = [['#4a5c78', 'WALL'], ['#334157', 'COVER'], ['#5c4f2e', 'HIGH'], ['#ff475e', 'CORAL']];
+      keys.forEach(([col, lbl], i) => {
+        ctx.fillStyle = col;
+        ctx.fillRect(414, 32 + i * 16, 8, 8);
+        ctx.fillStyle = '#cde0f5';
+        ctx.fillText(lbl, 426, 39 + i * 16);
+      });
+
+      this.staticBoardCanvas = off;
+    }
+
     render() {
       const ctx = this.ctx;
       ctx.imageSmoothingEnabled = false;
@@ -3177,72 +3262,21 @@
         ctx.translate(Math.round((Math.random() - 0.5) * mag), Math.round((Math.random() - 0.5) * mag));
       }
 
-      ctx.fillStyle = '#080b12';
-      ctx.fillRect(0, 0, this.W, this.H);
+      if (!this.staticBoardCanvas) this.buildStaticBoard();
+      ctx.drawImage(this.staticBoardCanvas, 0, 0);
 
-      const pal = TERRAIN_PALETTE[this.terrainKey] || TERRAIN_PALETTE.grid;
       const threatSet = this.showThreatRange ? this.getEnemyThreatTiles() : null;
       const focusedEnemy = this.getFocusedEnemyUnit();
       const singleThreatSet = focusedEnemy ? this.getSingleEnemyThreatTiles(focusedEnemy) : null;
+      const rm = !!(ACGame.settings && ACGame.settings.reducedMotion);
+      const cbMode = !!(ACGame.settings && ACGame.settings.colorblindMode);
 
-      // 1. Draw 9x9 Pixel Tactical Grid & Obstacles
+      // 1. Draw Dynamic Coral Vents & Tactical Overlays (Threat / Move / Attack / Skill / ORC)
       for (let y = 0; y < GRID_N; y++) {
         for (let x = 0; x < GRID_N; x++) {
           const px = BOARD_X + x * TILE_SIZE;
           const py = BOARD_Y + y * TILE_SIZE;
-          const ch = this.grid[y][x];
-
-          // Base floor
-          ctx.fillStyle = (x + y) % 2 === 0 ? pal.base : pal.alt;
-          ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-
-          // Left column retreat extraction markings
-          if (x === 0 && ch !== 'W') {
-            ctx.fillStyle = 'rgba(72, 229, 255, 0.12)';
-            ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-          }
-
-          // Specific Terrain Obstacles (Pixel Art Tiles!)
-          if (ch === 'W') {
-            // Impassable 3D-style pixel wall / pillar blocking LoS
-            ctx.fillStyle = '#090c14';
-            ctx.fillRect(px + 1, py + 1, TILE_SIZE - 2, TILE_SIZE - 2);
-            ctx.fillStyle = pal.wall;
-            ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 8);
-            ctx.fillStyle = 'rgba(255,255,255,0.14)';
-            ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, 3);
-            ctx.fillStyle = 'rgba(0,0,0,0.42)';
-            ctx.fillRect(px + 2, py + TILE_SIZE - 6, TILE_SIZE - 4, 5);
-            // Hazard stripes
-            ctx.fillStyle = 'rgba(240, 194, 75, 0.45)';
-            ctx.fillRect(px + 5, py + 8, 6, 2);
-            ctx.fillRect(px + 23, py + 8, 6, 2);
-          } else if (ch === 'C') {
-            // Cover / Ruins barricade (+30% DEF)
-            ctx.fillStyle = pal.cover;
-            ctx.fillRect(px + 4, py + 22, 12, 8);
-            ctx.fillRect(px + 20, py + 6, 11, 7);
-            ctx.fillStyle = 'rgba(164, 194, 244, 0.28)';
-            ctx.fillRect(px + 4, py + 22, 12, 2);
-            ctx.fillRect(px + 20, py + 6, 11, 2);
-          } else if (ch === 'H') {
-            // High Ground (+1 Range, +15% ATK)
-            ctx.fillStyle = pal.high;
-            ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
-            ctx.strokeStyle = 'rgba(240, 194, 75, 0.45)';
-            ctx.strokeRect(px + 3.5, py + 3.5, TILE_SIZE - 7, TILE_SIZE - 7);
-            ctx.fillStyle = 'rgba(240, 194, 75, 0.55)';
-            ctx.fillRect(px + 5, py + 5, 4, 2);
-          } else if (ch === 'I') {
-            // Ice / Water rough terrain
-            ctx.fillStyle = 'rgba(80, 160, 220, 0.24)';
-            ctx.fillRect(px + 1, py + 1, TILE_SIZE - 2, TILE_SIZE - 2);
-            ctx.fillStyle = 'rgba(200, 240, 255, 0.25)';
-            ctx.fillRect(px + 6, py + 10, 10, 2);
-            ctx.fillRect(px + 16, py + 22, 12, 2);
-          } else if (ch === 'V') {
-            // Coral Vent (Hazard + ATK)
-            const rm = !!(ACGame.settings && ACGame.settings.reducedMotion);
+          if (this.grid[y][x] === 'V') {
             const pulse = rm ? 0.28 : (0.2 + 0.16 * Math.sin(this.tick * 0.1 + x + y));
             ctx.fillStyle = `rgba(255, 45, 75, ${pulse})`;
             ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
@@ -3252,13 +3286,8 @@
             ctx.fillRect(px + 16, py + 16, 4, 4);
           }
 
-          // Subtle grid border
-          ctx.strokeStyle = 'rgba(164, 194, 244, 0.14)';
-          ctx.strokeRect(px + 0.5, py + 0.5, TILE_SIZE - 1, TILE_SIZE - 1);
-
           // Highlights for Enemy Threat Zone / Move / Attack / Skill / ORC (with CUD Colorblind patterns!)
           const key = `${x},${y}`;
-          const cbMode = !!(ACGame.settings && ACGame.settings.colorblindMode);
           if (threatSet && threatSet.has(key)) {
             ctx.fillStyle = cbMode ? 'rgba(214, 92, 224, 0.20)' : 'rgba(255, 52, 86, 0.16)';
             ctx.fillRect(px + 1, py + 1, TILE_SIZE - 2, TILE_SIZE - 2);
@@ -3382,23 +3411,7 @@
         }
       }
 
-      // Board side legend (Left: Extract, Right: Terrain Key)
-      ctx.fillStyle = '#93a8c4';
-      ctx.font = '8px monospace';
-      ctx.fillText('EXTRACT', 14, 24);
-      ctx.fillStyle = '#48e5ff';
-      ctx.fillText('COL A', 18, 36);
-      ctx.fillStyle = '#93a8c4';
-      ctx.fillText('LEGEND:', 414, 24);
-      const keys = [['#4a5c78', 'WALL'], ['#334157', 'COVER'], ['#5c4f2e', 'HIGH'], ['#ff475e', 'CORAL']];
-      keys.forEach(([col, lbl], i) => {
-        ctx.fillStyle = col;
-        ctx.fillRect(414, 32 + i * 16, 8, 8);
-        ctx.fillStyle = '#cde0f5';
-        ctx.fillText(lbl, 426, 39 + i * 16);
-      });
-
-      // 2. Draw Units on Grid
+      // 2. Draw Units on Grid (Board side legend is pre-rendered in staticBoardCanvas!)
       this.units.forEach((u) => {
         if (!u.alive || u.escaped) return;
         if (u.side === 'enemy' && !u.spotted) {
