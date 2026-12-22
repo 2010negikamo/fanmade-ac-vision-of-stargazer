@@ -1,5 +1,5 @@
 {
-    "version":  "3.9.5",
+    "version":  "3.9.6",
     "url":  "https://github.com/2010negikamo/fanmade-ac-vision-of-stargazer/releases",
-    "notes":  "ALLMIND仮想アリーナ（撃破済み強化ネームド・ボス再戦＆パーツ厳選）を実装"
+    "notes":  "専用「パーツ管理」タブ新設・装備/ドロップ差分表示・倉庫180枠上限ガード・アリーナ制覇マーカー＆全画面UI重なり修正"
 }

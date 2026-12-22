@@ -7,7 +7,7 @@
 (function () {
   const ACGame = (window.ACGame = window.ACGame || {});
 
-  ACGame.VERSION = '3.9.5';
+  ACGame.VERSION = '3.9.6';
 
   ACGame.FACTION_INFO = {
     arquebus: { name: 'アーキバス', color: '#48e5ff', accent: '#f0c24b' },
@@ -487,6 +487,9 @@
     legend: { key: 'legend', label: 'LEGEND', jp: '旧技研遺物', order: 5, color: '#f5c542', powerBonus: 11, sellCoam: 38000 },
     mythic: { key: 'mythic', label: 'MYTHIC', jp: '神話級遺物', order: 6, color: '#ff6b9d', powerBonus: 15, sellCoam: 65000 }
   };
+
+  ACGame.SCRAP_INVENTORY_CAP = 180;
+  ACGame.SCRAP_INVENTORY_WARN = 150;
 
   ACGame.getPartRarityDef = function (key) {
     return ACGame.PART_RARITIES[key] || ACGame.PART_RARITIES.common;

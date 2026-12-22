@@ -10,7 +10,7 @@
   <meta property="og:description" content="AC6非公式ファンメイド二次創作ストラテジーゲーム（非営利・無料・PC/スマホ対応）。全6勢力・9×9戦術バトル・オリジナルシンセBGM搭載。制作：葱鴨　草餅 (@Negi_kamo1020)" />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary" />
-  <title>ARMORED CORE: VISION OF STARGAZER // ver.3.9.5</title>
+  <title>ARMORED CORE: VISION OF STARGAZER // ver.3.9.6</title>
   <link rel="icon" href="assets/icon.ico?v=5" sizes="any" />
   <link rel="icon" type="image/png" href="assets/icon.png?v=5" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -30,7 +30,7 @@
     </div>
     <div class="title-hud">
       <div class="title-top-bar">
-        <span id="game-version-top">ALLMIND // TACTICAL SIMULATION — ver.3.9.5</span>
+        <span id="game-version-top">ALLMIND // TACTICAL SIMULATION — ver.3.9.6</span>
         <span class="title-live-pill"><span class="live-dot"></span> RUBICON III ORBITAL UPLINK : ACTIVE</span>
       </div>
 
@@ -128,7 +128,7 @@
             <button id="btn-title-changelog" class="ac-btn cyan-outline title-changelog-btn" title="アップデート履歴（パッチノート）を確認します">
               <span class="btn-tag">08</span>
               <span class="title-cl-main">CHANGELOG</span>
-              <span class="title-cl-sub" id="title-changelog-sub">更新履歴・パッチノート (ver.3.9.5)</span>
+              <span class="title-cl-sub" id="title-changelog-sub">更新履歴・パッチノート (ver.3.9.6)</span>
             </button>
             <button id="btn-post-x" class="ac-btn title-x-btn" title="X (Twitter) の投稿画面を開きます">
               <span class="x-logo-badge">𝕏</span>
@@ -155,7 +155,7 @@
       </div>
 
       <div class="title-footer">
-        <span id="game-version-footer">ARMORED CORE: VISION OF STARGAZER // ver.3.9.5 // 9×9 GRID STRATEGY</span>
+        <span id="game-version-footer">ARMORED CORE: VISION OF STARGAZER // ver.3.9.6 // 9×9 GRID STRATEGY</span>
         <span>UNOFFICIAL FAN-MADE STRATEGY // CREATED BY 葱鴨　草餅 (@Negi_kamo1020)</span>
       </div>
     </div>
@@ -325,10 +325,11 @@
         </div>
       </section>
 
-      <!-- Right: 5 Command Tabs (Logistics / Staff & Intel / Mercs / Diplomacy / SITREP Log) -->
+      <!-- Right: 6 Command Tabs (Logistics / Parts / Staff & Intel / Mercs / Diplomacy / SITREP Log) -->
       <aside class="ac-panel right-panel">
-        <div class="tab-bar five">
+        <div class="tab-bar six">
           <button class="tab-btn active" data-tab="logistics"><span class="tab-label">補給・生産</span><span class="tab-alert-dot hidden" data-tab-dot="logistics"></span></button>
+          <button class="tab-btn" data-tab="parts"><span class="tab-label">パーツ管理</span><span class="tab-alert-dot hidden" data-tab-dot="parts"></span></button>
           <button class="tab-btn" data-tab="staff"><span class="tab-label">人材・諜報</span><span class="tab-alert-dot hidden" data-tab-dot="staff"></span></button>
           <button class="tab-btn" data-tab="mercs"><span class="tab-label">傭兵・工作</span><span class="tab-alert-dot hidden" data-tab-dot="mercs"></span></button>
           <button class="tab-btn" data-tab="diplomacy"><span class="tab-label">外交・停戦</span><span class="tab-alert-dot hidden" data-tab-dot="diplomacy"></span></button>
@@ -357,6 +358,62 @@
             <div id="prod-role-filter" class="prod-role-filter" role="tablist" aria-label="戦術ロール絞り込み"></div>
             <div id="prod-role-guide" class="prod-role-guide"></div>
             <div id="production-list" class="card-list"></div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Dedicated Parts Management (Scrap / Relic Inventory, Equip, Lock, Bulk Salvage & 5->1 Reroll) -->
+        <div id="tab-parts" class="tab-pane scrollable">
+          <div class="sub-block">
+            <div class="sub-title-row">
+              <div class="sub-title" style="margin:0;">戦場回収パーツ統合管理 [PARTS]</div>
+              <button id="btn-parts-open-garage" class="ac-btn mini gold-outline" title="機体別の工廠パーツ購入・詳細ガレージを開きます">⚙ 工廠ガレージ</button>
+            </div>
+            <div id="parts-tab-summary" class="parts-summary-bar"></div>
+            <div class="parts-ops-box">
+              <div class="parts-ops-row">
+                <label class="parts-ops-lbl" for="parts-action-chassis">規格</label>
+                <select id="parts-action-chassis" class="ac-select parts-mini-select">
+                  <option value="ac">AC規格</option>
+                  <option value="mt">MT規格</option>
+                </select>
+                <label class="parts-ops-lbl" for="parts-bulk-tier">一括解体</label>
+                <select id="parts-bulk-tier" class="ac-select parts-mini-select">
+                  <option value="common">COMMONのみ</option>
+                  <option value="uncommon">UNCOMMON以下</option>
+                  <option value="rare">RARE以下</option>
+                </select>
+              </div>
+              <div class="parts-ops-actions">
+                <button id="btn-parts-bulk-sell" class="ac-btn mini danger" disabled title="保護中・装備中・EPIC/LEGEND/MYTHICは一括解体から完全除外されます">一括解体 (0点)</button>
+                <div id="parts-reroll-actions" class="parts-reroll-actions"></div>
+              </div>
+              <div class="muted-note" style="margin:4px 0 0;font-size:10.5px;">※保護ロック品およびMYTHICは誤解体・5→1再合成から既定保護されます。</div>
+            </div>
+            <div id="parts-tab-reroll-result" class="reroll-result-banner hidden"></div>
+          </div>
+
+          <div class="sub-block">
+            <div class="sub-title">絞り込み・並び替え [FILTER &amp; SORT]</div>
+            <div id="parts-rarity-filter" class="parts-filter-chips" role="tablist" aria-label="レアリティ絞り込み"></div>
+            <div class="parts-filter-row">
+              <select id="parts-state-filter" class="ac-select parts-mini-select" aria-label="状態絞り込み">
+                <option value="all">すべて（倉庫＋装備中）</option>
+                <option value="unequipped">未装備（倉庫のみ）</option>
+                <option value="equipped">装備中のみ</option>
+                <option value="synergy">専用同調あり</option>
+                <option value="locked">保護ロック中</option>
+              </select>
+              <select id="parts-sort-select" class="ac-select parts-mini-select" aria-label="並び替え">
+                <option value="rarity">レアリティ順</option>
+                <option value="roll">個体値（評価）順</option>
+                <option value="atk">攻撃力 (ATK) 順</option>
+                <option value="ap">耐久 (AP) 順</option>
+                <option value="defpa">防御・PA 順</option>
+                <option value="synergy">専用同調優先</option>
+                <option value="newest">新着順</option>
+              </select>
+            </div>
+            <div id="parts-inventory-list" class="card-list"></div>
           </div>
         </div>
 
@@ -1464,7 +1521,7 @@
           <div class="sub-title">アップデート確認 [UPDATE CHECKER — GitHub Releases連携]</div>
           <div class="setting-row">
             <div class="setting-info">
-              <div class="setting-label">現在のバージョン：<span id="set-current-version" class="gold">ver.3.9.5</span></div>
+              <div class="setting-label">現在のバージョン：<span id="set-current-version" class="gold">ver.3.9.6</span></div>
               <div id="set-update-status" class="setting-desc">起動時に自動で最新版をチェックし、新バージョンがあればポップアップでお知らせします（オフライン時はスキップ）。</div>
             </div>
             <div class="setting-control" style="gap:6px;flex-wrap:wrap;justify-content:flex-end;">
@@ -1495,7 +1552,7 @@
     </div>
   </div>
 
-  <!-- ========== IN-GAME CHANGELOG MODAL (ver.3.9.5) ========== -->
+  <!-- ========== IN-GAME CHANGELOG MODAL (ver.3.9.6) ========== -->
   <div id="modal-changelog" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="changelog-modal-title">
     <div class="ac-modal xwide changelog-modal">
       <div class="modal-header">
@@ -1548,12 +1605,12 @@
         <div class="update-ver-compare">
           <div class="update-ver-box">
             <span class="update-ver-label">現在</span>
-            <strong id="update-modal-cur-ver">ver.3.9.5</strong>
+            <strong id="update-modal-cur-ver">ver.3.9.6</strong>
           </div>
           <span class="update-ver-arrow">▶</span>
           <div class="update-ver-box latest">
             <span class="update-ver-label">最新</span>
-            <strong id="update-modal-new-ver" class="gold">ver.3.9.5</strong>
+            <strong id="update-modal-new-ver" class="gold">ver.3.9.6</strong>
           </div>
         </div>
         <div id="update-modal-notes" class="briefing-box" style="margin-top:10px;"></div>
