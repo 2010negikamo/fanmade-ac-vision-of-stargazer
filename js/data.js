@@ -7,7 +7,7 @@
 (function () {
   const ACGame = (window.ACGame = window.ACGame || {});
 
-  ACGame.VERSION = '3.9.7';
+  ACGame.VERSION = '3.9.8';
 
   ACGame.FACTION_INFO = {
     arquebus: { name: 'アーキバス', color: '#48e5ff', accent: '#f0c24b' },
@@ -1134,8 +1134,10 @@
 
   // Resolve manufacturer/origin tag cleanly (100% backward compatible with legacy ACVOS1 saves!)
   ACGame.resolvePartOrigin = function (partDef) {
-    if (!partDef) return 'BAWS';
-    if (partDef.origin && ACGame.PART_ORIGINS[partDef.origin]) return partDef.origin;
+    if (!partDef) return 'UNKNOWN';
+    if (partDef.origin !== undefined && partDef.origin !== null && partDef.origin !== '') {
+      return ACGame.PART_ORIGINS[partDef.origin] ? partDef.origin : 'UNKNOWN';
+    }
     const pid = partDef.partId || partDef.id || '';
     if (pid) {
       const shopMatch = (ACGame.ALL_UPGRADE_PARTS || []).find((x) => x.id === pid);
@@ -1237,10 +1239,22 @@
 
   ACGame.checkPartCompatibility = function (u, partDef) {
     const origin = ACGame.resolvePartOrigin(partDef);
-    if (!u || !partDef) return { allowed: true, origin, reason: '' };
+    if (!u || !partDef) return { allowed: false, origin, reason: '機体またはパーツ情報不正' };
+    if (u.disableMods || u.isMerc || ACGame.getUnitMaxMods(u) <= 0) {
+      return { allowed: false, origin, reason: 'この機体はパーツ換装不可' };
+    }
     const ct = ACGame.getUnitChassisType(u);
-    if (partDef.chassis && partDef.chassis !== ct) {
+    let partChassis = partDef.chassis || '';
+    if (!partChassis) {
+      const pid = partDef.partId || partDef.id || '';
+      const tpl = (ACGame.ALL_UPGRADE_PARTS || []).find((x) => x.id === pid) || (ACGame.SCRAP_PART_TEMPLATES || []).find((x) => x.id === pid);
+      partChassis = tpl ? tpl.chassis : '';
+    }
+    if (!partChassis || partChassis !== ct) {
       return { allowed: false, origin, reason: '機体規格不一致' };
+    }
+    if (!ACGame.PART_ORIGINS[origin]) {
+      return { allowed: false, origin, reason: '不明・不正なメーカー規格' };
     }
     if (ct !== 'ac') return { allowed: true, origin, reason: '' };
     const prof = ACGame.getUnitOriginProfile(u);
@@ -1320,6 +1334,37 @@
     if (rolls.cdReduce) stats.cdReduce = (stats.cdReduce || 0) + rolls.cdReduce;
   };
 
+  // Collision-resistant Scrap Part UID generator (monotonic sequence + crypto/random)
+  ACGame._scrapUidSeq = ACGame._scrapUidSeq || 0;
+  ACGame.generateUniqueScrapUid = function (existingSet = null) {
+    for (let attempt = 0; attempt < 32; attempt++) {
+      ACGame._scrapUidSeq = (ACGame._scrapUidSeq + 1) % 1679616;
+      const seqStr = ACGame._scrapUidSeq.toString(36).padStart(3, '0');
+      let rndStr = '';
+      if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+        const buf = new Uint32Array(2);
+        crypto.getRandomValues(buf);
+        rndStr = buf[0].toString(36).slice(0, 4) + buf[1].toString(36).slice(0, 4);
+      } else {
+        rndStr = Math.random().toString(36).slice(2, 10);
+      }
+      const cand = `scrap_${Date.now().toString(36)}_${seqStr}_${rndStr}`;
+      if (!existingSet || !existingSet.has(cand)) return cand;
+    }
+    return `scrap_${Date.now().toString(36)}_${++ACGame._scrapUidSeq}_${Math.floor(Math.random() * 1e9).toString(36)}`;
+  };
+
+  // Smooth Boss Threat-Scaled Drop Rarity & Quality Curve (power 70..105+ -> t in [0, 1])
+  ACGame.getBossDropScaling = function (bossPower = 75, highBonus = false) {
+    const bp = Number.isFinite(bossPower) && bossPower > 0 ? bossPower : 75;
+    const t = Math.max(0, Math.min(1, (bp - 70) / 35));
+    const legendRate = Math.min(0.62, 0.22 + t * 0.24 + (highBonus ? 0.08 : 0));
+    const epicRate = Math.max(0.32, Math.min(0.94 - legendRate, 0.56 - t * 0.12));
+    const minRollRatio = Math.round(t * 0.35 * 100) / 100;
+    const synergyBonus = Math.round(t * 0.08 * 100) / 100;
+    return { bossPower: Math.round(bp), threatT: t, legendRate, epicRate, minRollRatio, synergyBonus };
+  };
+
   ACGame.rollScrapPart = function (rarityKey, preferredChassis = null, sourceName = '', day = 0, opts = {}) {
     const validTiers = ['common', 'uncommon', 'rare', 'epic', 'legend'];
     const baseTier = validTiers.includes(rarityKey) ? rarityKey : 'common';
@@ -1331,6 +1376,8 @@
     const rangeDef = tpl.tierRanges ? tpl.tierRanges[baseTier] : tpl.rollRanges;
 
     // MH4G-Style Relic Stat Variance Roll + Normalized Quality Score (0-100)
+    // Optional minRollRatio (0..0.5) raises minimum floor for high-threat bosses without breaking upper cap!
+    const minFloorRatio = Math.max(0, Math.min(0.5, Number(opts.minRollRatio) || 0));
     const rolls = {};
     let scoreSum = 0;
     let scoreCnt = 0;
@@ -1340,9 +1387,11 @@
       if (hi > lo) {
         if (k === 'paAdd') {
           const steps = Math.max(1, Math.floor((hi - lo) / 20));
-          val = lo + Math.floor(Math.random() * (steps + 1)) * 20;
+          const minStep = Math.min(steps, Math.floor(steps * minFloorRatio));
+          val = lo + (minStep + Math.floor(Math.random() * (steps - minStep + 1))) * 20;
         } else {
-          val = lo + Math.floor(Math.random() * (hi - lo + 1));
+          const effLo = Math.min(hi, lo + Math.floor((hi - lo) * minFloorRatio));
+          val = effLo + Math.floor(Math.random() * (hi - effLo + 1));
         }
         scoreSum += (val - lo) / Math.max(1, hi - lo);
         scoreCnt++;
@@ -1355,8 +1404,10 @@
     // Rare Unit-Specific Synergy Roll (strictly validated against lore manufacturer compatibility!)
     // MYTHIC Promotion: Any LEGEND drop or re-roll that rolls a legal unit-specific synergy promotes to MYTHIC!
     const synChances = { common: 0, uncommon: 0.04, rare: 0.10, epic: 0.24, legend: 0.40 };
+    const synBonus = baseTier === 'common' ? 0 : Math.max(0, Math.min(0.12, Number(opts.synergyBonus) || 0));
+    const synProb = Math.min(0.52, (synChances[baseTier] || 0) + synBonus);
     let synergy = null;
-    if (Math.random() < (synChances[baseTier] || 0)) {
+    if (Math.random() < synProb) {
       const chPool = ACGame.SCRAP_SYNERGY_POOL.filter(
         (s) => s.chassis === tpl.chassis && ACGame.isSynergyLegalForOrigin(s, partOrigin)
       );
@@ -1382,7 +1433,7 @@
     }
 
     const finalTier = baseTier === 'legend' && synergy ? 'mythic' : baseTier;
-    const uidStr = `scrap_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    const uidStr = ACGame.generateUniqueScrapUid(opts.existingUids || null);
     return {
       uid: uidStr,
       partId: tpl.id,
@@ -1664,7 +1715,7 @@
     const mods = !u.disableMods && Array.isArray(u.mods) ? u.mods.slice(0, maxSlots) : [];
     mods.forEach((pid) => {
       const scrapDef = u.modDetails && u.modDetails[pid];
-      if (scrapDef && scrapDef.chassis === ct && scrapDef.rolls) {
+      if (scrapDef && scrapDef.chassis === ct && scrapDef.rolls && (!ACGame.checkPartCompatibility || ACGame.checkPartCompatibility(u, scrapDef).allowed)) {
         ACGame.applyScrapRolls(stats, scrapDef.rolls, ct);
         const rDef = ACGame.getPartRarityDef(scrapDef.rarity);
         stats.power += (ct === 'ac' ? 5 : 3) + (rDef ? rDef.powerBonus : 2);
@@ -1675,7 +1726,7 @@
         return;
       }
       const pDef = ACGame.ALL_UPGRADE_PARTS.find((x) => x.id === pid && x.chassis === ct);
-      if (pDef) {
+      if (pDef && (!ACGame.checkPartCompatibility || ACGame.checkPartCompatibility(u, pDef).allowed)) {
         pDef.apply(stats);
         const rDef = ACGame.getPartRarityDef(pDef.rarity);
         stats.power += (ct === 'ac' ? 5 : 3) + Math.floor((rDef ? rDef.powerBonus : 0) * 0.5);

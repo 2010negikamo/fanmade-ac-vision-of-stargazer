@@ -202,6 +202,8 @@
         cancelAnimationFrame(this.rafId);
         this.rafId = null;
       }
+      clearTimeout(this.finishTimer);
+      this.finishTimer = null;
       clearTimeout(this.autoEndTimer);
       this.autoEndTimer = null;
       clearTimeout(this.aiWatchTimer);
@@ -209,12 +211,15 @@
       clearTimeout(this.mercCutinTimer);
       this.mercCutinTimer = null;
       this.mission = missionConfig;
+      this.battleId = missionConfig.battleId || null;
+      this.sessionId = missionConfig.sessionId || null;
       this.running = true;
       this.finished = false;
       this.busy = false;
       this.phase = 'player';
       this.turn = 1;
       this.tick = 0;
+      this.lastFrameMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
       this.terrainKey = missionConfig.terrain || 'grid';
       this.env = ACGame.getBattleEnvironment ? ACGame.getBattleEnvironment(this.terrainKey) : null;
       this.facilityBuffs = missionConfig.facilityBuffs || {};
@@ -673,6 +678,8 @@
     stop() {
       this.running = false;
       this.inspectedEnemyId = null;
+      clearTimeout(this.finishTimer);
+      this.finishTimer = null;
       clearTimeout(this.autoEndTimer);
       this.autoEndTimer = null;
       clearTimeout(this.aiWatchTimer);
@@ -3171,7 +3178,13 @@
       const namedMercSlain = this.units
         .filter((u) => u.side === 'enemy' && !u.alive && (u.isEnemyMerc || namedMercTemplateIds.has(u.templateId)))
         .map((u) => u.name);
-      const bossesDefeated = this.units.filter((u) => u.side === 'enemy' && !u.alive && (u.isBoss || u.isFinalBoss)).length;
+      const defeatedBossUnits = this.units.filter((u) => u.side === 'enemy' && !u.alive && (u.isBoss || u.isFinalBoss));
+      const bossesDefeated = defeatedBossUnits.length;
+      const maxDefeatedBossPower = defeatedBossUnits.reduce((mx, u) => {
+        const tpl = u.templateId && ACGame.UNIT_TEMPLATES ? ACGame.UNIT_TEMPLATES[u.templateId] : null;
+        const p = Math.max(u.power || 0, (tpl && tpl.power) || 0);
+        return Math.max(mx, p);
+      }, 0);
       const defeatedEnemyIds = this.units
         .filter((u) => u.side === 'enemy' && !u.alive)
         .map((u) => u.templateId)
@@ -3179,6 +3192,8 @@
 
       const realAllies = this.units.filter((u) => u.side === 'ally' && !u.defector);
       const summary = {
+        battleId: this.battleId,
+        sessionId: this.sessionId,
         outcome,
         aiWatch: !!this.aiWatch,
         turns: this.turn,
@@ -3188,6 +3203,7 @@
         enemyMercDefeated,
         namedMercSlain,
         bossesDefeated,
+        maxDefeatedBossPower,
         defeatedEnemyIds,
         hadBoss: this.units.some((u) => u.side === 'enemy' && u.isBoss),
         icewormSlain: this.units.some((u) => u.side === 'enemy' && u.templateId === 'iceworm' && !u.alive),
@@ -3200,7 +3216,11 @@
         enemiesTotal: this.units.filter((u) => u.side === 'enemy').length
       };
 
-      setTimeout(() => {
+      const finishBattleId = this.battleId;
+      clearTimeout(this.finishTimer);
+      this.finishTimer = setTimeout(() => {
+        this.finishTimer = null;
+        if (finishBattleId && this.battleId !== finishBattleId) return;
         this.callbacks.onFinish && this.callbacks.onFinish(summary);
       }, 600);
     }
@@ -3354,9 +3374,14 @@
     loop() {
       if (!this.running) return;
       const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const dtMs = Math.min(50, Math.max(0, nowMs - (this.lastFrameMs || nowMs)));
+      this.lastFrameMs = nowMs;
+      // Normalize animation speed to 60Hz baseline across 60Hz/120Hz/144Hz/240Hz displays
+      const dt60 = dtMs / (1000 / 60);
+
       const inHitstop = nowMs < this.hitstopUntil && !(ACGame.settings && ACGame.settings.reducedMotion);
       if (inHitstop) {
-        if (this.shakeTimer > 0 && this.tick % 2 === 0) this.shakeTimer--;
+        if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - 0.5 * dt60);
         try {
           this.render();
         } catch (err) {
@@ -3366,21 +3391,22 @@
         return;
       }
 
-      this.tick++;
-      if (this.shakeTimer > 0) this.shakeTimer--;
+      this.tick += dt60;
+      if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - dt60);
 
-      // Smooth visual slide interpolation for units
-      const lerpFactor = ACGame.settings && ACGame.settings.fastEnemyTurn ? 0.55 : 0.3;
+      // Frame-rate independent exponential visual slide interpolation for units
+      const baseLerp = ACGame.settings && ACGame.settings.fastEnemyTurn ? 0.55 : 0.3;
+      const lerpAlpha = 1 - Math.pow(1 - baseLerp, dt60);
       this.units.forEach((u) => {
-        if (u.flashTimer > 0) u.flashTimer--;
+        if (u.flashTimer > 0) u.flashTimer = Math.max(0, u.flashTimer - dt60);
         const target = this.tileCenter(u.x, u.y);
-        u.drawX += (target.cx - u.drawX) * lerpFactor;
-        u.drawY += (target.cy - u.drawY) * lerpFactor;
+        u.drawX += (target.cx - u.drawX) * lerpAlpha;
+        u.drawY += (target.cy - u.drawY) * lerpAlpha;
       });
 
       for (let i = this.effects.length - 1; i >= 0; i--) {
-        this.effects[i].life--;
-        if (this.effects[i].type === 'text') this.effects[i].y -= 0.35;
+        this.effects[i].life -= dt60;
+        if (this.effects[i].type === 'text') this.effects[i].y -= 0.35 * dt60;
         if (this.effects[i].life <= 0) this.effects.splice(i, 1);
       }
 

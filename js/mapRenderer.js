@@ -430,7 +430,6 @@
     }
 
     render(state) {
-      this.tick++;
       const ctx = this.ctx;
       const W = this.W;
       const H = this.H;
